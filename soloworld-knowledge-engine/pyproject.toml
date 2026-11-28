@@ -1,0 +1,17 @@
+[project]
+name = "soloworld-knowledge-engine"
+version = "0.1.0"
+description = "Evidence-grounded, open-ended local knowledge discovery engine"
+requires-python = ">=3.11"
+dependencies = [
+  "langextract==1.7.2",
+  "pypdf==6.4.2",
+  "requests>=2.32",
+]
+
+[project.optional-dependencies]
+test = ["pytest==9.0.2"]
+
+[project.scripts]
+knowledge-engine = "knowledge_engine.cli:main"
+

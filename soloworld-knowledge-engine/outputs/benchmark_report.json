@@ -1,0 +1,24 @@
+{
+  "document": {
+    "source_path": "data/rajkumar.pdf",
+    "source_name": "rajkumar.pdf",
+    "sha256": "601defbb8b389fafde01b02a375ea2d23f55940cd0a32b9b61a61fde1148c595",
+    "document_id": "sha256:601defbb8b389fafde01b02a375ea2d23f55940cd0a32b9b61a61fde1148c595",
+    "page_count": 22,
+    "extracted_characters": 34620,
+    "missing_pages": [],
+    "parser": "pypdf"
+  },
+  "smoke_test": true,
+  "pages_total": 22,
+  "pages_processed": 1,
+  "raw_candidate_count": 0,
+  "consolidated_candidate_count": 0,
+  "unique_entity_count": 0,
+  "relationship_count": 0,
+  "exact_evidence_grounding_success_rate": 0,
+  "verified_candidate_count": 0,
+  "quarantined_candidate_count": 0,
+  "knowledge_type_counts": {},
+  "primary_bottleneck": "To be measured on complete run"
+}

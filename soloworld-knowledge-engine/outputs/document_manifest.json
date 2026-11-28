@@ -1,0 +1,10 @@
+{
+  "source_path": "data/rajkumar.pdf",
+  "source_name": "rajkumar.pdf",
+  "sha256": "601defbb8b389fafde01b02a375ea2d23f55940cd0a32b9b61a61fde1148c595",
+  "document_id": "sha256:601defbb8b389fafde01b02a375ea2d23f55940cd0a32b9b61a61fde1148c595",
+  "page_count": 22,
+  "extracted_characters": 34620,
+  "missing_pages": [],
+  "parser": "pypdf"
+}
