@@ -1,0 +1,22 @@
+{"text": "Date: 2032-02-29.", "expected": [{"category": "date", "value": "2032-02-29", "normalized": "2032-02-29"}]}
+{"text": "Date: 03/04/2031; Date: 21/04/2031.", "expected": [{"category": "date", "value": "03/04/2031", "normalized": null}, {"category": "date", "value": "21/04/2031", "normalized": "2031-04-21"}]}
+{"text": "Date: 8 November 2031.", "expected": [{"category": "date", "value": "8 November 2031", "normalized": "2031-11-08"}]}
+{"text": "கற்பனை தேதி: ௨௦௩௨-௦௨-௨௯.", "expected": [{"category": "date", "value": "௨௦௩௨-௦௨-௨௯", "normalized": "2032-02-29"}]}
+{"text": "கற்பனை விசாரணை தேதி: ௨௧/௦௪/௨௦௩௧.", "expected": [{"category": "date", "value": "௨௧/௦௪/௨௦௩௧", "normalized": "2031-04-21"}]}
+{"text": "Date: 2031-02-29; Date: 31/04/2031; Date: 2032-13-01.", "expected": [{"category": "date", "value": "2031-02-29", "normalized": null}, {"category": "date", "value": "31/04/2031", "normalized": null}, {"category": "date", "value": "2032-13-01", "normalized": null}]}
+{"text": "Date: 2032-2-3x; unlabelled token: 8 November 2031.", "expected": []}
+{"text": "Crime No. 471/2031; FIR No. 719/2031.", "expected": [{"category": "fir_crime", "value": "Crime No. 471/2031"}, {"category": "fir_crime", "value": "FIR No. 719/2031"}]}
+{"text": "குற்ற எண்: ௪௭௧/௨௦௩௧.", "expected": [{"category": "fir_crime", "value": "குற்ற எண்: ௪௭௧/௨௦௩௧"}]}
+{"text": "FIR No. 719/2031 was indexed; FIR No. 719/2031 was checked.", "expected": [{"category": "fir_crime", "value": "FIR No. 719/2031"}, {"category": "fir_crime", "value": "FIR No. 719/2031"}]}
+{"text": "FIR No.: ____; Crime No.: ; CNR: ____.", "expected": []}
+{"text": "CNR: ZZXY010009872031.", "expected": [{"category": "cnr", "value": "ZZXY010009872031"}]}
+{"text": "Malformed CNR: ZZXY01009872031; unlabelled token QZXV010009872031.", "expected": []}
+{"text": "Crl.A.(MD) No. 741 of 2031 was filed against the order in C.C. No. 913 of 2030.", "expected": [{"category": "case_number", "value": "Crl.A.(MD) No. 741 of 2031"}, {"category": "case_number", "value": "C.C. No. 913 of 2030"}]}
+{"text": "The control sheet lists amounts of ₹1,23,456.50 and Rs. 415/-. ", "expected": [{"category": "money", "value": "₹1,23,456.50"}, {"category": "money", "value": "Rs. 415/-"}]}
+{"text": "கற்பனை தொகை: ₹௧,௨௫௦; எண்ணிக்கை: ௮ பெட்டிகள்.", "expected": [{"category": "money", "value": "₹௧,௨௫௦"}, {"category": "quantity", "value": "௮ பெட்டிகள்"}]}
+{"text": "The carton labels read 7 bags, 250 grams and 1.25 kg.", "expected": [{"category": "quantity", "value": "7 bags"}, {"category": "quantity", "value": "250 grams"}, {"category": "quantity", "value": "1.25 kg"}]}
+{"text": "Tender ID: 2031_FXOPS_000741_1; unlabelled token ZM-218.", "expected": [{"category": "tender_id", "value": "2031_FXOPS_000741_1"}]}
+{"text": "Unit price: ₹__; rate left blank; quantity: —; fixture ID: .", "expected": []}
+{"text": "Loose numbers and corrupted tokens: 001234, 812.50, ₹1,2,3, 7kgg, ID---.", "expected": []}
+{"text": "Two records explicitly show 0 kg and ₹0.", "expected": [{"category": "quantity", "value": "0 kg"}, {"category": "money", "value": "₹0"}]}
+{"text": "Date: 2O32-02-29; FIR No. 71O/2031; CNR: ZZXYO10009872031; Tender ID: 2031_FXOPS_00074O_1.", "expected": []}
