@@ -137,3 +137,39 @@ def test_list_returns_explicit_authorized_ids_only():
     c = client(response(result))
     assert c.documents()==result
     assert c._opener.open.call_args.args[0].selector == "/v1/evidence/documents"
+
+
+GEOMETRY = {"source":"pdf_mediabox", "coordinate_system":"pdf_user_space_bottom_left",
+            "bounds":[5,6,105,206], "rotation_degrees":90, "user_unit_points":1.25,
+            "width_points":125,"height_points":250}
+
+
+def test_actual_page_geometry_is_retained_without_claiming_text_bounds():
+    item = dict(page(1,"உரை"), geometry=GEOMETRY,
+                provenance={"physical_page_mapping":"isolated_physical_page","source_content_verified":False})
+    c = client(response(dict(MANIFEST,page_count=1)), response(batch([item],None)))
+    assert c.read(DOC,REV)[1] == [item]
+
+
+@pytest.mark.parametrize("changes", [
+    {"bounds":[0,0,0,1]}, {"bounds":[False,0,10,20]}, {"rotation_degrees":45}, {"width_points":0},
+    {"source":"claimed_text_region"}, {"coordinate_system":"wrong"},
+])
+def test_malformed_page_geometry_fails(changes):
+    item = dict(page(1,"fictional"), geometry=dict(GEOMETRY, **changes))
+    c = client(response(dict(MANIFEST,page_count=1)), response(batch([item],None)))
+    with pytest.raises(EvidenceError):
+        c.read(DOC,REV)
+
+
+@pytest.mark.parametrize("offsets,okay", [((3,6),True), ((None,None),True), ((3,None),False), ((3,8),False)])
+def test_search_offsets_use_code_point_lengths(offsets,okay):
+    a,b=offsets
+    point=dict(page(1,"abc"),id="i",chunk_id="c",score=0.95,start=a,end=b)
+    result={"document_id":DOC,"revision_id":REV,"points":[point]}
+    c=client(response(result))
+    if okay:
+        assert c.search(DOC,REV,"q") == result
+    else:
+        with pytest.raises(EvidenceError,match="offsets"):
+            c.search(DOC,REV,"q")

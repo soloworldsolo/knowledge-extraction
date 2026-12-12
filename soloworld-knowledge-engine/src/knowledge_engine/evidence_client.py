@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import math
 import re
 import time
 from urllib.error import HTTPError, URLError
@@ -43,6 +44,25 @@ def _unique_keys(pairs):
 
 def _reject_constant(_):
     raise EvidenceError("Nonfinite value in evidence response")
+
+
+def _finite(value):
+    return type(value) in (float, int) and -1e20 <= value <= 1e20 and math.isfinite(value)
+
+
+def _valid_geometry(geometry):
+    if geometry is None:
+        return True
+    if (type(geometry) is not dict or geometry.get("source") != "pdf_mediabox"
+            or geometry.get("coordinate_system") != "pdf_user_space_bottom_left"
+            or type(geometry.get("rotation_degrees")) is not int
+            or geometry["rotation_degrees"] not in (0, 90, 180, 270)):
+        return False
+    box = geometry.get("bounds")
+    return (type(box) is list and len(box) == 4 and all(_finite(v) for v in box)
+            and box[0] < box[2] and box[1] < box[3]
+            and all(_finite(geometry.get(key)) and geometry[key] > 0
+                    for key in ("user_unit_points", "width_points", "height_points")))
 
 
 class EvidenceClient:
@@ -148,7 +168,7 @@ class EvidenceClient:
                 _require(type(page) is dict and type(page.get("physical_page")) is int
                          and page["physical_page"] == position and type(page.get("text")) is str
                          and page.get("extraction_status") in ("extracted_unverified", "partial", "empty")
-                         and "geometry" in page and page["geometry"] is None,
+                         and "geometry" in page and _valid_geometry(page["geometry"]),
                          "Invalid physical page or extraction metadata")
                 try:
                     digest = hashlib.sha256(page["text"].encode("utf-8")).hexdigest()
@@ -182,4 +202,8 @@ class EvidenceClient:
             except UnicodeError:
                 raise EvidenceError("Invalid UTF-8 search text") from None
             _require(point.get("text_sha256") == digest, "Evidence search text hash mismatch")
+            a, b = point.get("start"), point.get("end")
+            _require((a is None and b is None) or (
+                type(a) is int and type(b) is int and 0 <= a < b and b - a == len(point["text"])
+            ), "Invalid evidence search offsets")
         return result
