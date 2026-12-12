@@ -33,11 +33,14 @@ def review_path(cid=CID):
 
 
 def raw(cid, eligible):
-    return {"candidate_id":cid,"document_id":D,"revision_id":R,
+    people = {CID:("Iniya Raman","Iniya Raman recorded the event."),
+              CID2:("இனியா ராமன்","இனியா ராமன் நிகழ்வைப் பதிவு செய்தார்.")}
+    person,quote=people.get(cid,("Unknown","தமிழ் evidence"))
+    return {"candidate_id":cid,"document_id":D,"revision_id":R,"text_sha256":"9"*64,
             "anchor_status":"exact_unique_text" if eligible else "unresolved_text",
             "page_extraction_status":"extracted_unverified" if eligible else "partial",
             "validation_status":"verified" if eligible else "quarantined",
-            "exact_quote":"தமிழ் evidence","page_number":2,"fact_validation_status":"claimed",
+            "exact_quote":quote,"subject":person,"page_number":2,"fact_validation_status":"claimed",
             "debug_private_trace":"never expose"}
 
 
@@ -114,7 +117,7 @@ def test_admin_edit_and_review_never_change_evidence(example,request_http):
     status,obj=send(review_path(),{"action":"edit","version":1,"reason":"reviewed","edits":{"display_title":"Review annotation"}})
     changed=obj["candidate"]
     assert status==200 and changed["display"]["display_title"]=="Review annotation"
-    assert changed["evidence"]["exact_quote"]=="தமிழ் evidence"
+    assert changed["evidence"]["exact_quote"]=="Iniya Raman recorded the event."
     assert send(review_path(),{"action":"approve","version":1,"reason":"reviewed"})[0]==409
     assert send(review_path(),{"action":"approve","version":2,"reason":"reviewed"})[0]==200
     out=request_http(ROUTE+"?view=approved","verified-user-token")[1]["candidates"]
@@ -283,3 +286,50 @@ def test_same_token_rechecks_idp_role_and_revocation_at_each_http_request(exampl
         server.shutdown()
         server.server_close()
         worker.join()
+
+
+def test_durable_revision_timings_are_visible_and_reloaded(example,request_http):
+    workspace,_,discover=example
+    workspace._clock=iter([101,102,107]).__next__
+    def measured(row,path):
+        return {**discover(row,path),"engine_durations_ms":{"evidence_input":7.2,"pass_a":13.5,"pass_b":2.3,"report":1.0}}
+    workspace._discover=measured
+    assert workspace.poll_once()=="complete"
+    status,result=request_http("/v1/revisions","verified-user-token")
+    assert status==200
+    row=result["revisions"][0]
+    assert (row["discovered_at"],row["started_at"],row["completed_at"])==(101,102,107)
+    assert row["engine_durations_ms"]["pass_a"]==13.5
+    assert row["engine_durations_ms"]["pass_b"]==2.3
+    assert row["engine_durations_ms"]["total"]>=0
+    assert Workspace(workspace.directory,Evidence(),discover).revisions(USER)==[row]
+
+
+def test_identity_link_admin_only_and_no_factual_rewrite(example,request_http):
+    workspace,_,_=example
+    assert workspace.poll_once()=="complete"
+    admin, ordinary="verified-admin-token","verified-user-token"
+    path=f"/v1/admin/revisions/{D}/{R}/identity-links"
+    read_path=f"/v1/revisions/{D}/{R}/identity-links"
+    left={"candidate_id":CID,"candidate_version":1,"field":"subject"}
+    right={"candidate_id":CID2,"candidate_version":1,"field":"subject"}
+    decision={"left":left,"right":right,"reason":"Reviewed the two names against the cited register"}
+    assert request_http(path,ordinary,decision)[0]==403
+    assert request_http(path,admin,{**decision,"left":{**left,"candidate_id":UNRES}})[0]==409
+    assert request_http(path,admin,{**decision,"left":{**left,"field":"object"}})[0]==409
+    assert request_http(path,admin,{**decision,"right":{**right,"candidate_version":2}})[0]==409
+    status,value=request_http(path,admin,decision)
+    assert status==200
+    link=value["identity_link"]
+    assert link["status"]=="human_confirmed_same_revision"
+    assert [name["source_name"] for name in (link["left"],link["right"])]==["Iniya Raman","இனியா ராமன்"]
+    assert [name["physical_page"] for name in (link["left"],link["right"])]==[2,2]
+    assert request_http(path,admin,{**decision,"left":right,"right":left})[0]==409
+    assert request_http(read_path,ordinary)==(200,{"identity_links":[link]})
+    records=request_http(ROUTE+"?view=provisional",ordinary)[1]["candidates"]
+    assert len(records)==2 and all(c["version"]==1 and not c["display"] for c in records)
+    assert request_http(AUDIT,admin)[1]["audit"][-1]["action"]=="link_identity"
+    assert request_http(review_path(CID2),admin,{"action":"reject","version":1,"reason":"later concern"})[0]==200
+    assert request_http(read_path,ordinary)==(200,{"identity_links":[]})
+    workspace._evidence.documents=lambda:{"documents":[]}
+    assert request_http(read_path,ordinary)[0]==404

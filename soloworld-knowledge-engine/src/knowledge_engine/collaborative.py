@@ -4,6 +4,7 @@ from __future__ import annotations
 import fcntl
 import hashlib
 import json
+import math
 import os
 from pathlib import Path
 import re
@@ -11,7 +12,7 @@ import threading
 import unicodedata
 from contextlib import contextmanager
 from tempfile import NamedTemporaryFile
-from time import time
+from time import perf_counter, time
 
 from knowledge_engine.collaborative_auth import ADMINISTRATOR, USER, Principal
 from knowledge_engine.evidence_client import EvidenceError, _unique_keys, _reject_constant
@@ -123,6 +124,9 @@ class Workspace:
                     or "roles" in state or type(state.get("revisions")) is not dict
                     or type(state.get("audit")) is not list):
                 raise WorkspaceError(503, "Workspace state unavailable")
+            state.setdefault("identity_links", {})
+            if type(state["identity_links"]) is not dict:
+                raise WorkspaceError(503, "Workspace state unavailable")
             yield state
 
     @staticmethod
@@ -162,8 +166,9 @@ class Workspace:
         active = self._active()
         with self._transaction() as state:
             self._authorize(subject)
-            return [{k: item[k] for k in ("document_id", "revision_id", "source_sha256",
-                                          "snapshot_sha256", "status")}
+            return [{k: item.get(k) for k in ("document_id", "revision_id", "source_sha256",
+                                              "snapshot_sha256", "status", "discovered_at", "started_at",
+                                              "completed_at", "engine_durations_ms")}
                     for key,item in state["revisions"].items() if self._is_current(active,key,item)]
 
     def candidates(self, subject, document, revision, disposition):
@@ -178,6 +183,82 @@ class Workspace:
             if item is None or not self._is_current(active,key,item):
                 raise WorkspaceError(404, "Current revision not discovered")
             return [value for value in item["candidates"].values() if value["status"] == disposition]
+
+    @staticmethod
+    def _identity_endpoint(item, candidate_id, field, version):
+        c = item["candidates"].get(candidate_id)
+        if (not c or c["version"] != version or c["status"] not in ("provisional","approved")
+                or not c["eligible"] or field not in ("subject","object")):
+            raise WorkspaceError(409, "Identity links require a current anchored candidate and named endpoint")
+        evidence = c["evidence"]
+        name, quote = evidence.get(field), evidence.get("exact_quote")
+        from knowledge_engine.pipeline import exact_match
+        match = exact_match(quote,name) if _safe_string(name,256) and type(quote) is str else None
+        if match is None:
+            raise WorkspaceError(409, "Identity name must occur uniquely in the anchored quotation")
+        start,end = match
+        if ((start and unicodedata.category(quote[start-1])[0] in "LMN")
+                or (end < len(quote) and unicodedata.category(quote[end])[0] in "LMN")):
+            raise WorkspaceError(409, "Identity name is not a complete literal in the anchored quotation")
+        if (type(evidence.get("page_number")) is not int or evidence["page_number"] < 1
+                or not _HASH.fullmatch(evidence.get("text_sha256") or "")):
+            raise WorkspaceError(409, "Identity links require exact page provenance")
+        return {"candidate_id": candidate_id, "candidate_version":version, "field":field,
+                "source_name":name, "physical_page":evidence["page_number"], "text_sha256":evidence["text_sha256"]}
+
+    def identity_links(self, subject, document, revision):
+        key = _revision_key(document, revision)
+        self.principal(subject)
+        active = self._active()
+        with self._transaction() as state:
+            self._authorize(subject)
+            item = state["revisions"].get(key)
+            if item is None or not self._is_current(active,key,item):
+                raise WorkspaceError(404, "Current revision not discovered")
+            # A later rejection/merge/edit of either reviewed endpoint stops
+            # presenting this as a current identity link. Audit preserves it.
+            visible = []
+            for link in state["identity_links"].get(key, {}).values():
+                try:
+                    for endpoint in (link["left"],link["right"]):
+                        self._identity_endpoint(item, endpoint["candidate_id"], endpoint["field"],
+                                                endpoint["candidate_version"])
+                except WorkspaceError:
+                    continue
+                visible.append(link)
+            return visible
+
+    def link_identity(self, subject, document, revision, *, left, right, reason):
+        key = _revision_key(document, revision)
+        self._authorize(subject, admin=True)
+        if not _safe_string(reason,1000):
+            raise WorkspaceError(422, "A review reason is required")
+        for other in (left,right):
+            if (type(other) is not dict or other.keys() != {"candidate_id","candidate_version","field"}
+                    or type(other["candidate_id"]) is not str or not _CANDIDATE.fullmatch(other["candidate_id"])
+                    or type(other["candidate_version"]) is not int or other["candidate_version"] < 1
+                    or other["field"] not in ("subject","object")):
+                raise WorkspaceError(422, "Invalid identity endpoint")
+        active = self._active()
+        with self._transaction() as state:
+            item = state["revisions"].get(key)
+            if item is None or not self._is_current(active,key,item):
+                raise WorkspaceError(404, "Current revision not discovered")
+            a,b = [self._identity_endpoint(item, end["candidate_id"], end["field"], end["candidate_version"])
+                   for end in (left,right)]
+            if a["candidate_id"] == b["candidate_id"] or a["source_name"] == b["source_name"]:
+                raise WorkspaceError(409, "Select two distinct anchored names on different candidates")
+            endpoints = sorted((e["candidate_id"],e["candidate_version"],e["field"]) for e in (a,b))
+            link_id = hashlib.sha256(json.dumps([key,endpoints],separators=(",",":")).encode()).hexdigest()
+            registry = state["identity_links"].setdefault(key,{})
+            if link_id in registry:
+                raise WorkspaceError(409, "Identity link already reviewed")
+            link = {"link_id":link_id,"left":a,"right":b,"status":"human_confirmed_same_revision",
+                    "confirmed_at":self._clock()}
+            registry[link_id] = link
+            self._record(state, subject.subject, "link_identity", key, link, reason)
+            _save(self._state, state)
+            return link
 
     def audit(self, subject):
         with self._transaction() as state:
@@ -250,6 +331,7 @@ class Workspace:
     def _poll(self):
         try:
             roster = self._evidence.documents()["documents"]
+            observed_at = self._clock()
         except (EvidenceError, OSError):
             return "upstream_unavailable"
         if len(roster) > 1000:
@@ -271,13 +353,20 @@ class Workspace:
             key = _revision_key(row["document_id"], row["revision_id"])
             state["revisions"][key] = {**{k: row[k] for k in ("document_id", "revision_id", "source_sha256",
                                                               "snapshot_sha256")},
-                                        "status": "running", "candidates": {}}
+                                        "status": "running", "candidates": {}, "discovered_at": observed_at,
+                                        "started_at": self._clock(), "completed_at": None, "engine_durations_ms": None}
             _save(self._state, state)
-        status, results = "failed", {}
+        status, results, durations = "failed", {}, {}
+        launched = perf_counter()
         try:
             outcome = self._discover(row, self.directory / hashlib.sha256(key.encode()).hexdigest())
             if outcome["status"] not in ("complete", "incomplete"):
                 raise ValueError("Unknown discovery status")
+            measured = outcome.get("engine_durations_ms", {})
+            if (type(measured) is not dict or not measured.keys() <= {"evidence_input","pass_a","pass_b","report"}
+                    or any(type(v) not in (float,int) or v < 0 or not math.isfinite(v) for v in measured.values())):
+                raise ValueError("Invalid engine durations")
+            durations.update(measured)
             if len(outcome["candidates"]) > _MAX_REVISION_CANDIDATES:
                 raise ValueError("Candidate capacity exceeded")
             for raw in outcome["candidates"]:
@@ -300,7 +389,9 @@ class Workspace:
         except (EvidenceError, OSError, ValueError, KeyError, ImportError):
             results = {}
         with self._transaction() as state:
-            state["revisions"][key].update(status=status, candidates=results)
+            durations["total"] = round((perf_counter()-launched)*1000,3)
+            state["revisions"][key].update(status=status,candidates=results,
+                completed_at=self._clock(),engine_durations_ms=durations)
             _save(self._state, state)
         return status
 
@@ -328,11 +419,20 @@ def engine_discovery(evidence, model, model_url, *, page_limit=64, text_limit=2*
                         or sum(len(page["text"].encode("utf-8")) for page in pages) > text_limit):
                     raise EvidenceError("Scheduled revision exceeds collaborative inference limits")
                 return manifest, pages
+        durations = {}
+        stage = perf_counter()
         manifest = ingest_revision(PinnedInput(), document, revision, path)
         pages = load_pages(path, manifest)
+        durations["evidence_input"] = round((perf_counter()-stage)*1000,3)
         stats = []
+        stage = perf_counter()
         a = run_pass_a(pages, path, model, model_url=model_url, timeout=timeout, stats=stats)
+        durations["pass_a"] = round((perf_counter()-stage)*1000,3)
+        stage = perf_counter()
         b = run_pass_b(pages, a, path, model, model_url=model_url, timeout=timeout, stats=stats)
+        durations["pass_b"] = round((perf_counter()-stage)*1000,3)
+        stage = perf_counter()
         report = write_outputs(path, manifest, pages, a, b, stats=stats)
-        return {"status": report["status"], "candidates": a+b}
+        durations["report"] = round((perf_counter()-stage)*1000,3)
+        return {"status": report["status"], "candidates": a+b, "engine_durations_ms": durations}
     return discover

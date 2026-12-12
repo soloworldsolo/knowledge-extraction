@@ -72,3 +72,33 @@ The shared human audience must be issued only to authenticated human
 sessions by the IdP. Do not mint service grants for that audience; the two
 backend clients authenticate introspection only, and RagPipeline evidence
 uses its separately scoped read key.
+
+## Timing and manually confirmed names
+
+Current revision rows expose `discovered_at`, `started_at` and
+`completed_at` as UTC Unix seconds, and `engine_durations_ms` for
+evidence input, extraction Pass A, relationship Pass B, report generation,
+and total worker time. Total includes orchestration and current-revision
+recheck; it is not model-only time. A failure without stage receipts only
+shows its measured total. Older state has null timing fields; interrupted
+work is not labeled complete.
+
+Admins can record an explicit identity link with POST
+`/v1/admin/revisions/{document}/{revision}/identity-links`.
+Supply `left` and `right` (each exact candidate_id, candidate_version and
+field, subject or object) and a `reason`. Both names must occur literally
+as complete unique strings in their anchored quotations on eligible
+current-revision candidates. Both USER and ADMINISTRATOR can read the
+current links at the analogous non-admin GET route. Removed, stale,
+rejected, merged or changed endpoints do not appear as current. The audit
+retains the decision. A link does not change either claim, auto-merge a
+graph, imply transitive resolution, or link different revisions.
+
+Candidate records preserve Pass A's source-grounded model label
+`knowledge_type` (for example named people/organizations, role, date,
+event, FIR/case identifier or attributed statement) and Pass B's
+`relationship` candidates (`pass: "B"` and subject/predicate/object).
+Private output preserves separate provisional entity, claims, timeline,
+and relationships JSON reports; those categories are not proof of recall,
+correct role ownership, or actual identity. No unsupported mention is
+automatically promoted, and this API makes no completeness claim.

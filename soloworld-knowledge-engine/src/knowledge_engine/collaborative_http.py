@@ -18,6 +18,8 @@ from knowledge_engine.evidence_client import EvidenceClient, _reject_constant, _
 
 _CANDIDATES = re.compile(r"/v1/revisions/([a-f0-9]{64})/([a-f0-9]{64})/candidates")
 _REVIEW = re.compile(r"/v1/admin/revisions/([a-f0-9]{64})/([a-f0-9]{64})/candidates/(cand-[a-f0-9]{16})/review")
+_IDENTITY = re.compile(r"/v1/revisions/([a-f0-9]{64})/([a-f0-9]{64})/identity-links")
+_ADMIN_IDENTITY = re.compile(r"/v1/admin/revisions/([a-f0-9]{64})/([a-f0-9]{64})/identity-links")
 _TOKEN = re.compile(r"Bearer ([A-Za-z0-9+/_.~=-]{1,16384})", re.I)
 
 
@@ -101,6 +103,15 @@ def create_server(address, workspace, verify_token, *, poll_interval=None):
                     result = {"candidates": workspace.candidates(subject, *hit.groups(), q["view"][0])}
                 elif method == "GET" and path.path == "/v1/admin/audit" and not path.query:
                     result = {"audit": workspace.audit(subject)}
+                elif method == "GET" and not path.query and (hit := _IDENTITY.fullmatch(path.path)):
+                    result = {"identity_links":workspace.identity_links(subject,*hit.groups())}
+                elif method == "POST" and not path.query and (hit := _ADMIN_IDENTITY.fullmatch(path.path)):
+                    if workspace.principal(subject)["role"] != "ADMINISTRATOR":
+                        raise WorkspaceError(403, "Workspace permission denied")
+                    data = self._body()
+                    if data.keys() != {"left","right","reason"}:
+                        raise WorkspaceError(422, "Invalid identity link fields")
+                    result = {"identity_link":workspace.link_identity(subject,*hit.groups(),**data)}
                 elif method == "POST" and not path.query and (hit := _REVIEW.fullmatch(path.path)):
                     if workspace.principal(subject)["role"] != "ADMINISTRATOR":
                         raise WorkspaceError(403, "Workspace permission denied")
