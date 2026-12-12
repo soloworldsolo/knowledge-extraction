@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import base64
+from dataclasses import dataclass
 import json
 import time
 from urllib.error import HTTPError, URLError
@@ -9,6 +10,15 @@ from urllib.parse import urlsplit, urlencode
 from urllib.request import ProxyHandler, Request, build_opener
 
 from knowledge_engine.evidence_client import _NoRedirect, _unique_keys, _reject_constant
+
+
+USER, ADMINISTRATOR = "USER", "ADMINISTRATOR"
+
+
+@dataclass(frozen=True)
+class Principal:
+    subject: str
+    role: str
 
 
 class IdentityUnavailable(ValueError):
@@ -66,4 +76,7 @@ class IntrospectionVerifier:
                 or not (aud == self._audience or type(aud) is list and self._audience in aud
                         and all(type(a) is str for a in aud))):
             return None
-        return sub
+        role = info.get("soloworld_role", USER)
+        if type(role) is not str or role not in (USER, ADMINISTRATOR):
+            return None
+        return Principal(sub, role)

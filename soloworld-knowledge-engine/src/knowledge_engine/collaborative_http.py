@@ -11,9 +11,9 @@ import threading
 from urllib.parse import parse_qs, urlsplit
 
 from knowledge_engine.collaborative import (
-    Workspace, WorkspaceError, engine_discovery, roles_from_file,
+    Workspace, WorkspaceError, engine_discovery,
 )
-from knowledge_engine.collaborative_auth import IdentityUnavailable, IntrospectionVerifier
+from knowledge_engine.collaborative_auth import IdentityUnavailable, IntrospectionVerifier, Principal
 from knowledge_engine.evidence_client import EvidenceClient, _reject_constant, _unique_keys
 
 _CANDIDATES = re.compile(r"/v1/revisions/([a-f0-9]{64})/([a-f0-9]{64})/candidates")
@@ -54,10 +54,10 @@ def create_server(address, workspace, verify_token, *, poll_interval=None):
             match = _TOKEN.fullmatch(values[0]) if len(values) == 1 else None
             if match is None:
                 raise WorkspaceError(401, "Authentication required")
-            subject = verify_token(match.group(1))
-            if type(subject) is not str or not subject:
+            principal = verify_token(match.group(1))
+            if type(principal) is not Principal:
                 raise WorkspaceError(401, "Authentication required")
-            return subject
+            return principal
 
         def _body(self):
             lengths = self.headers.get_all("Content-Length", [])
@@ -101,15 +101,6 @@ def create_server(address, workspace, verify_token, *, poll_interval=None):
                     result = {"candidates": workspace.candidates(subject, *hit.groups(), q["view"][0])}
                 elif method == "GET" and path.path == "/v1/admin/audit" and not path.query:
                     result = {"audit": workspace.audit(subject)}
-                elif method == "POST" and path.path == "/v1/admin/users" and not path.query:
-                    # Do not parse expensive JSON before authorizing a human admin.
-                    if workspace.principal(subject)["role"] != "ADMINISTRATOR":
-                        raise WorkspaceError(403, "Workspace permission denied")
-                    data = self._body()
-                    if data.keys() != {"subject", "role", "reason"}:
-                        raise WorkspaceError(422, "Invalid user fields")
-                    workspace.set_user(subject, data["subject"], data["role"], data["reason"])
-                    result = {"updated": True}
                 elif method == "POST" and not path.query and (hit := _REVIEW.fullmatch(path.path)):
                     if workspace.principal(subject)["role"] != "ADMINISTRATOR":
                         raise WorkspaceError(403, "Workspace permission denied")
@@ -216,8 +207,7 @@ def main():
         verify = IntrospectionVerifier(env["KE_OIDC_INTROSPECTION_URL"], env["KE_OIDC_ISSUER"],
             env["KE_OIDC_AUDIENCE"], env["KE_OIDC_CLIENT_ID"], env["KE_OIDC_CLIENT_SECRET"])
         workspace = Workspace(Path(env["KE_WORKSPACE"]), evidence,
-            engine_discovery(evidence,env["KE_LOCAL_MODEL"],env["KE_LOCAL_MODEL_URL"]),
-            roles_from_file(env["KE_AUTH_SUBJECTS_FILE"]))
+            engine_discovery(evidence,env["KE_LOCAL_MODEL"],env["KE_LOCAL_MODEL_URL"]))
         port = int(env["KE_COLLABORATIVE_PORT"])
         if not 1024 <= port <= 65535:
             raise ValueError("Set an explicit nonprivileged collaborative port")

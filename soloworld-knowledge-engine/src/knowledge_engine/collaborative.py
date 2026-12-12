@@ -13,11 +13,11 @@ from contextlib import contextmanager
 from tempfile import NamedTemporaryFile
 from time import time
 
+from knowledge_engine.collaborative_auth import ADMINISTRATOR, USER, Principal
 from knowledge_engine.evidence_client import EvidenceError, _unique_keys, _reject_constant
 from knowledge_engine.outputs import write_outputs
 from knowledge_engine.pipeline import _private_output, _private_read, ingest_revision, load_pages, run_pass_a, run_pass_b
 
-USER, ADMINISTRATOR = "USER", "ADMINISTRATOR"
 _HASH = re.compile(r"[a-f0-9]{64}")
 _CANDIDATE = re.compile(r"cand-[a-f0-9]{16}")
 _EDIT = frozenset({"display_title", "review_note"})
@@ -78,35 +78,19 @@ def _safe_string(value, limit, *, blank=False):
             and not any(unicodedata.category(c) in {"Cc","Cf","Cs","Zl","Zp"} for c in value))
 
 
-def roles_from_file(path):
-    """Bootstrap private data managed by the operator, never by token claims."""
-    roles = _private_state(Path(path), None)
-    if (type(roles) is not dict or not all(_safe_string(s, 256) and r in (USER, ADMINISTRATOR)
-                                         for s, r in roles.items())
-            or ADMINISTRATOR not in roles.values()):
-        raise ValueError("Configure a private subject-role map with an administrator")
-    return roles
-
-
 class Workspace:
-    def __init__(self, directory, evidence, discover, roles, *, clock=time):
-        if (type(roles) is not dict or not all(_safe_string(s, 256) and r in (USER, ADMINISTRATOR)
-                                             for s, r in roles.items())
-                or ADMINISTRATOR not in roles.values()):
-            raise ValueError("Configure a valid trusted subject-role map")
+    def __init__(self, directory, evidence, discover, *, clock=time):
         self.directory = Path(directory)
         _private_output(self.directory, create=True)
         self._evidence, self._discover, self._clock = evidence, discover, clock
-        self._bootstrap_roles = dict(roles)
         self._poll_mutex = threading.Lock()
         self._state = self.directory / "workspace.json"
         self._lock = self.directory / ".workspace.lock"
         self._discover_lock = self.directory / ".discovery.lock"
-        # Check preexisting lock state immediately; no inference taken here.
-        with self._transaction() as state:
-            if not state["roles"]:
-                state["roles"] = self._bootstrap_roles
-                _save(self._state, state)
+        # Validate any preexisting state at construction, but never read or
+        # persist an application-local role map.
+        with self._transaction():
+            pass
 
     @contextmanager
     def _locked(self, file, *, blocking=True):
@@ -133,24 +117,24 @@ class Workspace:
     def _transaction(self):
         _private_output(self.directory, create=False)
         with self._locked(self._lock):
-            initial = {"schema": 1, "roles": {}, "revisions": {}, "audit": []}
+            initial = {"schema": 2, "revisions": {}, "audit": []}
             state = _private_state(self._state, initial)
-            if (type(state) is not dict or state.get("schema") != 1
-                    or type(state.get("roles")) is not dict or type(state.get("revisions")) is not dict
+            if (type(state) is not dict or state.get("schema") != 2
+                    or "roles" in state or type(state.get("revisions")) is not dict
                     or type(state.get("audit")) is not list):
                 raise WorkspaceError(503, "Workspace state unavailable")
             yield state
 
     @staticmethod
-    def _authorize(state, subject, admin=False):
-        role = state["roles"].get(subject)
-        if role not in ((ADMINISTRATOR,) if admin else (USER, ADMINISTRATOR)):
+    def _authorize(principal, admin=False):
+        if (type(principal) is not Principal or not _safe_string(principal.subject, 256)
+                or principal.role not in ((ADMINISTRATOR,) if admin else (USER, ADMINISTRATOR))):
             raise WorkspaceError(403, "Workspace permission denied")
-        return role
+        return principal.role
 
-    def principal(self, subject):
-        with self._transaction() as state:
-            return {"subject": subject, "role": self._authorize(state, subject)}
+    def principal(self, principal):
+        role = self._authorize(principal)
+        return {"subject": principal.subject, "role": role}
 
     def _active(self):
         try:
@@ -177,7 +161,7 @@ class Workspace:
         self.principal(subject)
         active = self._active()
         with self._transaction() as state:
-            self._authorize(state, subject)
+            self._authorize(subject)
             return [{k: item[k] for k in ("document_id", "revision_id", "source_sha256",
                                           "snapshot_sha256", "status")}
                     for key,item in state["revisions"].items() if self._is_current(active,key,item)]
@@ -189,7 +173,7 @@ class Workspace:
         self.principal(subject)
         active = self._active()
         with self._transaction() as state:
-            self._authorize(state, subject)
+            self._authorize(subject)
             item = state["revisions"].get(key)
             if item is None or not self._is_current(active,key,item):
                 raise WorkspaceError(404, "Current revision not discovered")
@@ -197,7 +181,7 @@ class Workspace:
 
     def audit(self, subject):
         with self._transaction() as state:
-            self._authorize(state, subject, admin=True)
+            self._authorize(subject, admin=True)
             return state["audit"][-500:]
 
     def _record(self, state, subject, action, key, target, reason):
@@ -214,7 +198,7 @@ class Workspace:
             raise WorkspaceError(403, "Workspace permission denied")
         active = self._active()
         with self._transaction() as state:
-            self._authorize(state, subject, admin=True)
+            self._authorize(subject, admin=True)
             item = state["revisions"].get(key)
             c = item["candidates"].get(candidate_id) if item and self._is_current(active,key,item) else None
             if c is None:
@@ -246,25 +230,10 @@ class Workspace:
             else:
                 raise WorkspaceError(422, "Invalid review action")
             c["version"] += 1
-            self._record(state, subject, action, key, {"candidate": candidate_id, "version": c["version"],
+            self._record(state, subject.subject, action, key, {"candidate": candidate_id, "version": c["version"],
                                                       "target": target, "display": c["display"]}, reason)
             _save(self._state, state)
             return c
-
-    def set_user(self, subject, target, role, reason):
-        if not _safe_string(target, 256) or role not in (USER, ADMINISTRATOR, None) or not _safe_string(reason, 1000):
-            raise WorkspaceError(422, "Invalid user-role decision")
-        with self._transaction() as state:
-            self._authorize(state, subject, admin=True)
-            old = state["roles"].get(target)
-            if old == ADMINISTRATOR and role != ADMINISTRATOR and list(state["roles"].values()).count(ADMINISTRATOR) == 1:
-                raise WorkspaceError(409, "Keep at least one administrator")
-            if role is None:
-                state["roles"].pop(target, None)
-            else:
-                state["roles"][target] = role
-            self._record(state, subject, "set_user", None, {"subject": target, "role": role}, reason)
-            _save(self._state, state)
 
     def poll_once(self):
         """Advance no more than one unseen ready revision. No automatic failure retry."""

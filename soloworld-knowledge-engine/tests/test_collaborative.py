@@ -12,14 +12,15 @@ import pytest
 sys.path.insert(0, str(Path(__file__).parents[1] / "src"))
 
 from knowledge_engine.collaborative import Workspace, WorkspaceError, engine_discovery
-from knowledge_engine.collaborative_auth import IdentityUnavailable, IntrospectionVerifier
+from knowledge_engine.collaborative_auth import IdentityUnavailable, IntrospectionVerifier, Principal
 from knowledge_engine.collaborative_http import create_server
 from knowledge_engine.evidence_client import EvidenceError
 
 
 D,R,H,S="a"*64,"b"*64,"c"*64,"d"*64
 REV={"document_id":D,"revision_id":R,"source_sha256":H,"snapshot_sha256":S,"available":True}
-ROLES={"user-sub":"USER","admin-sub":"ADMINISTRATOR"}
+USER=Principal("user-sub","USER")
+ADMIN=Principal("admin-sub","ADMINISTRATOR")
 ROUTE=f"/v1/revisions/{D}/{R}/candidates"
 AUDIT="/v1/admin/audit"
 CID="cand-"+"e"*16
@@ -51,15 +52,15 @@ def example(tmp_path):
     def discover(row, path):
         calls.append(row)
         return {"status":"complete","candidates":[raw(CID,True),raw(CID2,True),raw(UNRES,False)]}
-    workspace=Workspace(tmp_path/"state",Evidence(),discover,ROLES)
+    workspace=Workspace(tmp_path/"state",Evidence(),discover)
     return workspace, calls, discover
 
 
 @pytest.fixture
 def request_http(example):
     workspace, _, _ = example
-    verify={"verified-user-token":"user-sub","verified-admin-token":"admin-sub",
-            "unknown-subject":"not-enrolled"}.get
+    verify={"verified-user-token":USER,"verified-admin-token":ADMIN,
+            "new-shared-user":Principal("not-enrolled","USER")}.get
     server=create_server(("127.0.0.1",0),workspace,verify)
     worker=threading.Thread(target=server.serve_forever)
     worker.start()
@@ -88,7 +89,7 @@ def test_http_role_matrix_and_provisional_scope(example,request_http):
     assert workspace.poll_once()=="complete"
     assert workspace.poll_once()=="idle" and len(calls)==1
     assert request_http("/v1/revisions", **{"X-API-Key":"service","X-Role":"ADMINISTRATOR"})[0]==401
-    assert request_http("/v1/me","unknown-subject")[0]==403
+    assert request_http("/v1/me","new-shared-user") == (200,{"subject":"not-enrolled","role":"USER"})
     token="verified-user-token"
     assert request_http("/v1/me",token, **{"X-Role":"ADMINISTRATOR"}) == (200,{"subject":"user-sub","role":"USER"})
     assert request_http("/v1/revisions",token)[1]["revisions"][0]["snapshot_sha256"] == S
@@ -100,7 +101,7 @@ def test_http_role_matrix_and_provisional_scope(example,request_http):
     assert request_http(AUDIT,token)[0]==403
     assert request_http(review_path(),token,{"action":"approve","version":1,"reason":"reviewed"},
                         **{"X-Role":"ADMINISTRATOR"})[0]==403
-    assert request_http("/v1/admin/users",token,{"subject":"user-sub","role":"ADMINISTRATOR","reason":"try"})[0]==403
+    assert request_http("/v1/admin/users",token,{"subject":"user-sub","role":"ADMINISTRATOR","reason":"try"})[0]==404
 
 
 def test_admin_edit_and_review_never_change_evidence(example,request_http):
@@ -123,21 +124,21 @@ def test_admin_edit_and_review_never_change_evidence(example,request_http):
     assert all(event["subject"]=="admin-sub" for event in history)
 
 
-def test_admin_merge_and_revoke_survive_reopen(example,request_http):
+def test_admin_merge_survives_reopen_without_any_local_roles(example,request_http):
     workspace,_,discover=example
     workspace.poll_once()
     admin="verified-admin-token"
     merge={"action":"merge","version":1,"reason":"same reviewed candidate","target":CID2,"target_version":1}
     assert request_http(review_path(),admin,merge)[0]==200
     assert request_http(review_path(CID2),admin,{"action":"reject","version":1,"reason":"stale"})[0]==409
-    assert request_http("/v1/admin/users",admin,{"subject":"admin-sub","role":None,"reason":"remove"})[0]==409
-    assert request_http("/v1/admin/users",admin,{"subject":"user-sub","role":None,"reason":"remove"})[0]==200
-    assert request_http("/v1/me","verified-user-token")[0]==403
-    reopened=Workspace(workspace.directory,Evidence(),discover,ROLES)
+    assert request_http("/v1/admin/users",admin,{"subject":"admin-sub","role":None,"reason":"remove"})[0]==404
+    reopened=Workspace(workspace.directory,Evidence(),discover)
     assert reopened.poll_once()=="idle"
     with pytest.raises(WorkspaceError,match="denied"):
-        reopened.principal("user-sub")
-    assert [a["action"] for a in reopened.audit("admin-sub")]==["merge","set_user"]
+        reopened.principal("spoofed")
+    state=json.loads((workspace.directory/"workspace.json").read_bytes())
+    assert "roles" not in state
+    assert [a["action"] for a in reopened.audit(ADMIN)]==["merge"]
 
 
 def test_discovery_failure_not_replayed_and_next_revision_eligible(example):
@@ -183,10 +184,12 @@ def test_introspection_claims_and_transport(monkeypatch):
         seen.append((req,timeout))
         return _response(base)
     monkeypatch.setattr(verifier._opener,"open",response)
-    assert verifier("bearer-token")=="verified"
+    assert verifier("bearer-token")==Principal("verified","USER")
+    base["soloworld_role"]="ADMINISTRATOR"
+    assert verifier("bearer-token")==Principal("verified","ADMINISTRATOR")
     req,timeout=seen[0]
     assert req.full_url=="https://id.example/introspect" and req.data==b"token=bearer-token" and timeout==5
-    for key,value in [("active",1),("iss","other"),("aud","rag-only"),("sub",""),("exp",100),("exp",True),("nbf",101),("nbf",False),("token_type","refresh")]:
+    for key,value in [("active",1),("iss","other"),("aud","rag-only"),("sub",""),("exp",100),("exp",True),("nbf",101),("nbf",False),("token_type","refresh"),("soloworld_role",None),("soloworld_role","admin"),("soloworld_role",["ADMINISTRATOR"])]:
         monkeypatch.setattr(verifier._opener,"open",lambda *_a,**_k:_response(dict(base,**{key:value})))
         assert verifier("bearer-token") is None
     def redirect(*_a,**_kw):
@@ -217,7 +220,7 @@ def test_stale_release_during_discovery_does_not_publish(example):
     workspace._discover=discover
     assert workspace.poll_once()=="superseded"
     workspace._evidence.documents=lambda:{"documents":[REV]}
-    assert workspace.candidates("user-sub",D,R,"provisional")==[]
+    assert workspace.candidates(USER,D,R,"provisional")==[]
 
 
 def test_two_instances_do_not_overlap_discovery(example):
@@ -228,7 +231,7 @@ def test_two_instances_do_not_overlap_discovery(example):
         assert release.wait(3)
         return {"status":"complete","candidates":[]}
     workspace._discover=discover
-    contender=Workspace(workspace.directory,Evidence(),discover,ROLES)
+    contender=Workspace(workspace.directory,Evidence(),discover)
     outcome=[]
     thread=threading.Thread(target=lambda:outcome.append(workspace.poll_once()))
     thread.start()
@@ -239,3 +242,44 @@ def test_two_instances_do_not_overlap_discovery(example):
         release.set()
         thread.join()
     assert outcome==["complete"] and contender.poll_once()=="idle"
+
+
+def test_same_token_rechecks_idp_role_and_revocation_at_each_http_request(example, monkeypatch):
+    workspace,_,_=example
+    assert workspace.poll_once()=="complete"
+    verifier=IntrospectionVerifier("https://id.example/introspect","https://id.example","shared-audience",
+                                    "ke-backend","fictional-secret",clock=lambda:100)
+    claims={"active":True,"iss":"https://id.example","aud":"shared-audience","exp":200,"sub":"new-account"}
+    introspected=[]
+    def fake(req,timeout):
+        introspected.append(req.data)
+        return _response(claims)
+    monkeypatch.setattr(verifier._opener,"open",fake)
+    server=create_server(("127.0.0.1",0),workspace,verifier)
+    worker=threading.Thread(target=server.serve_forever)
+    worker.start()
+    def get(path):
+        req=Request(f"http://127.0.0.1:{server.server_port}"+path,
+                    headers={"Authorization":"Bearer shared-token","X-Role":"ADMINISTRATOR"})
+        try:
+            with urlopen(req,timeout=3) as response:
+                return response.status,json.load(response)
+        except HTTPError as exc:
+            with exc:
+                return exc.code,json.load(exc)
+    try:
+        assert get("/v1/me")== (200,{"subject":"new-account","role":"USER"})
+        assert get(AUDIT)[0]==403
+        claims["soloworld_role"]="ADMINISTRATOR"
+        assert get(AUDIT)[0]==200
+        del claims["soloworld_role"]
+        assert get(AUDIT)[0]==403
+        claims["soloworld_role"]="unknown"
+        assert get("/v1/me")[0]==401
+        claims["active"]=False
+        assert get(ROUTE+"?view=provisional")[0]==401
+        assert introspected==[b"token=shared-token"]*6
+    finally:
+        server.shutdown()
+        server.server_close()
+        worker.join()

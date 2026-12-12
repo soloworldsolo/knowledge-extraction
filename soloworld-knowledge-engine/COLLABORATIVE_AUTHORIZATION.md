@@ -21,28 +21,33 @@ specific `KE_LOCAL_MODEL`, and unprivileged `KE_COLLABORATIVE_PORT`.
 Configure `RAG_EVIDENCE_ORIGIN` and `RAG_EVIDENCE_API_KEY` separately.
 `KE_POLL_SECONDS` optionally sets the bounded interval.
 
-Provision a fixed HTTPS `KE_OIDC_INTROSPECTION_URL` and configure trusted
-`KE_OIDC_ISSUER`, `KE_OIDC_AUDIENCE`, `KE_OIDC_CLIENT_ID`, and
-`KE_OIDC_CLIENT_SECRET` via the process secret environment. It verifies
-RFC 7662 active status, issuer, audience, subject, expiry, optional
-not-before, and optional Bearer token type. No redirects or ambient proxy.
-The private mode-0600 `KE_AUTH_SUBJECTS_FILE` contains a bootstrap
-subject-to-`USER` or `ADMINISTRATOR` JSON object. A token role claim or
-request role header has no authority. KE writes its own local roles into
-the durable workspace on first use. Admin role changes at the KE API are
-**KE-only**, checked on each request, and do not alter RagPipeline's
-separate operator-managed mapping. Cross-service provisioning/deprovisioning
-must update both surfaces; no global account-management API exists here.
-Operator environment endpoints and credentials are not mutable through
-the API. No browser cookies are consumed.
+Provision one IdP and token audience accepted by both RAG and KE. Configure
+the exact HTTPS `KE_OIDC_INTROSPECTION_URL`, trusted `KE_OIDC_ISSUER`
+and `KE_OIDC_AUDIENCE` (same issuer/audience as RagPipeline), plus the
+separate backend `KE_OIDC_CLIENT_ID` and `KE_OIDC_CLIENT_SECRET` via the
+process secret environment. KE verifies RFC 7662 active status, issuer,
+audience, subject, expiry, optional not-before, and optional Bearer token
+type. No redirects or ambient proxy. A trusted IdP introspection attribute
+`soloworld_role` must be exactly `ADMINISTRATOR` to elevate; exact `USER`
+or an absent role gives ordinary access. An explicitly malformed or
+unknown role is rejected. The IdP must prevent user self-assignment of
+this attribute. A role request header or generic claims cannot grant
+privilege. No token cache or manual per-app subject roster exists.
+
+Identity and role provisioning/revocation remain in the common IdP under
+its administrative controls. Neither app's review interface can create
+IdP accounts or grant a user role. The service backend credential cannot
+authenticate on human routes. Operator environment endpoints and
+credentials are not mutable through the API. No browser cookies are
+consumed. Files written by the earlier unpublished local-role prototype
+are not accepted by the new state schema.
 
 ## Human API
 
 All endpoints expect an OIDC Bearer token. Either role can read /v1/me,
 current /v1/revisions and revision-pinned
 /v1/revisions/{document}/{revision}/candidates?view=provisional|unresolved|approved.
-Only ADMINISTRATOR can read /v1/admin/audit, submit a role decision at
-/v1/admin/users, or review a current candidate at
+Only ADMINISTRATOR can read /v1/admin/audit or review a current candidate at
 /v1/admin/revisions/{document}/{revision}/candidates/{candidate}/review.
 Review requests require action, exact version and reason. Edit only adds a
 display_title or review_note; it cannot change a factual assertion or source
@@ -61,4 +66,9 @@ Exact source snapshots and raw/model output remain in private per-revision
 folders. Candidate views never expose raw traces. The 0600 locked JSON state
 commits review and audit together; file-backed state is bounded to 32 MiB.
 There is no remote deployment, shared production model access or global
-role synchronization from this branch.
+identity-provider mutation from this branch.
+
+The shared human audience must be issued only to authenticated human
+sessions by the IdP. Do not mint service grants for that audience; the two
+backend clients authenticate introspection only, and RagPipeline evidence
+uses its separately scoped read key.
