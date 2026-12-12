@@ -1,0 +1,232 @@
+"""Loopback-only authenticated collaborative Knowledge Extraction service."""
+from __future__ import annotations
+
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+import json
+import os
+from pathlib import Path
+import re
+from socketserver import TCPServer
+import threading
+from urllib.parse import parse_qs, urlsplit
+
+from knowledge_engine.collaborative import (
+    Workspace, WorkspaceError, engine_discovery, roles_from_file,
+)
+from knowledge_engine.collaborative_auth import IdentityUnavailable, IntrospectionVerifier
+from knowledge_engine.evidence_client import EvidenceClient, _reject_constant, _unique_keys
+
+_CANDIDATES = re.compile(r"/v1/revisions/([a-f0-9]{64})/([a-f0-9]{64})/candidates")
+_REVIEW = re.compile(r"/v1/admin/revisions/([a-f0-9]{64})/([a-f0-9]{64})/candidates/(cand-[a-f0-9]{16})/review")
+_TOKEN = re.compile(r"Bearer ([A-Za-z0-9+/_.~=-]{1,16384})", re.I)
+
+
+def create_server(address, workspace, verify_token, *, poll_interval=None):
+    """Bind loopback; poll_interval=None leaves scheduling to explicit poll_once."""
+    if address[0] != "127.0.0.1":
+        raise ValueError("Bind collaborative API only to 127.0.0.1")
+    if poll_interval is not None and (type(poll_interval) is not int or not 30 <= poll_interval <= 3600):
+        raise ValueError("Polling interval must be 30–3600 seconds")
+
+    class Handler(BaseHTTPRequestHandler):
+        def setup(self):
+            self.request.settimeout(10)
+            super().setup()
+
+        def log_message(self, *_):
+            # The path may contain a workspace document ID; don't log it.
+            pass
+
+        def _send(self, code, result):
+            body = json.dumps(result, ensure_ascii=False, allow_nan=False).encode("utf-8")
+            self.send_response(code)
+            self.send_header("Content-Type", "application/json; charset=utf-8")
+            self.send_header("Content-Length", str(len(body)))
+            self.send_header("Cache-Control", "no-store")
+            self.send_header("X-Content-Type-Options", "nosniff")
+            if code == 401:
+                self.send_header("WWW-Authenticate", "Bearer")
+            self.end_headers()
+            self.wfile.write(body)
+
+        def _subject(self):
+            values = self.headers.get_all("Authorization", [])
+            match = _TOKEN.fullmatch(values[0]) if len(values) == 1 else None
+            if match is None:
+                raise WorkspaceError(401, "Authentication required")
+            subject = verify_token(match.group(1))
+            if type(subject) is not str or not subject:
+                raise WorkspaceError(401, "Authentication required")
+            return subject
+
+        def _body(self):
+            lengths = self.headers.get_all("Content-Length", [])
+            if self.headers.get_all("Transfer-Encoding") or len(lengths) != 1 or not re.fullmatch(r"[0-9]{1,5}", lengths[0]):
+                raise WorkspaceError(400, "Expected a bounded JSON body")
+            length = int(lengths[0])
+            if not 0 < length <= 16384:
+                raise WorkspaceError(413, "JSON body exceeds limit")
+            if self.headers.get_content_type() != "application/json":
+                raise WorkspaceError(415, "Expected application/json")
+            raw = self.rfile.read(length)
+            if len(raw) != length:
+                raise WorkspaceError(400, "Incomplete JSON body")
+            try:
+                value = json.loads(raw, object_pairs_hook=_unique_keys, parse_constant=_reject_constant)
+            except (ValueError, RecursionError):
+                raise WorkspaceError(400, "Invalid JSON body") from None
+            if type(value) is not dict:
+                raise WorkspaceError(422, "Expected a JSON object")
+            return value
+
+        def _dispatch(self, method):
+            try:
+                if len(self.path) > 1024:
+                    raise WorkspaceError(414, "Request path exceeds limit")
+                path = urlsplit(self.path)
+                if path.scheme or path.netloc or path.fragment:
+                    raise WorkspaceError(400, "Invalid request path")
+                subject = self._subject()
+                if method == "GET" and path.path == "/v1/me" and not path.query:
+                    result = workspace.principal(subject)
+                elif method == "GET" and path.path == "/v1/revisions" and not path.query:
+                    result = {"revisions": workspace.revisions(subject)}
+                elif method == "GET" and (hit := _CANDIDATES.fullmatch(path.path)):
+                    try:
+                        q = parse_qs(path.query, strict_parsing=True, max_num_fields=1)
+                    except ValueError:
+                        raise WorkspaceError(422, "Specify one supported candidate view") from None
+                    if q.keys() != {"view"} or len(q["view"]) != 1:
+                        raise WorkspaceError(422, "Specify one supported candidate view")
+                    result = {"candidates": workspace.candidates(subject, *hit.groups(), q["view"][0])}
+                elif method == "GET" and path.path == "/v1/admin/audit" and not path.query:
+                    result = {"audit": workspace.audit(subject)}
+                elif method == "POST" and path.path == "/v1/admin/users" and not path.query:
+                    # Do not parse expensive JSON before authorizing a human admin.
+                    if workspace.principal(subject)["role"] != "ADMINISTRATOR":
+                        raise WorkspaceError(403, "Workspace permission denied")
+                    data = self._body()
+                    if data.keys() != {"subject", "role", "reason"}:
+                        raise WorkspaceError(422, "Invalid user fields")
+                    workspace.set_user(subject, data["subject"], data["role"], data["reason"])
+                    result = {"updated": True}
+                elif method == "POST" and not path.query and (hit := _REVIEW.fullmatch(path.path)):
+                    if workspace.principal(subject)["role"] != "ADMINISTRATOR":
+                        raise WorkspaceError(403, "Workspace permission denied")
+                    data = self._body()
+                    expected = {"action","version","reason"}
+                    if (not expected <= data.keys() or not data.keys() <= expected | {"edits","target","target_version"}
+                            or type(data["version"]) is not int or not 0 < data["version"]
+                            or type(data["action"]) is not str):
+                        raise WorkspaceError(422, "Invalid review fields")
+                    if data["action"] == "edit":
+                        allowed = expected | {"edits"}
+                    elif data["action"] == "merge":
+                        allowed = expected | {"target","target_version"}
+                        if (type(data.get("target")) is not str or not re.fullmatch(r"cand-[a-f0-9]{16}",data["target"])
+                                or type(data.get("target_version")) is not int or data["target_version"] < 1):
+                            raise WorkspaceError(422, "Invalid merge target/version")
+                    else:
+                        allowed = expected
+                    if data.keys() != allowed:
+                        raise WorkspaceError(422, "Invalid review fields")
+                    result = {"candidate":workspace.review(subject,*hit.groups(),**data)}
+                else:
+                    workspace.principal(subject)
+                    raise WorkspaceError(404, "Route not found")
+            except IdentityUnavailable:
+                self._send(503, {"error":"Identity provider unavailable"})
+                return
+            except WorkspaceError as exc:
+                self._send(exc.code, {"error":str(exc)})
+                return
+            except (OSError, TimeoutError, ValueError):
+                self._send(503, {"error":"Workspace unavailable"})
+                return
+            self._send(200, result)
+
+        def do_GET(self):
+            self._dispatch("GET")
+
+        def do_POST(self):
+            self._dispatch("POST")
+
+    class Server(ThreadingHTTPServer):
+        daemon_threads = True
+        request_queue_size = 16
+
+        def __init__(self):
+            self._slots = threading.BoundedSemaphore(8)
+            self._stop_poll = threading.Event()
+            self._poll = None
+            super().__init__(address, Handler)
+
+        def server_bind(self):
+            # HTTPServer would resolve the fixed loopback address through DNS.
+            TCPServer.server_bind(self)
+            self.server_name, self.server_port = self.server_address
+
+        def process_request(self, request, client_address):
+            if not self._slots.acquire(blocking=False):
+                self.shutdown_request(request)
+                return
+            try:
+                super().process_request(request, client_address)
+            except BaseException:
+                self._slots.release()
+                raise
+
+        def process_request_thread(self, request, client_address):
+            try:
+                super().process_request_thread(request, client_address)
+            finally:
+                self._slots.release()
+
+        def _poll_loop(self):
+            while not self._stop_poll.is_set():
+                try:
+                    workspace.poll_once()
+                except (ValueError,OSError):
+                    pass
+                self._stop_poll.wait(poll_interval)
+
+        def serve_forever(self, poll_interval=0.5):
+            if discovery_interval is not None:
+                self._poll = threading.Thread(target=self._poll_loop, daemon=True)
+                self._poll.start()
+            return super().serve_forever(poll_interval)
+
+        def server_close(self):
+            self._stop_poll.set()
+            # An authorized in-flight discovery owns its terminal state;
+            # do not pretend server_close has cancelled model calls.
+            if self._poll is not None:
+                self._poll.join()
+            return super().server_close()
+
+    discovery_interval = poll_interval
+    return Server()
+
+
+def main():
+    """Explicit startup configuration; no public listener or implicit endpoints."""
+    env = os.environ
+    try:
+        evidence = EvidenceClient(env["RAG_EVIDENCE_ORIGIN"], env["RAG_EVIDENCE_API_KEY"])
+        verify = IntrospectionVerifier(env["KE_OIDC_INTROSPECTION_URL"], env["KE_OIDC_ISSUER"],
+            env["KE_OIDC_AUDIENCE"], env["KE_OIDC_CLIENT_ID"], env["KE_OIDC_CLIENT_SECRET"])
+        workspace = Workspace(Path(env["KE_WORKSPACE"]), evidence,
+            engine_discovery(evidence,env["KE_LOCAL_MODEL"],env["KE_LOCAL_MODEL_URL"]),
+            roles_from_file(env["KE_AUTH_SUBJECTS_FILE"]))
+        port = int(env["KE_COLLABORATIVE_PORT"])
+        if not 1024 <= port <= 65535:
+            raise ValueError("Set an explicit nonprivileged collaborative port")
+        interval = int(env.get("KE_POLL_SECONDS", "60"))
+    except (KeyError, ValueError, OSError):
+        raise SystemExit("Incomplete or invalid private Knowledge Extraction configuration") from None
+    with create_server(("127.0.0.1",port),workspace,verify,poll_interval=interval) as server:
+        try:
+            server.serve_forever()
+        except KeyboardInterrupt:
+            pass
+    return 0

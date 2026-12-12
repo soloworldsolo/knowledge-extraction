@@ -1,0 +1,69 @@
+"""RFC 7662 verifier for the trusted operator-configured identity provider."""
+from __future__ import annotations
+
+import base64
+import json
+import time
+from urllib.error import HTTPError, URLError
+from urllib.parse import urlsplit, urlencode
+from urllib.request import ProxyHandler, Request, build_opener
+
+from knowledge_engine.evidence_client import _NoRedirect, _unique_keys, _reject_constant
+
+
+class IdentityUnavailable(ValueError):
+    pass
+
+
+class IntrospectionVerifier:
+    def __init__(self, url, issuer, audience, client_id, client_secret, *, clock=time.time):
+        target = urlsplit(url)
+        if (target.scheme != "https" or not target.hostname
+                or target.username is not None or target.password is not None
+                or target.fragment or target.query or target.port == 0
+                or not target.path or any(not isinstance(x, str) or not x or x != x.strip()
+                                         for x in (issuer, audience, client_id, client_secret))
+                or ":" in client_id):
+            raise ValueError("Configure an exact HTTPS introspection URL and trusted OIDC identity")
+        for value in (url, issuer, audience, client_id, client_secret):
+            if len(value) > 4096 or any(ord(c) < 32 or ord(c) == 127 for c in value):
+                raise ValueError("Invalid introspection configuration")
+        self._url, self._issuer, self._audience, self._clock = url, issuer, audience, clock
+        self._authorization = "Basic " + base64.b64encode(f"{client_id}:{client_secret}".encode()).decode("ascii")
+        self._opener = build_opener(ProxyHandler({}), _NoRedirect())
+
+    def __call__(self, token):
+        if not token or len(token) > 16384:
+            return None
+        request = Request(self._url, data=urlencode({"token": token}).encode("ascii"),
+                          headers={"Authorization": self._authorization,
+                                   "Content-Type": "application/x-www-form-urlencoded",
+                                   "Accept": "application/json"})
+        try:
+            with self._opener.open(request, timeout=5) as response:
+                if response.headers.get_content_type() != "application/json":
+                    raise IdentityUnavailable("Identity provider unavailable")
+                data = response.read(32769)
+            if len(data) > 32768:
+                raise IdentityUnavailable("Identity provider unavailable")
+            info = json.loads(data, object_pairs_hook=_unique_keys, parse_constant=_reject_constant)
+        except (HTTPError, URLError, TimeoutError, ConnectionError, ValueError, RecursionError) as exc:
+            if isinstance(exc, HTTPError):
+                exc.close()
+            raise IdentityUnavailable("Identity provider unavailable") from None
+        if type(info) is not dict or info.get("active") is not True:
+            return None
+        sub, exp, aud = info.get("sub"), info.get("exp"), info.get("aud")
+        now = self._clock()
+        if ("nbf" in info and (type(info["nbf"]) is not int or info["nbf"] > now)):
+            return None
+        if ("token_type" in info and (type(info["token_type"]) is not str
+                                      or info["token_type"].casefold() != "bearer")):
+            return None
+        if (info.get("iss") != self._issuer or type(exp) is not int or not now < exp
+                or type(sub) is not str or not 0 < len(sub) <= 256 or sub != sub.strip()
+                or any(ord(c) < 32 or ord(c) == 127 for c in sub)
+                or not (aud == self._audience or type(aud) is list and self._audience in aud
+                        and all(type(a) is str for a in aud))):
+            return None
+        return sub

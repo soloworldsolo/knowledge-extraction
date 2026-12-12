@@ -12,4 +12,5 @@ test = ["pytest==9.0.2"]
 
 [project.scripts]
 knowledge-engine = "knowledge_engine.cli:main"
+knowledge-engine-collaborative = "knowledge_engine.collaborative_http:main"
 
