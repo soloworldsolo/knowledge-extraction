@@ -24,7 +24,7 @@ _CANDIDATE = re.compile(r"cand-[a-f0-9]{16}")
 _EDIT = frozenset({"display_title", "review_note"})
 _PUBLIC = frozenset({"knowledge_type", "extracted_statement", "subject", "predicate", "object", "attribution"}) | frozenset({"candidate_id", "document_id", "revision_id", "text_sha256", "page_number",
                             "char_start", "char_end", "exact_quote", "anchor_status", "page_extraction_status",
-                            "fact_validation_status", "pass", "evidence_class"})
+                            "fact_validation_status", "pass", "evidence_class", "source_field_mentions"})
 _MAX_STATE = 32 * 1024 * 1024
 _MAX_REVISION_CANDIDATES = 10000
 

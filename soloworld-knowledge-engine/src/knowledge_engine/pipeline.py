@@ -15,6 +15,9 @@ from urllib.parse import urlsplit
 DEFAULT_MODEL_URL = None
 
 
+from knowledge_engine.literal_fields import literal_field_mentions
+
+
 def validated_model_url(value: str) -> str:
     """Allow an explicitly configured HTTPS or loopback inference origin."""
     if type(value) is not str or not value or any(ord(c) <= 32 or ord(c) == 127 for c in value):
@@ -286,6 +289,9 @@ def run_pass_a(pages: list[dict], output_dir: Path, model: str = "qwen3.5:latest
                         "supporting_candidate_references": [],
                     }
                     candidate["candidate_id"] = "cand-" + hashlib.sha256(json.dumps(candidate, sort_keys=True).encode()).hexdigest()[:16]
+                    if os.getenv("KE_TYPED_SOURCE_MENTIONS") == "1":
+                        candidate["source_field_mentions"] = literal_field_mentions(
+                            page["text"], quote, match, extraction.attributes)
                     candidates.append(candidate)
                     handle.write(json.dumps({
                         "page_number": page["page_number"],
