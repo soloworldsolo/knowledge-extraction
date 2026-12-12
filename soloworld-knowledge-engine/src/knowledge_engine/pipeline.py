@@ -10,6 +10,8 @@ import os
 import stat
 from urllib.parse import urlsplit
 
+from knowledge_engine.segment_exact import Segment, segments
+
 
 
 DEFAULT_MODEL_URL = None
@@ -222,8 +224,11 @@ def _record_attempt(stats, stage, page, status):
 
 def run_pass_a(pages: list[dict], output_dir: Path, model: str = "qwen3.5:latest",
                smoke: bool = False, timeout: int = 300, *,
-               model_url: str | None = DEFAULT_MODEL_URL, stats: list | None = None) -> list[dict]:
+               model_url: str | None = DEFAULT_MODEL_URL, stats: list | None = None,
+               segmentation: str = "baseline", strict_parsing: bool = False) -> list[dict]:
     model_url = validated_model_url(model_url)
+    if segmentation not in {"baseline", "sentence_exact"}:
+        raise ValueError("Unknown Pass A segmentation")
     import langextract as lx
 
     raw_path = output_dir / "raw_extractions.jsonl"
@@ -241,59 +246,86 @@ def run_pass_a(pages: list[dict], output_dir: Path, model: str = "qwen3.5:latest
             failure = None
             failed = False
             initial_count = len(candidates)
+            submitted_segments = 0
             try:
-                result = lx.extract(
-                    text_or_documents=page["text"],
-                    prompt_description=DISCOVERY_PROMPT,
-                    examples=examples,
-                    model_id=model,
-                    model_url=model_url,
-                    language_model_params={"timeout": timeout, "num_ctx": 2048, "think": False},
-                    temperature=0.0,
-                    max_char_buffer=600,
-                    extraction_passes=1,
-                    batch_length=1,
-                    max_workers=1,
-                    show_progress=False,
-                )
-                for extraction in getattr(result, "extractions", []) or []:
-                    interval = getattr(extraction, "char_interval", None)
-                    quote = extraction.extraction_text
-                    match = exact_match(page["text"], quote)
-                    evidence_status = "verified" if match is not None else "quarantined"
-                    if interval is not None and not match:
-                        failure = "LangExtract quotation has no unique exact source-page anchor"
-                    candidate = {
-                        "candidate_id": "",
-                        "document_id": page["document_id"],
-                        "revision_id": page["revision_id"],
-                        "text_sha256": page["text_sha256"],
-                        "pass": "A",
-                        "knowledge_type": extraction.extraction_class,
-                        "extracted_statement": quote,
-                        "subject": (extraction.attributes or {}).get("subject"),
-                        "predicate": (extraction.attributes or {}).get("predicate"),
-                        "object": (extraction.attributes or {}).get("object"),
-                        "page_number": page["page_number"],
-                        "exact_quote": quote,
-                        "char_start": match[0] if match else None,
-                        "char_end": match[1] if match else None,
-                        "attribution": (extraction.attributes or {}).get("attribution"),
-                        "evidence_class": (extraction.attributes or {}).get("evidence_class", "explicit_statement"),
-                        # Historical field is text-anchor status only, not semantic approval.
-                        "validation_status": evidence_status,
-                        **_anchor_provenance(page, match),
-                        "supporting_candidate_references": [],
-                    }
-                    candidate["candidate_id"] = "cand-" + hashlib.sha256(json.dumps(candidate, sort_keys=True).encode()).hexdigest()[:16]
-                    candidates.append(candidate)
-                    handle.write(json.dumps({
-                        "page_number": page["page_number"],
-                        "knowledge_type": extraction.extraction_class,
-                        "extracted_statement": quote,
-                        "attributes": extraction.attributes,
-                        "char_interval": None if interval is None else {"start": interval.start_pos, "end": interval.end_pos},
-                    }, ensure_ascii=False) + "\n")
+                parts = (segments(page["text"]) if segmentation == "sentence_exact"
+                         else [Segment(0, len(page["text"]), page["text"])])
+                buffered_raw = []
+                for part in parts:
+                    if not part.text.strip():
+                        continue
+                    submitted_segments += 1
+                    result = lx.extract(
+                        text_or_documents=part.text,
+                        prompt_description=DISCOVERY_PROMPT,
+                        examples=examples,
+                        model_id=model,
+                        model_url=model_url,
+                        language_model_params={"timeout": timeout, "num_ctx": 2048, "think": False},
+                        temperature=0.0,
+                        max_char_buffer=600,
+                        extraction_passes=1,
+                        batch_length=1,
+                        max_workers=1,
+                        show_progress=False,
+                        **({"resolver_params": {"suppress_parse_errors": False}}
+                           if strict_parsing else {}),
+                    )
+                    for extraction in getattr(result, "extractions", []) or []:
+                        interval = getattr(extraction, "char_interval", None)
+                        quote = extraction.extraction_text
+                        match = exact_match(page["text"], quote)
+                        if segmentation == "sentence_exact":
+                            local_match = exact_match(part.text, quote)
+                            # Never use resolver offsets to replace or guess the
+                            # literal quote. Rebase only a globally unique quote
+                            # whose exact characters match the submitted slice.
+                            if local_match is None or match != tuple(
+                                part.start + offset for offset in local_match
+                            ):
+                                match = None
+                        evidence_status = "verified" if match is not None else "quarantined"
+                        if interval is not None and not match:
+                            failure = "LangExtract quotation has no unique exact source-page anchor"
+                        candidate = {
+                            "candidate_id": "",
+                            "document_id": page["document_id"],
+                            "revision_id": page["revision_id"],
+                            "text_sha256": page["text_sha256"],
+                            "pass": "A",
+                            "knowledge_type": extraction.extraction_class,
+                            "extracted_statement": quote,
+                            "subject": (extraction.attributes or {}).get("subject"),
+                            "predicate": (extraction.attributes or {}).get("predicate"),
+                            "object": (extraction.attributes or {}).get("object"),
+                            "page_number": page["page_number"],
+                            "exact_quote": quote,
+                            "char_start": match[0] if match else None,
+                            "char_end": match[1] if match else None,
+                            "attribution": (extraction.attributes or {}).get("attribution"),
+                            "evidence_class": (extraction.attributes or {}).get("evidence_class", "explicit_statement"),
+                            # Historical field is text-anchor status only, not semantic approval.
+                            "validation_status": evidence_status,
+                            **_anchor_provenance(page, match),
+                            "supporting_candidate_references": [],
+                        }
+                        candidate["candidate_id"] = "cand-" + hashlib.sha256(json.dumps(candidate, sort_keys=True).encode()).hexdigest()[:16]
+                        candidates.append(candidate)
+                        record = {
+                            "page_number": page["page_number"],
+                            "knowledge_type": extraction.extraction_class,
+                            "extracted_statement": quote,
+                            "attributes": extraction.attributes,
+                            "char_interval": None if interval is None else {"start": interval.start_pos, "end": interval.end_pos},
+                            **({"segment_start": part.start, "segment_end": part.end}
+                               if segmentation == "sentence_exact" else {}),
+                        }
+                        if segmentation == "sentence_exact":
+                            buffered_raw.append(record)
+                        else:
+                            handle.write(json.dumps(record, ensure_ascii=False) + "\n")
+                for row in buffered_raw:
+                    handle.write(json.dumps(row, ensure_ascii=False) + "\n")
             except Exception as exc:
                 failed = True
                 del candidates[initial_count:]
@@ -306,6 +338,9 @@ def run_pass_a(pages: list[dict], output_dir: Path, model: str = "qwen3.5:latest
                 "pass": "A",
                 "elapsed_seconds": round(elapsed, 3),
                 "failure": failure,
+                **({"submitted_segments": submitted_segments, "segmentation": segmentation,
+                    "strict_parsing": strict_parsing}
+                   if segmentation != "baseline" or strict_parsing else {}),
                 "discovered_count": len([c for c in candidates if c["page_number"] == page["page_number"]]),
             }, ensure_ascii=False) + "\n")
     return candidates
