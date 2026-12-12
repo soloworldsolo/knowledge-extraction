@@ -105,3 +105,51 @@ def test_cli_threads_model_url_to_both_passes(args, expected, tmp_path, monkeypa
     for pass_ in (cli.run_pass_a, cli.run_pass_b):
         assert pass_.call_args.kwargs["model_url"] == expected
         assert pass_.call_args.kwargs["timeout"] == 71
+
+
+@pytest.mark.parametrize("text,quote,expected", [
+    ("அதே; அதே", "அதே", None),
+    ("aaaa", "aaa", None),
+    ("unrelated", "", None),
+    ("literal   gap", " ", None),
+    ("அ😀கால்", "😀கால்", (1, 6)),
+    ("cafe\u0301", "café", None),
+])
+def test_exact_quote_requires_unique_nonblank_unicode_source(text,quote,expected):
+    assert exact_match(text,quote) == expected
+
+
+def test_partial_page_candidates_remain_semantically_unverified(monkeypatch,tmp_path):
+    from unittest.mock import Mock
+    from knowledge_engine import pipeline
+    rows = [SimpleNamespace(extraction_text=q, extraction_class="test", attributes={}, char_interval=None)
+            for q in ("actor", "independent", "")]
+    mock_extract = Mock(return_value=SimpleNamespace(extractions=rows))
+    monkeypatch.setitem(sys.modules, "langextract", SimpleNamespace(extract=mock_extract))
+    monkeypatch.setattr(pipeline, "synthetic_examples", list)
+    page = {"document_id":"a"*64,"revision_id":"b"*64,"text_sha256":"c"*64,"page_number":4,
+            "text":"actor actor independent","extraction_status":"partial"}
+    a=pipeline.run_pass_a([page],tmp_path)
+    b=pipeline.run_pass_b([page],a,tmp_path)
+    for candidates in (a,b):
+        assert [(c["validation_status"],c["anchor_status"],c["char_start"]) for c in candidates] == [
+            ("quarantined","unresolved_text",None),("verified","exact_unique_text",12),
+            ("quarantined","unresolved_text",None)]
+        assert all(c["fact_validation_status"] == "not_verified" and c["page_extraction_status"] == "partial"
+                   for c in candidates)
+
+
+def test_visualization_escapes_every_dynamic_value(tmp_path):
+    from html import escape
+    from knowledge_engine.outputs import write_outputs
+    statement = "<b>&'\" untrusted</b>"
+    source = "<input><custom>"
+    label = "<i>proposed</i>"
+    page = "a' & b"
+    candidate={"knowledge_type":label,"subject":None,"predicate":None,"object":None,"extracted_statement":statement,
+               "candidate_id":"fixture","validation_status":"verified","pass":"A","evidence_class":"explicit_statement",
+               "page_number":page}
+    write_outputs(tmp_path,{"source_name":source,"sha256":"a"*64},[{}],[candidate],[])
+    content=(tmp_path/"knowledge_visualization.html").read_text()
+    for value in (statement,source,label,page):
+        assert value not in content and escape(value,quote=True) in content

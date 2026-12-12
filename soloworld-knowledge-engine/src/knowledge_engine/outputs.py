@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+from html import escape
 import re
 from collections import Counter
 from pathlib import Path
@@ -91,26 +92,29 @@ def write_outputs(output: Path, manifest: dict, pages: list[dict], candidates: l
         f"- Raw candidates: {benchmark['raw_candidate_count']}",
         f"- Consolidated candidates: {benchmark['consolidated_candidate_count']}",
         f"- Unique entities: {benchmark['unique_entity_count']}",
-        f"- Exact evidence grounding: {benchmark['exact_evidence_grounding_success_rate']:.1%}",
+        f"- Unique exact text anchors (not fact verification): {benchmark['exact_evidence_grounding_success_rate']:.1%}",
         "",
         "## Findings",
         "",
     ]
     if not consolidated:
-        lines.append("No verified candidates were discovered.")
+        lines.append("No source-anchored candidates were discovered.")
     else:
         for candidate in consolidated[:200]:
-            status = "VERIFIED" if candidate["validation_status"] == "verified" else "QUARANTINED"
+            status = "TEXT ANCHOR MATCHED" if candidate["validation_status"] == "verified" else "QUARANTINED"
             lines.append(f"- **{candidate['knowledge_type']}** (page {candidate['page_number']}, {status}): {candidate['extracted_statement']}")
     lines.extend(["", "## Safeguards", "", "- All findings remain provisional.", "- Allegations are not presented as established facts.", "- Exact grounding does not establish truth.", "- Uncertain entity identity is not resolved automatically.", ""])
     (output / "knowledge_report.md").write_text("\n".join(lines), encoding="utf-8")
 
+    def h(value):
+        return escape(str(value), quote=True)
+
     html_rows = "".join(
-        f"<li><a href='#p{c['page_number']}'>{c['knowledge_type']}</a> (p. {c['page_number']}): "
-        f"<mark>{c['extracted_statement'].replace('&','&amp;').replace('<','&lt;')}</mark></li>"
+        f"<li><a href='#p{h(c['page_number'])}'>{h(c['knowledge_type'])}</a> (p. {h(c['page_number'])}): "
+        f"<mark>{h(c['extracted_statement'])}</mark></li>"
         for c in consolidated
     )
     html = f"""<!doctype html><html><head><meta charset='utf-8'><title>Knowledge Visualization</title>
 <style>body{{font-family:system-ui;margin:2rem}} mark{{background:#fff4a3}} li{{margin:.5rem 0}}</style></head>
-<body><h1>{manifest['source_name']}</h1><p>Candidate evidence quotations</p><ol>{html_rows}</ol></body></html>"""
+<body><h1>{h(manifest['source_name'])}</h1><p>Candidate evidence quotations</p><ol>{html_rows}</ol></body></html>"""
     (output / "knowledge_visualization.html").write_text(html, encoding="utf-8")

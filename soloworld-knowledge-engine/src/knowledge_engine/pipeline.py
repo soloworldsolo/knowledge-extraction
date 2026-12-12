@@ -155,10 +155,22 @@ def load_pages(output_dir: Path) -> list[dict]:
 
 
 def exact_match(page_text: str, quote: str) -> tuple[int, int] | None:
+    """Return exact Unicode code-point offsets only for a unique literal quote."""
+    if type(quote) is not str or not quote.strip():
+        return None
     start = page_text.find(quote)
-    if start < 0:
+    # A second occurrence may overlap the first (e.g. "aa" in "aaa").
+    if start < 0 or page_text.find(quote, start + 1) >= 0:
         return None
     return start, start + len(quote)
+
+
+def _anchor_provenance(page, match):
+    return {
+        "page_extraction_status": page.get("extraction_status"),
+        "anchor_status": "exact_unique_text" if match is not None else "unresolved_text",
+        "fact_validation_status": "not_verified",
+    }
 
 
 def run_pass_a(pages: list[dict], output_dir: Path, model: str = "qwen3.5:latest",
@@ -199,7 +211,7 @@ def run_pass_a(pages: list[dict], output_dir: Path, model: str = "qwen3.5:latest
                     match = exact_match(page["text"], quote)
                     evidence_status = "verified" if match is not None else "quarantined"
                     if interval is not None and not match:
-                        failure = "LangExtract quotation was not found exactly in source page"
+                        failure = "LangExtract quotation has no unique exact source-page anchor"
                     candidate = {
                         "candidate_id": "",
                         "document_id": page["document_id"],
@@ -217,7 +229,9 @@ def run_pass_a(pages: list[dict], output_dir: Path, model: str = "qwen3.5:latest
                         "char_end": match[1] if match else None,
                         "attribution": (extraction.attributes or {}).get("attribution"),
                         "evidence_class": (extraction.attributes or {}).get("evidence_class", "explicit_statement"),
+                        # Historical field is text-anchor status only, not semantic approval.
                         "validation_status": evidence_status,
+                        **_anchor_provenance(page, match),
                         "supporting_candidate_references": [],
                     }
                     candidate["candidate_id"] = "cand-" + hashlib.sha256(json.dumps(candidate, sort_keys=True).encode()).hexdigest()[:16]
@@ -293,7 +307,9 @@ def run_pass_b(pages: list[dict], candidates: list[dict], output_dir: Path,
                     "char_end": match[1] if match else None,
                     "attribution": (extraction.attributes or {}).get("attribution"),
                     "evidence_class": (extraction.attributes or {}).get("evidence_class", "explicit_statement"),
+                    # Historical field is text-anchor status only, not semantic approval.
                     "validation_status": "verified" if match else "quarantined",
+                    **_anchor_provenance(page, match),
                     "supporting_candidate_references": [],
                 }
                 candidate["candidate_id"] = "cand-" + hashlib.sha256(json.dumps(candidate, sort_keys=True).encode()).hexdigest()[:16]
