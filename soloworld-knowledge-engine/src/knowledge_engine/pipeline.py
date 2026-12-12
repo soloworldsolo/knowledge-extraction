@@ -7,7 +7,28 @@ from pathlib import Path
 from contextlib import suppress
 from tempfile import NamedTemporaryFile
 import os
+from urllib.parse import urlsplit
 
+
+
+DEFAULT_MODEL_URL = "http://127.0.0.1:11434"
+
+
+def validated_model_url(value: str) -> str:
+    """Allow an explicitly configured HTTPS or loopback inference origin."""
+    if type(value) is not str or not value or any(ord(c) <= 32 or ord(c) == 127 for c in value):
+        raise ValueError("Invalid model origin")
+    try:
+        url = urlsplit(value)
+        port = url.port
+    except ValueError as exc:
+        raise ValueError("Invalid model origin") from exc
+    if (url.scheme not in {"http", "https"} or not url.hostname or port == 0
+            or url.username is not None or url.password is not None
+            or url.path not in {"", "/"} or url.query or url.fragment
+            or (url.scheme == "http" and url.hostname not in {"127.0.0.1", "::1", "localhost"})):
+        raise ValueError("Use an HTTPS or loopback HTTP model origin without credentials")
+    return value.rstrip("/")
 
 
 DISCOVERY_PROMPT = """\
@@ -141,7 +162,9 @@ def exact_match(page_text: str, quote: str) -> tuple[int, int] | None:
 
 
 def run_pass_a(pages: list[dict], output_dir: Path, model: str = "qwen3.5:latest",
-               smoke: bool = False, timeout: int = 300) -> list[dict]:
+               smoke: bool = False, timeout: int = 300, *,
+               model_url: str = DEFAULT_MODEL_URL) -> list[dict]:
+    model_url = validated_model_url(model_url)
     import langextract as lx
 
     raw_path = output_dir / "raw_extractions.jsonl"
@@ -161,7 +184,7 @@ def run_pass_a(pages: list[dict], output_dir: Path, model: str = "qwen3.5:latest
                     prompt_description=DISCOVERY_PROMPT,
                     examples=examples,
                     model_id=model,
-                    model_url="http://127.0.0.1:11434",
+                    model_url=model_url,
                     language_model_params={"timeout": timeout, "num_ctx": 2048, "think": False},
                     temperature=0.0,
                     max_char_buffer=600,
@@ -221,7 +244,9 @@ def run_pass_a(pages: list[dict], output_dir: Path, model: str = "qwen3.5:latest
 
 
 def run_pass_b(pages: list[dict], candidates: list[dict], output_dir: Path,
-               model: str = "qwen3.5:latest", timeout: int = 300) -> list[dict]:
+               model: str = "qwen3.5:latest", timeout: int = 300, *,
+               model_url: str = DEFAULT_MODEL_URL) -> list[dict]:
+    model_url = validated_model_url(model_url)
     import langextract as lx
 
     relationship_candidates = []
@@ -239,7 +264,7 @@ def run_pass_b(pages: list[dict], candidates: list[dict], output_dir: Path,
                 prompt_description=RELATION_PROMPT,
                 examples=synthetic_examples(),
                 model_id=model,
-                model_url="http://127.0.0.1:11434",
+                model_url=model_url,
                 language_model_params={"timeout": timeout, "num_ctx": 8192, "think": False},
                 temperature=0.0,
                 max_char_buffer=3000,

@@ -8,7 +8,8 @@ from pathlib import Path
 
 from knowledge_engine.evidence_client import EvidenceClient, EvidenceError
 from knowledge_engine.outputs import write_outputs
-from knowledge_engine.pipeline import ingest_revision, load_pages, run_pass_a, run_pass_b
+from knowledge_engine.pipeline import (DEFAULT_MODEL_URL, ingest_revision, load_pages,
+                                       run_pass_a, run_pass_b, validated_model_url)
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -30,6 +31,8 @@ def main(argv: list[str] | None = None) -> int:
         command.add_argument("--output", type=Path, required=True)
         if name != "ingest":
             command.add_argument("--model", default="qwen3.5:latest")
+            command.add_argument("--model-url", default=DEFAULT_MODEL_URL,
+                                 help="Ollama inference origin; set explicitly for disposable evaluation")
             command.add_argument("--timeout", type=int, default=600 if name == "smoke" else 300)
 
     args = parser.parse_args(argv)
@@ -42,6 +45,12 @@ def main(argv: list[str] | None = None) -> int:
             print(json.dumps(client.search(args.document_id, args.revision_id, args.query, args.top_k),
                              ensure_ascii=False, indent=2))
             return 0
+        model_url = None
+        if args.command != "ingest":
+            try:
+                model_url = validated_model_url(args.model_url)
+            except ValueError as exc:
+                raise EvidenceError(str(exc)) from None
         output = Path(args.output)
         manifest = ingest_revision(client, args.document_id, args.revision_id, output)
         if args.command == "ingest":
@@ -49,8 +58,8 @@ def main(argv: list[str] | None = None) -> int:
             return 0
         pages = load_pages(output)
         smoke = args.command == "smoke"
-        candidates = run_pass_a(pages, output, args.model, smoke=smoke, timeout=args.timeout)
-        relationships = [] if smoke else run_pass_b(pages, candidates, output, args.model, args.timeout)
+        candidates = run_pass_a(pages, output, args.model, smoke=smoke, timeout=args.timeout, model_url=model_url)
+        relationships = [] if smoke else run_pass_b(pages, candidates, output, args.model, timeout=args.timeout, model_url=model_url)
         write_outputs(output, manifest, pages, candidates, relationships, smoke=smoke)
         print(json.dumps({"manifest": manifest["source_name"], "revision_id": manifest["revision_id"],
                           "page_count": manifest["page_count"], "output": str(output)}, ensure_ascii=False, indent=2))

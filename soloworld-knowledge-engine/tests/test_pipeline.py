@@ -58,3 +58,50 @@ def test_refuses_to_overwrite_existing_results(tmp_path):
     with pytest.raises(EvidenceError, match="new or empty"):
         ingest_revision(None, "a"*64, "b"*64, tmp_path)
     assert report.read_text() == "accepted"
+
+
+@pytest.mark.parametrize("endpoint", [
+    "http://example.com:19491", "https://name:secret@example.com",
+    "http://127.0.0.1:19491/v1", "http://127.0.0.1:0", "http://localhost\n",
+])
+def test_reject_unapproved_model_urls(endpoint):
+    from knowledge_engine.pipeline import validated_model_url
+    with pytest.raises(ValueError, match="model origin"):
+        validated_model_url(endpoint)
+
+
+def test_both_langextract_passes_send_explicit_model_url(tmp_path, monkeypatch):
+    from unittest.mock import Mock
+    from knowledge_engine import pipeline
+
+    extract = Mock(return_value=SimpleNamespace(extractions=[]))
+    monkeypatch.setitem(sys.modules, "langextract", SimpleNamespace(extract=extract))
+    monkeypatch.setattr(pipeline, "synthetic_examples", list)
+    pages = [{"page_number": 1, "extraction_status": "extracted_unverified", "text":"Evidence"}]
+    pipeline.run_pass_a(pages, tmp_path, "isolated", timeout=71, model_url="http://127.0.0.1:19491")
+    pipeline.run_pass_b(pages, [{"page_number":1,"extracted_statement":"Evidence"}], tmp_path,
+                        "isolated", timeout=71, model_url="http://127.0.0.1:19491")
+    assert extract.call_count == 2
+    for call, context in zip(extract.call_args_list, [2048, 8192], strict=True):
+        assert call.kwargs["model_url"] == "http://127.0.0.1:19491"
+        assert call.kwargs["model_id"] == "isolated"
+        assert call.kwargs["language_model_params"] == {"timeout":71,"num_ctx":context,"think":False}
+
+
+@pytest.mark.parametrize("args,expected", [([], "http://127.0.0.1:11434"),
+                                           (["--model-url","http://127.0.0.1:19491"], "http://127.0.0.1:19491")])
+def test_cli_threads_model_url_to_both_passes(args, expected, tmp_path, monkeypatch):
+    from unittest.mock import Mock
+    from knowledge_engine import cli
+
+    monkeypatch.setenv("RAG_EVIDENCE_ORIGIN", "http://127.0.0.1:8000")
+    monkeypatch.setenv("RAG_EVIDENCE_API_KEY", "fixture")
+    for name, target in (("ingest_revision", Mock(return_value={"source_name":"fixture","revision_id":"b"*64,"page_count":1})),
+                         ("load_pages", Mock(return_value=[])), ("write_outputs", Mock()),
+                         ("run_pass_a", Mock(return_value=[])), ("run_pass_b", Mock(return_value=[]))):
+        monkeypatch.setattr(cli, name, target)
+    assert cli.main(["run","--document-id","a"*64,"--revision-id","b"*64,"--output",str(tmp_path),
+                     "--timeout","71",*args]) == 0
+    for pass_ in (cli.run_pass_a, cli.run_pass_b):
+        assert pass_.call_args.kwargs["model_url"] == expected
+        assert pass_.call_args.kwargs["timeout"] == 71

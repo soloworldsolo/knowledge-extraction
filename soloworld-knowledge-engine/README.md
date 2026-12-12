@@ -33,6 +33,8 @@ or personal document outputs. The published pre-v1 commit remains the
 rollback point, not a runtime fallback.
 
 Smoke/run retain LangExtract's existing local Ollama inference and
-relationship/candidate flows; validation of a source quote is not
+relationship/candidate flows. Use `--model-url http://127.0.0.1:19491`
+on smoke/run to direct both passes to a separate Ollama instance. The
+historical default remains `http://127.0.0.1:11434`. Validation of a source quote is not
 acceptance of an extracted fact. Ingest and document listing do not invoke
 Ollama. Inference is not needed for the client tests.
