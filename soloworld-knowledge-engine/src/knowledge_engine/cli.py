@@ -2,53 +2,63 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import sys
 from pathlib import Path
 
-from knowledge_engine.pipeline import ingest_pdf, load_pages, run_pass_a, run_pass_b
+from knowledge_engine.evidence_client import EvidenceClient, EvidenceError
 from knowledge_engine.outputs import write_outputs
+from knowledge_engine.pipeline import ingest_revision, load_pages, run_pass_a, run_pass_b
 
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="knowledge-engine")
+    parser.add_argument("--evidence-origin", default=os.getenv("RAG_EVIDENCE_ORIGIN"),
+                        help="RagPipeline evidence origin; read API key from RAG_EVIDENCE_API_KEY")
     sub = parser.add_subparsers(dest="command", required=True)
+    sub.add_parser("documents", help="List authorized evidence document IDs")
+    search = sub.add_parser("search", help="Explicitly search one immutable evidence revision")
+    search.add_argument("--document-id", required=True)
+    search.add_argument("--revision-id", required=True)
+    search.add_argument("--query", required=True)
+    search.add_argument("--top-k", type=int, default=5)
 
-    ingest = sub.add_parser("ingest")
-    ingest.add_argument("pdf")
-    ingest.add_argument("--output", default="outputs")
-
-    smoke = sub.add_parser("smoke")
-    smoke.add_argument("--pdf", default="data/rajkumar.pdf")
-    smoke.add_argument("--output", default="outputs")
-    smoke.add_argument("--model", default="qwen3.5:latest")
-    smoke.add_argument("--timeout", type=int, default=600)
-
-    run = sub.add_parser("run")
-    run.add_argument("--pdf", default="data/rajkumar.pdf")
-    run.add_argument("--output", default="outputs")
-    run.add_argument("--model", default="qwen3.5:latest")
-    run.add_argument("--timeout", type=int, default=300)
+    for name in ("ingest", "smoke", "run"):
+        command = sub.add_parser(name)
+        command.add_argument("--document-id", required=True)
+        command.add_argument("--revision-id", required=True)
+        command.add_argument("--output", type=Path, required=True)
+        if name != "ingest":
+            command.add_argument("--model", default="qwen3.5:latest")
+            command.add_argument("--timeout", type=int, default=600 if name == "smoke" else 300)
 
     args = parser.parse_args(argv)
-    output = Path(args.output)
-    if args.command == "ingest":
-        manifest = ingest_pdf(Path(args.pdf), output)
-        print(json.dumps(manifest, indent=2))
-        return 0
-
-    manifest = ingest_pdf(Path(args.pdf), output)
-    pages = load_pages(output)
-    if args.command == "smoke":
-        candidates = run_pass_a(pages, output, args.model, smoke=True, timeout=args.timeout)
-        write_outputs(output, manifest, pages, candidates, [], smoke=True)
-    else:
-        candidates = run_pass_a(pages, output, args.model, timeout=args.timeout)
-        relationships = run_pass_b(pages, candidates, output, args.model, args.timeout)
-        write_outputs(output, manifest, pages, candidates, relationships)
-    print(json.dumps({"manifest": manifest["source_name"], "page_count": manifest["page_count"], "output": str(output)}, indent=2))
+    try:
+        client = EvidenceClient(args.evidence_origin, os.getenv("RAG_EVIDENCE_API_KEY"))
+        if args.command == "documents":
+            print(json.dumps(client.documents(), ensure_ascii=False, indent=2))
+            return 0
+        if args.command == "search":
+            print(json.dumps(client.search(args.document_id, args.revision_id, args.query, args.top_k),
+                             ensure_ascii=False, indent=2))
+            return 0
+        output = Path(args.output)
+        manifest = ingest_revision(client, args.document_id, args.revision_id, output)
+        if args.command == "ingest":
+            print(json.dumps(manifest, ensure_ascii=False, indent=2))
+            return 0
+        pages = load_pages(output)
+        smoke = args.command == "smoke"
+        candidates = run_pass_a(pages, output, args.model, smoke=smoke, timeout=args.timeout)
+        relationships = [] if smoke else run_pass_b(pages, candidates, output, args.model, args.timeout)
+        write_outputs(output, manifest, pages, candidates, relationships, smoke=smoke)
+        print(json.dumps({"manifest": manifest["source_name"], "revision_id": manifest["revision_id"],
+                          "page_count": manifest["page_count"], "output": str(output)}, ensure_ascii=False, indent=2))
+    except (EvidenceError, OSError) as exc:
+        print(f"Knowledge Engine: {exc}", file=sys.stderr)
+        return 1
     return 0
 
 
 if __name__ == "__main__":
     raise SystemExit(main())
-

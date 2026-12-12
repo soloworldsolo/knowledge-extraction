@@ -4,10 +4,10 @@ import hashlib
 import json
 import time
 from pathlib import Path
-from typing import Iterable
+from contextlib import suppress
+from tempfile import NamedTemporaryFile
+import os
 
-import langextract as lx
-from pypdf import PdfReader
 
 
 DISCOVERY_PROMPT = """\
@@ -33,15 +33,8 @@ Only include relationships supported by the quoted text.
 """
 
 
-def sha256(path: Path) -> str:
-    digest = hashlib.sha256()
-    with path.open("rb") as handle:
-        for block in iter(lambda: handle.read(1024 * 1024), b""):
-            digest.update(block)
-    return digest.hexdigest()
-
-
-def synthetic_examples() -> list[lx.data.ExampleData]:
+def synthetic_examples():
+    import langextract as lx
     return [
         lx.data.ExampleData(
             text="The committee approved a lease on 14 May. A witness said the manager signed it.",
@@ -76,39 +69,68 @@ def synthetic_examples() -> list[lx.data.ExampleData]:
     ]
 
 
-def ingest_pdf(pdf_path: Path, output_dir: Path) -> dict:
-    output_dir.mkdir(parents=True, exist_ok=True)
-    reader = PdfReader(str(pdf_path))
-    pages_path = output_dir / "pages.jsonl"
-    manifest_path = output_dir / "document_manifest.json"
-    records = []
-    with pages_path.open("w", encoding="utf-8") as handle:
-        for number, page in enumerate(reader.pages, 1):
-            text = page.extract_text() or ""
-            record = {
-                "document_id": f"sha256:{sha256(pdf_path)}",
-                "page_number": number,
-                "text": text,
-                "char_length": len(text),
-            }
-            handle.write(json.dumps(record, ensure_ascii=False) + "\n")
-            records.append(record)
-    manifest = {
-        "source_path": str(pdf_path),
-        "source_name": pdf_path.name,
-        "sha256": sha256(pdf_path),
-        "document_id": f"sha256:{sha256(pdf_path)}",
-        "page_count": len(records),
-        "extracted_characters": sum(r["char_length"] for r in records),
-        "missing_pages": [r["page_number"] for r in records if not r["text"]],
-        "parser": "pypdf",
+def _write_atomic(path: Path, value: str) -> None:
+    temporary = None
+    try:
+        with NamedTemporaryFile(dir=path.parent, mode="w", encoding="utf-8", delete=False) as stream:
+            temporary = Path(stream.name)
+            stream.write(value)
+            stream.flush()
+            os.fsync(stream.fileno())
+        os.link(temporary, path)
+    finally:
+        if temporary is not None:
+            with suppress(FileNotFoundError):
+                temporary.unlink()
+
+
+def ingest_revision(client, document_id: str, revision_id: str, output_dir: Path) -> dict:
+    from knowledge_engine.evidence_client import EvidenceError
+
+    if (output_dir.is_symlink() or
+            (output_dir.exists() and (not output_dir.is_dir() or any(output_dir.iterdir())))):
+        raise EvidenceError("Use a new or empty private output directory")
+    manifest, pages = client.read(document_id, revision_id)
+    records = [{
+        **page,
+        "document_id": document_id,
+        "revision_id": revision_id,
+        "page_number": page["physical_page"],
+        "char_length": len(page["text"]),
+    } for page in pages]
+    local = {
+        **manifest,
+        "source_name": manifest.get("source_name", document_id),
+        "sha256": manifest["source_sha256"],
+        "extracted_characters": sum(page["char_length"] for page in records),
+        "missing_pages": [page["physical_page"] for page in records if not page["text"].strip()
+                          or page["extraction_status"] == "empty"],
+        "parser": "ragpipeline-evidence-v1",
     }
-    manifest_path.write_text(json.dumps(manifest, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
-    return manifest
+    # Do not publish partial source evidence on transport or integrity failures.
+    # The manifest is the commit marker; consumers re-check exact revision/pages.
+    output_dir.mkdir(parents=True, exist_ok=True)
+    _write_atomic(output_dir / "pages.jsonl", "".join(
+        json.dumps(page, ensure_ascii=False) + "\n" for page in records))
+    _write_atomic(output_dir / "document_manifest.json",
+                  json.dumps(local, ensure_ascii=False, indent=2) + "\n")
+    return local
 
 
 def load_pages(output_dir: Path) -> list[dict]:
-    return [json.loads(line) for line in (output_dir / "pages.jsonl").read_text(encoding="utf-8").splitlines()]
+    from knowledge_engine.evidence_client import EvidenceError
+
+    manifest = json.loads((output_dir / "document_manifest.json").read_text(encoding="utf-8"))
+    with (output_dir / "pages.jsonl").open(encoding="utf-8") as stream:
+        pages = [json.loads(line) for line in stream]
+    if len(pages) != manifest["page_count"] or any(
+        page["document_id"] != manifest["document_id"] or page["revision_id"] != manifest["revision_id"]
+        or page["page_number"] != number or page["physical_page"] != number
+        or hashlib.sha256(page["text"].encode("utf-8")).hexdigest() != page["text_sha256"]
+        for number, page in enumerate(pages, 1)
+    ):
+        raise EvidenceError("Stored evidence does not match the committed revision")
+    return pages
 
 
 def exact_match(page_text: str, quote: str) -> tuple[int, int] | None:
@@ -120,6 +142,8 @@ def exact_match(page_text: str, quote: str) -> tuple[int, int] | None:
 
 def run_pass_a(pages: list[dict], output_dir: Path, model: str = "qwen3.5:latest",
                smoke: bool = False, timeout: int = 300) -> list[dict]:
+    import langextract as lx
+
     raw_path = output_dir / "raw_extractions.jsonl"
     candidates: list[dict] = []
     selected = pages[:1] if smoke else pages
@@ -127,6 +151,8 @@ def run_pass_a(pages: list[dict], output_dir: Path, model: str = "qwen3.5:latest
 
     with raw_path.open("w", encoding="utf-8") as handle:
         for page in selected:
+            if page.get("extraction_status") == "empty" or not page["text"].strip():
+                continue
             started = time.monotonic()
             failure = None
             try:
@@ -154,6 +180,8 @@ def run_pass_a(pages: list[dict], output_dir: Path, model: str = "qwen3.5:latest
                     candidate = {
                         "candidate_id": "",
                         "document_id": page["document_id"],
+                        "revision_id": page["revision_id"],
+                        "text_sha256": page["text_sha256"],
                         "pass": "A",
                         "knowledge_type": extraction.extraction_class,
                         "extracted_statement": quote,
@@ -194,8 +222,12 @@ def run_pass_a(pages: list[dict], output_dir: Path, model: str = "qwen3.5:latest
 
 def run_pass_b(pages: list[dict], candidates: list[dict], output_dir: Path,
                model: str = "qwen3.5:latest", timeout: int = 300) -> list[dict]:
+    import langextract as lx
+
     relationship_candidates = []
     for page in pages:
+        if page.get("extraction_status") == "empty" or not page["text"].strip():
+            continue
         candidates_on_page = [c for c in candidates if c["page_number"] == page["page_number"]]
         if not candidates_on_page:
             continue
@@ -222,6 +254,8 @@ def run_pass_b(pages: list[dict], candidates: list[dict], output_dir: Path,
                 candidate = {
                     "candidate_id": "",
                     "document_id": page["document_id"],
+                    "revision_id": page["revision_id"],
+                    "text_sha256": page["text_sha256"],
                     "pass": "B",
                     "knowledge_type": "relationship",
                     "extracted_statement": quote,

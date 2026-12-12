@@ -5,8 +5,6 @@ description = "Evidence-grounded, open-ended local knowledge discovery engine"
 requires-python = ">=3.11"
 dependencies = [
   "langextract==1.7.2",
-  "pypdf==6.4.2",
-  "requests>=2.32",
 ]
 
 [project.optional-dependencies]

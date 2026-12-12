@@ -1,0 +1,139 @@
+import hashlib
+import io
+import json
+import sys
+from email.message import Message
+from pathlib import Path
+from unittest.mock import Mock
+from urllib.error import HTTPError
+
+import pytest
+
+sys.path.insert(0, str(Path(__file__).parents[1] / "src"))
+
+from knowledge_engine.cli import main
+from knowledge_engine.evidence_client import EvidenceClient, EvidenceError
+
+
+DOC, REV = "a"*64, "b"*64
+PATH = f"/v1/evidence/documents/{DOC}/revisions/{REV}"
+MANIFEST = {"document_id": DOC, "revision_id": REV, "source_sha256":"c"*64, "page_count":2}
+
+
+def page(number, text):
+    return {"physical_page":number,"text":text,"text_sha256":hashlib.sha256(text.encode()).hexdigest(),
+            "extraction_status":"extracted_unverified" if text else "empty","geometry":None}
+
+
+def batch(pages, next_offset):
+    return {"document_id":DOC,"revision_id":REV,"pages":pages,"next_offset":next_offset}
+
+
+def response(value, content_type="application/json"):
+    raw = value if isinstance(value, bytes) else json.dumps(value).encode()
+    stream = io.BytesIO(raw)
+    stream.headers = Message()
+    stream.headers["Content-Type"] = content_type
+    return stream
+
+
+def error(status):
+    return HTTPError("http://localhost", status, "public", Message(), io.BytesIO(b"secret upstream diagnostic"))
+
+
+def client(*responses):
+    c = EvidenceClient("http://127.0.0.1:18359", "fictional-fixture")
+    c._opener = Mock()
+    c._opener.open.side_effect = responses
+    return c
+
+
+def test_ordered_physical_pages_authenticated_and_pinned():
+    pages = [page(1,""), page(2,"உரை\r\nஅசல்")]
+    c = client(response(MANIFEST), response(batch(pages[:1],1)), response(batch(pages[1:],None)))
+    assert c.read(DOC,REV,limit=1) == (MANIFEST,pages)
+    sent = [call.args[0] for call in c._opener.open.call_args_list]
+    assert [r.selector for r in sent] == [PATH,PATH+"/pages?offset=0&limit=1",PATH+"/pages?offset=1&limit=1"]
+    assert all(r.get_method() == "GET" and r.get_header("X-api-key") == "fictional-fixture" for r in sent)
+
+
+@pytest.mark.parametrize("bad", [
+    batch([page(2,"out of order"),page(1,"")],None),
+    batch([page(1,"one")],0),
+    batch([page(1,"one")],True),
+    batch([page(1,"one")],None),
+    batch([page(1,"one"),page(2,"two")],2),
+    batch([dict(page(1,"one"),text_sha256="0"*64)],1),
+    batch([dict(page(1,"one"),extraction_status="unknown")],1),
+    batch([dict(page(1,"one"),geometry={"claimed":True})],1),
+    dict(batch([page(1,"one")],1), revision_id="0"*64),
+])
+def test_malformed_pages_fail_closed(bad):
+    c = client(response(MANIFEST), response(bad))
+    with pytest.raises(EvidenceError):
+        c.read(DOC,REV)
+    assert c._opener.open.call_count == 2
+
+
+def test_retry_transient_get_but_not_search(monkeypatch):
+    pause = Mock()
+    monkeypatch.setattr("knowledge_engine.evidence_client.time.sleep",pause)
+    c = client(error(503),error(504),response(MANIFEST))
+    assert c.revision(DOC,REV)==MANIFEST
+    assert c._opener.open.call_count == 3
+    assert [call.args[0] for call in pause.call_args_list] == [0.1,0.2]
+
+    c = client(error(503))
+    with pytest.raises(EvidenceError, match="HTTP 503"):
+        c.search(DOC,REV,"கேள்வி")
+    assert c._opener.open.call_count == 1
+
+
+@pytest.mark.parametrize("status", [302, 401, 404, 413, 422])
+def test_nontransient_never_retries_or_exposes_upstream_response(status):
+    c = client(error(status))
+    with pytest.raises(EvidenceError, match=f"^Evidence API returned HTTP {status}$"):
+        c.revision(DOC,REV)
+    assert c._opener.open.call_count == 1
+
+
+@pytest.mark.parametrize("raw", [b'{"document_id": 1, "document_id": 2}', b'{"number": NaN}', b'\xff'])
+def test_ambiguous_or_nonfinite_json_is_rejected(raw):
+    with pytest.raises(EvidenceError):
+        client(response(raw)).revision(DOC,REV)
+
+
+def test_wrong_revision_and_invalid_explicit_id_rejected():
+    c = client(response(dict(MANIFEST,revision_id="f"*64)))
+    with pytest.raises(EvidenceError,match="binding mismatch"):
+        c.revision(DOC,REV)
+    with pytest.raises(EvidenceError,match="Invalid evidence identifier"):
+        c.revision("../documents",REV)
+
+
+def test_search_is_explicit_and_hash_checked():
+    point = {**page(1,"உரை"),"id":"i","chunk_id":"c","score":0.95}
+    result = {"document_id":DOC,"revision_id":REV,"points":[point]}
+    c = client(response(result))
+    assert c.search(DOC,REV,"கேள்வி",3)==result
+    sent = c._opener.open.call_args.args[0]
+    assert sent.selector=="/v1/evidence/search" and sent.get_method()=="POST"
+    assert json.loads(sent.data)=={"document_id":DOC,"revision_id":REV,"query":"கேள்வி","top_k":3}
+    point["text"] = "different"
+    with pytest.raises(EvidenceError, match="search text hash mismatch"):
+        client(response(result)).search(DOC,REV,"q")
+
+
+def test_disabled_cli_fails_without_network_or_fallback(monkeypatch, capsys):
+    monkeypatch.delenv("RAG_EVIDENCE_ORIGIN", raising=False)
+    monkeypatch.delenv("RAG_EVIDENCE_API_KEY", raising=False)
+    assert main(["documents"])==1
+    assert "evidence origin" in capsys.readouterr().err
+
+
+def test_list_returns_explicit_authorized_ids_only():
+    result = {"documents":[{"document_id":DOC,"revision_id":REV,"source_sha256":"c"*64,"available":True},
+                           {"document_id":"d"*64,"revision_id":None,"source_sha256":None,"available":False}]}
+    c = client(response(result))
+    assert c.documents()==result
+    assert c._opener.open.call_args.args[0].selector == "/v1/evidence/documents"
