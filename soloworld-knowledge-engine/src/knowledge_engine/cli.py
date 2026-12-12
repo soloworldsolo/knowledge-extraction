@@ -8,7 +8,7 @@ from pathlib import Path
 
 from knowledge_engine.evidence_client import EvidenceClient, EvidenceError
 from knowledge_engine.outputs import write_outputs
-from knowledge_engine.pipeline import (DEFAULT_MODEL_URL, ingest_revision, load_pages,
+from knowledge_engine.pipeline import (ingest_revision, load_pages,
                                        run_pass_a, run_pass_b, validated_model_url)
 
 
@@ -31,7 +31,7 @@ def main(argv: list[str] | None = None) -> int:
         command.add_argument("--output", type=Path, required=True)
         if name != "ingest":
             command.add_argument("--model", default="qwen3.5:latest")
-            command.add_argument("--model-url", default=DEFAULT_MODEL_URL,
+            command.add_argument("--model-url", required=True,
                                  help="Ollama inference origin; set explicitly for disposable evaluation")
             command.add_argument("--timeout", type=int, default=600 if name == "smoke" else 300)
 
@@ -56,13 +56,20 @@ def main(argv: list[str] | None = None) -> int:
         if args.command == "ingest":
             print(json.dumps(manifest, ensure_ascii=False, indent=2))
             return 0
-        pages = load_pages(output)
+        pages = load_pages(output, manifest)
         smoke = args.command == "smoke"
-        candidates = run_pass_a(pages, output, args.model, smoke=smoke, timeout=args.timeout, model_url=model_url)
-        relationships = [] if smoke else run_pass_b(pages, candidates, output, args.model, timeout=args.timeout, model_url=model_url)
-        write_outputs(output, manifest, pages, candidates, relationships, smoke=smoke)
+        stats = []
+        candidates = run_pass_a(pages, output, args.model, smoke=smoke, timeout=args.timeout,
+                                model_url=model_url, stats=stats)
+        relationships = [] if smoke else run_pass_b(pages, candidates, output, args.model,
+                                                     timeout=args.timeout, model_url=model_url, stats=stats)
+        benchmark = write_outputs(output, manifest, pages, candidates, relationships, smoke=smoke, stats=stats)
         print(json.dumps({"manifest": manifest["source_name"], "revision_id": manifest["revision_id"],
-                          "page_count": manifest["page_count"], "output": str(output)}, ensure_ascii=False, indent=2))
+                          "page_count": manifest["page_count"], "output": str(output),
+                          "status": benchmark["status"], "pass_counts": benchmark["pass_counts"]},
+                         ensure_ascii=False, indent=2))
+        if benchmark["status"] != "complete":
+            return 2
     except (EvidenceError, OSError) as exc:
         print(f"Knowledge Engine: {exc}", file=sys.stderr)
         return 1

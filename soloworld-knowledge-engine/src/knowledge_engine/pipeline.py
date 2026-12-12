@@ -7,11 +7,12 @@ from pathlib import Path
 from contextlib import suppress
 from tempfile import NamedTemporaryFile
 import os
+import stat
 from urllib.parse import urlsplit
 
 
 
-DEFAULT_MODEL_URL = "http://127.0.0.1:11434"
+DEFAULT_MODEL_URL = None
 
 
 def validated_model_url(value: str) -> str:
@@ -105,12 +106,42 @@ def _write_atomic(path: Path, value: str) -> None:
                 temporary.unlink()
 
 
-def ingest_revision(client, document_id: str, revision_id: str, output_dir: Path) -> dict:
+def _private_output(path: Path, *, create: bool, empty: bool = False) -> None:
     from knowledge_engine.evidence_client import EvidenceError
 
-    if (output_dir.is_symlink() or
-            (output_dir.exists() and (not output_dir.is_dir() or any(output_dir.iterdir())))):
+    try:
+        info = path.lstat()
+    except FileNotFoundError:
+        if not create:
+            if empty:
+                return
+            raise EvidenceError("Missing private evidence output directory") from None
+        path.mkdir(mode=0o700)
+        info = path.lstat()
+    if (not stat.S_ISDIR(info.st_mode) or stat.S_IMODE(info.st_mode) != 0o700
+            or info.st_uid != os.geteuid()):
+        raise EvidenceError("Evidence output directory must be owner-private mode 0700, not a symlink")
+    if empty and any(path.iterdir()):
         raise EvidenceError("Use a new or empty private output directory")
+
+
+def _private_read(path: Path) -> bytes:
+    from knowledge_engine.evidence_client import EvidenceError
+
+    fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
+    try:
+        info = os.fstat(fd)
+        if (not stat.S_ISREG(info.st_mode) or stat.S_IMODE(info.st_mode) != 0o600
+                or info.st_uid != os.geteuid()):
+            raise EvidenceError("Evidence files must be owner-private mode 0600")
+        with os.fdopen(fd, "rb", closefd=False) as stream:
+            return stream.read()
+    finally:
+        os.close(fd)
+
+
+def ingest_revision(client, document_id: str, revision_id: str, output_dir: Path) -> dict:
+    _private_output(output_dir, create=False, empty=True)
     manifest, pages = client.read(document_id, revision_id)
     records = [{
         **page,
@@ -130,27 +161,37 @@ def ingest_revision(client, document_id: str, revision_id: str, output_dir: Path
     }
     # Do not publish partial source evidence on transport or integrity failures.
     # The manifest is the commit marker; consumers re-check exact revision/pages.
-    output_dir.mkdir(parents=True, exist_ok=True)
-    _write_atomic(output_dir / "pages.jsonl", "".join(
-        json.dumps(page, ensure_ascii=False) + "\n" for page in records))
+    _private_output(output_dir, create=True, empty=True)
+    serialized = "".join(json.dumps(page, ensure_ascii=False) + "\n" for page in records)
+    local["pages_jsonl_sha256"] = hashlib.sha256(serialized.encode("utf-8")).hexdigest()
+    _write_atomic(output_dir / "pages.jsonl", serialized)
     _write_atomic(output_dir / "document_manifest.json",
                   json.dumps(local, ensure_ascii=False, indent=2) + "\n")
     return local
 
 
-def load_pages(output_dir: Path) -> list[dict]:
+def load_pages(output_dir: Path, expected_manifest: dict) -> list[dict]:
     from knowledge_engine.evidence_client import EvidenceError
 
-    manifest = json.loads((output_dir / "document_manifest.json").read_text(encoding="utf-8"))
-    with (output_dir / "pages.jsonl").open(encoding="utf-8") as stream:
-        pages = [json.loads(line) for line in stream]
-    if len(pages) != manifest["page_count"] or any(
-        page["document_id"] != manifest["document_id"] or page["revision_id"] != manifest["revision_id"]
-        or page["page_number"] != number or page["physical_page"] != number
-        or hashlib.sha256(page["text"].encode("utf-8")).hexdigest() != page["text_sha256"]
-        for number, page in enumerate(pages, 1)
-    ):
-        raise EvidenceError("Stored evidence does not match the committed revision")
+    _private_output(output_dir, create=False)
+    try:
+        manifest = json.loads(_private_read(output_dir / "document_manifest.json"))
+        raw = _private_read(output_dir / "pages.jsonl")
+        if (manifest != expected_manifest
+                or hashlib.sha256(raw).hexdigest() != manifest["pages_jsonl_sha256"]):
+            raise EvidenceError("Stored evidence does not match the committed revision or exact bytes")
+        pages = [json.loads(line) for line in raw.splitlines()]
+        if len(pages) != manifest["page_count"] or any(
+            page["document_id"] != manifest["document_id"] or page["revision_id"] != manifest["revision_id"]
+            or page["page_number"] != number or page["physical_page"] != number
+            or hashlib.sha256(page["text"].encode("utf-8")).hexdigest() != page["text_sha256"]
+            for number, page in enumerate(pages, 1)
+        ):
+            raise EvidenceError("Stored evidence does not match the committed revision")
+    except (ValueError, TypeError, KeyError, AttributeError, UnicodeError) as exc:
+        if isinstance(exc, EvidenceError):
+            raise
+        raise EvidenceError("Invalid locally committed evidence") from None
     return pages
 
 
@@ -173,9 +214,15 @@ def _anchor_provenance(page, match):
     }
 
 
+def _record_attempt(stats, stage, page, status):
+    if stats is not None:
+        stats.append({"pass": stage, "physical_page": page["page_number"], "status": status,
+                      "extraction_status": page.get("extraction_status")})
+
+
 def run_pass_a(pages: list[dict], output_dir: Path, model: str = "qwen3.5:latest",
                smoke: bool = False, timeout: int = 300, *,
-               model_url: str = DEFAULT_MODEL_URL) -> list[dict]:
+               model_url: str | None = DEFAULT_MODEL_URL, stats: list | None = None) -> list[dict]:
     model_url = validated_model_url(model_url)
     import langextract as lx
 
@@ -187,9 +234,13 @@ def run_pass_a(pages: list[dict], output_dir: Path, model: str = "qwen3.5:latest
     with raw_path.open("w", encoding="utf-8") as handle:
         for page in selected:
             if page.get("extraction_status") == "empty" or not page["text"].strip():
+                _record_attempt(stats, "A", page, "empty")
                 continue
+            _record_attempt(stats, "A", page, "attempted")
             started = time.monotonic()
             failure = None
+            failed = False
+            initial_count = len(candidates)
             try:
                 result = lx.extract(
                     text_or_documents=page["text"],
@@ -244,7 +295,10 @@ def run_pass_a(pages: list[dict], output_dir: Path, model: str = "qwen3.5:latest
                         "char_interval": None if interval is None else {"start": interval.start_pos, "end": interval.end_pos},
                     }, ensure_ascii=False) + "\n")
             except Exception as exc:
+                failed = True
+                del candidates[initial_count:]
                 failure = f"{type(exc).__name__}: {exc}"
+            _record_attempt(stats, "A", page, "failed" if failed else "succeeded")
 
             elapsed = time.monotonic() - started
             handle.write(json.dumps({
@@ -259,19 +313,31 @@ def run_pass_a(pages: list[dict], output_dir: Path, model: str = "qwen3.5:latest
 
 def run_pass_b(pages: list[dict], candidates: list[dict], output_dir: Path,
                model: str = "qwen3.5:latest", timeout: int = 300, *,
-               model_url: str = DEFAULT_MODEL_URL) -> list[dict]:
+               model_url: str | None = DEFAULT_MODEL_URL, stats: list | None = None) -> list[dict]:
     model_url = validated_model_url(model_url)
     import langextract as lx
 
     relationship_candidates = []
     for page in pages:
         if page.get("extraction_status") == "empty" or not page["text"].strip():
+            _record_attempt(stats, "B", page, "empty")
             continue
-        candidates_on_page = [c for c in candidates if c["page_number"] == page["page_number"]]
+        candidates_on_page = [
+            c for c in candidates
+            if c["page_number"] == page["page_number"]
+            and c.get("validation_status") == "verified" and c.get("anchor_status") == "exact_unique_text"
+            and c.get("revision_id") == page["revision_id"] and c.get("text_sha256") == page["text_sha256"]
+            and c.get("document_id") == page["document_id"]
+            and page.get("extraction_status") == "extracted_unverified"
+            and exact_match(page["text"], c.get("extracted_statement")) == (c.get("char_start"), c.get("char_end"))
+        ]
         if not candidates_on_page:
+            _record_attempt(stats, "B", page, "no_eligible_anchor")
             continue
+        _record_attempt(stats, "B", page, "attempted")
         context = "\n".join(f"- {c['extracted_statement']}" for c in candidates_on_page[:40])
         started = time.monotonic()
+        initial_count = len(relationship_candidates)
         try:
             result = lx.extract(
                 text_or_documents=f"{page['text']}\n\nDiscovered statements:\n{context}",
@@ -314,7 +380,10 @@ def run_pass_b(pages: list[dict], candidates: list[dict], output_dir: Path,
                 }
                 candidate["candidate_id"] = "cand-" + hashlib.sha256(json.dumps(candidate, sort_keys=True).encode()).hexdigest()[:16]
                 relationship_candidates.append(candidate)
+            _record_attempt(stats, "B", page, "succeeded")
         except Exception as exc:
+            del relationship_candidates[initial_count:]
+            _record_attempt(stats, "B", page, "failed")
             (output_dir / "failures.jsonl").open("a", encoding="utf-8").write(json.dumps({
                 "pass": "B", "page_number": page["page_number"],
                 "elapsed_seconds": round(time.monotonic() - started, 3),

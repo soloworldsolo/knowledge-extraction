@@ -30,12 +30,12 @@ def test_ingestion_persists_pinned_pages_without_shifting(tmp_path):
     assert actual["missing_pages"] == [1]
     assert actual["sha256"] == manifest["source_sha256"]
     assert "source_path" not in actual
-    stored = load_pages(tmp_path)
+    stored = load_pages(tmp_path,actual)
     assert [(r["page_number"], r["text"], r["revision_id"]) for r in stored] == [(1, "", revision), (2, text, revision)]
     p = tmp_path / "pages.jsonl"
     p.write_text(p.read_text().replace(revision, "d"*64), encoding="utf-8")
     with pytest.raises(EvidenceError, match="committed revision"):
-        load_pages(tmp_path)
+        load_pages(tmp_path,actual)
 
 
 def test_no_evidence_publication_when_upstream_invalid(tmp_path):
@@ -77,9 +77,11 @@ def test_both_langextract_passes_send_explicit_model_url(tmp_path, monkeypatch):
     extract = Mock(return_value=SimpleNamespace(extractions=[]))
     monkeypatch.setitem(sys.modules, "langextract", SimpleNamespace(extract=extract))
     monkeypatch.setattr(pipeline, "synthetic_examples", list)
-    pages = [{"page_number": 1, "extraction_status": "extracted_unverified", "text":"Evidence"}]
+    pages = [{"page_number": 1, "extraction_status": "extracted_unverified", "text":"Evidence",
+              "revision_id":"b"*64, "document_id":"a"*64, "text_sha256":"c"*64}]
     pipeline.run_pass_a(pages, tmp_path, "isolated", timeout=71, model_url="http://127.0.0.1:19491")
-    pipeline.run_pass_b(pages, [{"page_number":1,"extracted_statement":"Evidence"}], tmp_path,
+    pipeline.run_pass_b(pages, [{**pages[0],"extracted_statement":"Evidence","validation_status":"verified",
+                                 "anchor_status":"exact_unique_text","char_start":0,"char_end":8}], tmp_path,
                         "isolated", timeout=71, model_url="http://127.0.0.1:19491")
     assert extract.call_count == 2
     for call, context in zip(extract.call_args_list, [2048, 8192], strict=True):
@@ -88,20 +90,19 @@ def test_both_langextract_passes_send_explicit_model_url(tmp_path, monkeypatch):
         assert call.kwargs["language_model_params"] == {"timeout":71,"num_ctx":context,"think":False}
 
 
-@pytest.mark.parametrize("args,expected", [([], "http://127.0.0.1:11434"),
-                                           (["--model-url","http://127.0.0.1:19491"], "http://127.0.0.1:19491")])
-def test_cli_threads_model_url_to_both_passes(args, expected, tmp_path, monkeypatch):
+def test_cli_threads_model_url_to_both_passes(tmp_path, monkeypatch):
+    expected = "http://127.0.0.1:19491"
     from unittest.mock import Mock
     from knowledge_engine import cli
 
     monkeypatch.setenv("RAG_EVIDENCE_ORIGIN", "http://127.0.0.1:8000")
     monkeypatch.setenv("RAG_EVIDENCE_API_KEY", "fixture")
     for name, target in (("ingest_revision", Mock(return_value={"source_name":"fixture","revision_id":"b"*64,"page_count":1})),
-                         ("load_pages", Mock(return_value=[])), ("write_outputs", Mock()),
+                         ("load_pages", Mock(return_value=[])), ("write_outputs", Mock(return_value={"status":"complete","pass_counts":{}})),
                          ("run_pass_a", Mock(return_value=[])), ("run_pass_b", Mock(return_value=[]))):
         monkeypatch.setattr(cli, name, target)
     assert cli.main(["run","--document-id","a"*64,"--revision-id","b"*64,"--output",str(tmp_path),
-                     "--timeout","71",*args]) == 0
+                     "--timeout","71","--model-url",expected]) == 0
     for pass_ in (cli.run_pass_a, cli.run_pass_b):
         assert pass_.call_args.kwargs["model_url"] == expected
         assert pass_.call_args.kwargs["timeout"] == 71
@@ -129,9 +130,13 @@ def test_partial_page_candidates_remain_semantically_unverified(monkeypatch,tmp_
     monkeypatch.setattr(pipeline, "synthetic_examples", list)
     page = {"document_id":"a"*64,"revision_id":"b"*64,"text_sha256":"c"*64,"page_number":4,
             "text":"actor actor independent","extraction_status":"partial"}
-    a=pipeline.run_pass_a([page],tmp_path)
-    b=pipeline.run_pass_b([page],a,tmp_path)
-    for candidates in (a,b):
+    url = "http://127.0.0.1:19491"
+    stats = []
+    a=pipeline.run_pass_a([page],tmp_path,model_url=url,stats=stats)
+    b=pipeline.run_pass_b([page],a,tmp_path,model_url=url,stats=stats)
+    assert b == [] and mock_extract.call_count == 1
+    assert [e["status"] for e in stats] == ["attempted","succeeded","no_eligible_anchor"]
+    for candidates in (a,):
         assert [(c["validation_status"],c["anchor_status"],c["char_start"]) for c in candidates] == [
             ("quarantined","unresolved_text",None),("verified","exact_unique_text",12),
             ("quarantined","unresolved_text",None)]
@@ -148,8 +153,51 @@ def test_visualization_escapes_every_dynamic_value(tmp_path):
     page = "a' & b"
     candidate={"knowledge_type":label,"subject":None,"predicate":None,"object":None,"extracted_statement":statement,
                "candidate_id":"fixture","validation_status":"verified","pass":"A","evidence_class":"explicit_statement",
-               "page_number":page}
-    write_outputs(tmp_path,{"source_name":source,"sha256":"a"*64},[{}],[candidate],[])
+               "page_number":page,"anchor_status":"exact_unique_text","page_extraction_status":"extracted_unverified"}
+    write_outputs(tmp_path,{"source_name":source,"sha256":"a"*64},[{"page_number":1}],[candidate],[])
     content=(tmp_path/"knowledge_visualization.html").read_text()
     for value in (statement,source,label,page):
         assert value not in content and escape(value,quote=True) in content
+
+
+def test_output_private_directory_and_exact_serialized_bytes(tmp_path):
+    manifest = {"document_id":"a"*64,"revision_id":"b"*64,"source_sha256":"c"*64,
+                "snapshot_sha256":"d"*64,"page_count":1}
+    pages=[{"physical_page":1,"text":"exact","text_sha256":hashlib.sha256(b"exact").hexdigest(),
+            "extraction_status":"extracted_unverified","geometry":None}]
+    client=SimpleNamespace(read=lambda *_:(manifest,pages))
+    weak=tmp_path/"weak"
+    weak.mkdir(mode=0o755)
+    weak.chmod(0o755)
+    link=tmp_path/"link"
+    link.symlink_to(weak,target_is_directory=True)
+    for target in (weak,link):
+        with pytest.raises(EvidenceError,match="0700"):
+            ingest_revision(client,"a"*64,"b"*64,target)
+    new=tmp_path/"private-new"
+    exact=ingest_revision(client,"a"*64,"b"*64,new)
+    p=new/"pages.jsonl"
+    assert new.stat().st_mode&0o777 == 0o700 and p.stat().st_mode&0o777 == 0o600
+    assert load_pages(new,exact)[0]["text"]=="exact"
+    p.write_bytes(p.read_bytes().replace(b'": ',b'":',1))
+    with pytest.raises(EvidenceError,match="exact bytes"):
+        load_pages(new,exact)
+
+
+def test_cli_requires_explicit_model_url_for_inference(tmp_path):
+    from knowledge_engine import cli
+    with pytest.raises(SystemExit) as exc:
+        cli.main(["run","--document-id","a"*64,"--revision-id","b"*64,"--output",str(tmp_path)])
+    assert exc.value.code==2
+
+
+def test_reports_incomplete_when_no_pass_succeeds(tmp_path):
+    from knowledge_engine.outputs import write_outputs
+    events=[dict(pass_="A",physical_page=1,status=s) for s in ("attempted","failed")]
+    for e in events:
+        e["pass"]=e.pop("pass_")
+    result=write_outputs(tmp_path,{"source_name":"name","sha256":"a"*64},
+                         [{"page_number":1,"extraction_status":"extracted_unverified"}],[],[],stats=events)
+    assert result["status"]=="incomplete"
+    assert result["pages_processed"]==0
+    assert result["pass_counts"]["A"]=={"attempted":1,"succeeded":0,"failed":1,"empty":0,"no_eligible_anchor":0}

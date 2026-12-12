@@ -8,10 +8,10 @@ import re
 import time
 from urllib.error import HTTPError, URLError
 from urllib.parse import urlencode, urlsplit
-from urllib.request import HTTPRedirectHandler, Request, build_opener
+from urllib.request import HTTPRedirectHandler, ProxyHandler, Request, build_opener
 
 _SHA = re.compile(r"[0-9a-f]{64}")
-_MAX_RESPONSE = 16 * 1024 * 1024
+_MAX_RESPONSE = 33 * 1024 * 1024
 _MAX_PAGES = 10_000
 
 
@@ -87,7 +87,7 @@ class EvidenceClient:
         self._key = api_key
         self._timeout = timeout
         self._attempts = attempts
-        self._opener = build_opener(_NoRedirect())
+        self._opener = build_opener(ProxyHandler({}), _NoRedirect())
 
     def _request(self, path, body=None):
         headers = {"Accept": "application/json", "X-API-Key": self._key}
@@ -139,6 +139,7 @@ class EvidenceClient:
             if item["available"]:
                 _id(item.get("revision_id"))
                 _id(item.get("source_sha256"))
+                _id(item.get("snapshot_sha256"))
             else:
                 for key in ("revision_id", "source_sha256"):
                     if item.get(key) is not None:
@@ -149,6 +150,7 @@ class EvidenceClient:
         result = self._request(self._path(document_id, revision_id))
         self._matches(result, document_id, revision_id)
         _require(type(result.get("source_sha256")) is str and _SHA.fullmatch(result["source_sha256"])
+                 and type(result.get("snapshot_sha256")) is str and _SHA.fullmatch(result["snapshot_sha256"])
                  and type(result.get("page_count")) is int and 0 < result["page_count"] <= _MAX_PAGES,
                  "Invalid evidence revision manifest")
         return result
@@ -158,9 +160,12 @@ class EvidenceClient:
         _require(type(limit) is int and 1 <= limit <= 100, "Invalid page batch limit")
         manifest = self.revision(document_id, revision_id)
         count, offset, pages = manifest["page_count"], 0, []
+        cumulative_bytes = 0
         while offset < count:
             result = self._request(path + "/pages?" + urlencode({"offset": offset, "limit": limit}))
             self._matches(result, document_id, revision_id)
+            _require(result.get("snapshot_sha256") == manifest["snapshot_sha256"],
+                     "Evidence page snapshot binding mismatch")
             batch = result.get("pages")
             _require(type(batch) is list and 0 < len(batch) <= min(limit, count - offset),
                      "Invalid evidence page batch")
@@ -175,6 +180,9 @@ class EvidenceClient:
                 except UnicodeError:
                     raise EvidenceError("Invalid UTF-8 evidence text") from None
                 _require(page.get("text_sha256") == digest, "Evidence page text hash mismatch")
+            cumulative_bytes += len(json.dumps(batch, ensure_ascii=False, allow_nan=False,
+                                               separators=(",", ":")).encode("utf-8"))
+            _require(cumulative_bytes <= _MAX_RESPONSE, "Complete evidence pages exceed cumulative limit")
             pages.extend(batch)
             offset += len(batch)
             next_offset = result.get("next_offset")
@@ -182,15 +190,20 @@ class EvidenceClient:
                 (offset == count and next_offset is None)
                 or (offset < count and type(next_offset) is int and next_offset == offset)
             ), "Evidence pagination did not account for every physical page")
+        final_manifest = self.revision(document_id, revision_id)
+        _require(final_manifest == manifest, "Evidence revision changed before publication")
         return manifest, pages
 
     def search(self, document_id, revision_id, query, top_k=5):
         self._path(document_id, revision_id)
         _require(type(query) is str and query.strip() and len(query) <= 10000
                  and type(top_k) is int and 1 <= top_k <= 20, "Invalid evidence search request")
+        manifest = self.revision(document_id, revision_id)
         result = self._request("/search", {"document_id": document_id, "revision_id": revision_id,
                                            "query": query, "top_k": top_k})
         self._matches(result, document_id, revision_id)
+        _require(result.get("snapshot_sha256") == manifest["snapshot_sha256"],
+                 "Evidence search snapshot binding mismatch")
         _require(type(result.get("points")) is list and len(result["points"]) <= top_k,
                  "Invalid evidence search response")
         for point in result["points"]:

@@ -30,12 +30,25 @@ def deduplicate(candidates: list[dict]) -> list[dict]:
 
 
 def write_outputs(output: Path, manifest: dict, pages: list[dict], candidates: list[dict],
-                  relationships: list[dict], smoke: bool = False) -> None:
+                  relationships: list[dict], smoke: bool = False, *, stats=()) -> dict:
     output.mkdir(parents=True, exist_ok=True)
     all_candidates = candidates + relationships
     verified = [c for c in all_candidates if c["validation_status"] == "verified"]
-    quarantined = [c for c in all_candidates if c["validation_status"] != "verified"]
-    consolidated = deduplicate(all_candidates)
+    eligible = [c for c in verified if c.get("anchor_status") == "exact_unique_text"
+                and c.get("page_extraction_status") == "extracted_unverified"]
+    quarantined = [c for c in all_candidates if c not in eligible]
+    consolidated = deduplicate(eligible)
+    pass_counts = {
+        stage: {status: sum(e["pass"] == stage and e["status"] == status for e in stats)
+                for status in ("attempted", "succeeded", "failed", "empty", "no_eligible_anchor")}
+        for stage in ("A", "B")
+    }
+    statuses = {p["page_number"]: p.get("extraction_status") for p in (pages[:1] if smoke else pages)}
+    incomplete = (pass_counts["A"]["succeeded"] == 0
+                  or any(phase["failed"] for phase in pass_counts.values())
+                  or "partial" in statuses.values()
+                  or bool(quarantined))
+    status = "incomplete" if incomplete else "complete"
 
     entities = {}
     for candidate in consolidated:
@@ -70,7 +83,11 @@ def write_outputs(output: Path, manifest: dict, pages: list[dict], candidates: l
         "document": manifest,
         "smoke_test": smoke,
         "pages_total": len(pages),
-        "pages_processed": len(pages) if not smoke else 1,
+        "pages_processed": pass_counts["A"]["succeeded"],
+        "status": status,
+        "pass_counts": pass_counts,
+        "page_outcomes": list(stats),
+        "fact_validation_status": "not_verified",
         "raw_candidate_count": len(all_candidates),
         "consolidated_candidate_count": len(consolidated),
         "unique_entity_count": len(entities),
@@ -88,6 +105,7 @@ def write_outputs(output: Path, manifest: dict, pages: list[dict], candidates: l
         "",
         f"- Document: `{manifest['source_name']}`",
         f"- SHA-256: `{manifest['sha256']}`",
+        f"- Status: {benchmark['status']}",
         f"- Pages: {benchmark['pages_processed']} / {benchmark['pages_total']}",
         f"- Raw candidates: {benchmark['raw_candidate_count']}",
         f"- Consolidated candidates: {benchmark['consolidated_candidate_count']}",
@@ -118,3 +136,4 @@ def write_outputs(output: Path, manifest: dict, pages: list[dict], candidates: l
 <style>body{{font-family:system-ui;margin:2rem}} mark{{background:#fff4a3}} li{{margin:.5rem 0}}</style></head>
 <body><h1>{h(manifest['source_name'])}</h1><p>Candidate evidence quotations</p><ol>{html_rows}</ol></body></html>"""
     (output / "knowledge_visualization.html").write_text(html, encoding="utf-8")
+    return benchmark
