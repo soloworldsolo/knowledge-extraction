@@ -1,0 +1,15 @@
+{
+  "synthetic_tests": 18,
+  "failures": 0,
+  "errors": 0,
+  "wall_seconds": 0.0282,
+  "peak_rss_kib": 13824,
+  "native_procurement_development_snapshots": 0,
+  "held_out_real_documents_scored": 0,
+  "live_inference_calls": 0,
+  "docling_conversions": 0,
+  "historical_baseline_preserved": {
+    "strict": 199,
+    "whitespace_equivalent": 228
+  }
+}
