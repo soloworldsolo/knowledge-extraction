@@ -1,0 +1,65 @@
+{
+  "arms": {
+    "canary": {
+      "attempts": 1,
+      "decision:proposal": 1,
+      "grounded_provisional": 1,
+      "ids_resolved_proposals": 1,
+      "median_sec": 8.761551958043128,
+      "output_tokens": 95,
+      "prompt_tokens": 567,
+      "retries": 0,
+      "status:parsed": 1,
+      "total_sec": 8.762
+    },
+    "discovery": {
+      "attempts": 13,
+      "median_sec": 5.697215708030853,
+      "output_tokens": 1621,
+      "prompt_tokens": 2441,
+      "retries": 0,
+      "status:parsed": 13,
+      "total_sec": 76.248,
+      "validated_discovery_rows": 51
+    },
+    "discovery_attribution": {
+      "attempts": 14,
+      "decision:proposal": 12,
+      "grounded_provisional": 1,
+      "ids_resolved_proposals": 21,
+      "median_sec": 12.974335958511801,
+      "output_tokens": 3829,
+      "prompt_tokens": 9901,
+      "quarantine:competing_values": 4,
+      "quarantine:incompatible_endpoint": 14,
+      "quarantine:invalid_id_or_type": 24,
+      "quarantine:negated_or_status_uncertain": 1,
+      "quarantine:quote_omits_endpoint": 1,
+      "retries": 1,
+      "status:parsed": 12,
+      "status:terminal_output_parse_or_schema_failure": 2,
+      "total_sec": 189.919
+    },
+    "selected_ids": {
+      "attempts": 11,
+      "decision:proposal": 8,
+      "grounded_provisional": 1,
+      "ids_resolved_proposals": 12,
+      "median_sec": 11.149411167018116,
+      "output_tokens": 2402,
+      "prompt_tokens": 6649,
+      "quarantine:competing_values": 4,
+      "quarantine:incompatible_endpoint": 4,
+      "quarantine:invalid_id_or_type": 10,
+      "quarantine:quote_omits_endpoint": 3,
+      "retries": 1,
+      "status:http_error": 1,
+      "status:parsed": 8,
+      "status:terminal_output_parse_or_schema_failure": 2,
+      "total_sec": 118.751
+    }
+  },
+  "finish_events": 39,
+  "incomplete_events": 0,
+  "start_events": 39
+}

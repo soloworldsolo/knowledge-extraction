@@ -1,0 +1,78 @@
+{
+  "plan_pages": 30,
+  "attempted_pages": 14,
+  "unexecuted_pages": 16,
+  "plan_documents": 15,
+  "attempted_documents": 7,
+  "request_starts_including_canary": 39,
+  "terminal_receipts_including_canary": 39,
+  "parsed_model_calls_including_canary": 34,
+  "parsed_benchmark_calls": 33,
+  "normal_model_stop_including_canary": 38,
+  "interrupted_calls": 1,
+  "attempted_domain_language": [
+    {
+      "domain": "government_order",
+      "language": "en",
+      "pages": 2
+    },
+    {
+      "domain": "government_order",
+      "language": "mixed",
+      "pages": 2
+    },
+    {
+      "domain": "government_order",
+      "language": "ta",
+      "pages": 2
+    },
+    {
+      "domain": "judgment",
+      "language": "en",
+      "pages": 2
+    },
+    {
+      "domain": "judgment",
+      "language": "mixed",
+      "pages": 2
+    },
+    {
+      "domain": "judgment",
+      "language": "ta",
+      "pages": 2
+    },
+    {
+      "domain": "tender",
+      "language": "en",
+      "pages": 2
+    }
+  ],
+  "faults": [
+    {
+      "arm": "discovery_attribution",
+      "type": "appealed_from",
+      "domain": "judgment",
+      "language": "ta",
+      "supported_same_type_controls_on_page": 1,
+      "expected_classes": [
+        "record_fact"
+      ],
+      "actual_class_retained": false,
+      "confirmed_dimension": "statement_classification",
+      "raw_payload_replayed": false
+    },
+    {
+      "arm": "selected_ids",
+      "type": "dated",
+      "domain": "government_order",
+      "language": "en",
+      "supported_same_type_controls_on_page": 1,
+      "expected_classes": [
+        "record_fact"
+      ],
+      "actual_class_retained": false,
+      "confirmed_dimension": "statement_classification",
+      "raw_payload_replayed": false
+    }
+  ]
+}
