@@ -6,7 +6,7 @@ FIELDS=["model","arm","bucket","truth","predicted","correct","precision","recall
         "literal_truth","literal_predicted","literal_correct","literal_precision","literal_recall","literal_f1",
         "positive_opportunity_misses","reversal","classification_mismatch","known_negative","contradictory","unsupported_owner",
         "amount_or_date_mismatch","unmatched","wrong_or_unannotated_roles"]
-w=csv.DictWriter(sys.stdout,fieldnames=FIELDS)
+w=csv.DictWriter(sys.stdout,fieldnames=FIELDS,lineterminator="\n")
 w.writeheader()
 for path in sys.argv[1:]:
     result=json.loads(Path(path).read_text())
