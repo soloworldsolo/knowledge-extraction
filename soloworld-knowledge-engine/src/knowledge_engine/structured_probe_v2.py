@@ -145,3 +145,125 @@ def mentions(page):
                 "text_sha256": digest, "extractor": "structured_probe_v2",
             })
     return sorted(out, key=lambda m: (m["char_start"], m["char_end"], m["category"]))
+
+
+def bilingual_mentions(page, *, expected_binding):
+    """Opt-in offline extension; legacy mentions() and the FIR/CNR sidecar are unchanged.
+
+    expected_binding must come from an independently validated evidence receipt.
+    No inferred owners, case relationships or approve/publish capabilities.
+    """
+    from . import structured_bilingual_rules as b
+
+    binding=(page["document_id"],page["revision_id"],page["physical_page"],page["text_sha256"])
+    if (type(expected_binding) is not tuple or len(expected_binding)!=4 or
+            type(expected_binding[2]) is not int or binding!=expected_binding):
+        raise ValueError("KE-012 source binding mismatch")
+    incumbent=mentions(page)  # Mandatory baseline digest, ID, size and page checks.
+    source=page["text"]
+    status=page.get("extraction_status")
+    if status not in {"partial","extracted_unverified","empty"} or (status=="empty" and source.strip()):
+        raise ValueError("KE-012 invalid physical evidence status")
+    emitted=[]
+    def emit(kind, start, end, quote_start, quote_end, value, rule, role=None):
+        assert 0<=quote_start<=start<end<=quote_end<=len(source)
+        emitted.append(dict(category=kind,literal=source[start:end],exact_quote=source[quote_start:quote_end],
+            char_start=start,char_end=end,quote_start=quote_start,quote_end=quote_end,
+            offset_basis="unicode_codepoint_v1",normalized=value,status="unresolved",
+            document_id=binding[0],revision_id=binding[1],physical_page=binding[2],text_sha256=binding[3],
+            extractor=b.VERSION,rule_id=rule,printed_case_role=role,source_evidence_status=status,
+            ownership_asserted=False,approved=False,eligible_for_consolidation=False))
+    if status=="empty":
+        return []
+    for m in incumbent:
+        k=m["category"]
+        if k in {"fir_crime","cnr"}:
+            # Keep the previously qualified byte-exact boundaries and normalization.
+            emit(k,m["char_start"],m["char_end"],m["quote_start"],m["quote_end"],m["normalized"],"ke003-v1."+k)
+    for name,p in b.RULES.items():
+        for hit in p.finditer(source):
+            a,z=hit.span("value"); kind=name; literal=hit["value"]; role=None
+            normalized=None
+            if name=="literal_case":
+                kind,role=b.CASE_ROLES.get((hit["cue"] or "").lower(),("case_identifier",None))
+            elif name=="money":
+                normalized=b.normalize_money(literal)
+            elif name in {"time_label","time_marker"}:
+                kind="time"
+                components=re.findall(r"\d+",b.v1.ascii_digits(literal))
+                if (int(components[0])>23 or int(components[1])>59 or
+                        (len(components)==3 and int(components[2])>59)):
+                    continue
+                normalized=b.normalize_time(literal)
+            elif name in {"tamil_date_long","labelled_date"}:
+                kind="date"
+                normalized=(b.normalize_tamil_long(literal) if name=="tamil_date_long"
+                            else _normalize_date(literal)[0])
+                if (normalized is None and (name=="tamil_date_long" or _normalize_date(literal)[1]=="invalid")):
+                    continue
+            elif name=="quantity_extra":
+                kind="quantity"
+            elif name=="section_tamil":
+                kind="act_section"
+            elif name=="exhibit_tamil":
+                kind="exhibit_document"
+            if name=="department":
+                z=a+len(literal.rstrip())
+            emit(kind,a,z,hit.start(),hit.end(),normalized,"ke012."+name,role)
+    # Retain proven V2 grammars where valid; add typed case *forms*, never infer
+    # which case is current just because its identifier appears next to a person.
+    for m in incumbent:
+        k=m["category"]; lit=m["literal"]; norm=m["normalized"]; role=None
+        if k not in {"case_number","date","quantity","act_section","exhibit_document","vehicle_id"}:
+            continue
+        if k=="case_number":
+            cue=re.match(r"(?:previous|prior|trial|appeal)\b",lit,re.I)
+            k,role=b.CASE_ROLES.get(cue.group().lower() if cue else "",("case_identifier",None))
+        elif k=="vehicle_id":
+            k="property_identifier"
+        elif k=="date":
+            if m["status"]=="invalid":
+                continue
+        elif k=="quantity":
+            # Non-physical broad periods/people previously regressed on archived prose.
+            if re.search(r"(?:days?|months?|years?|hours?|persons|people|numbers?|நாட்கள்|மாதங்கள்|ஆண்டுகள்|நபர்கள்|பணியாளர்கள்)$",lit,re.I):
+                continue
+        emit(k,m["char_start"],m["char_end"],m["quote_start"],m["quote_end"],norm,"ke003-v2."+m["category"],role)
+    # Prefer the earliest extension and the longer same-category span. Exact
+    # occurrences at different locations, including repeated rows, stay distinct.
+    chosen=[]
+    all_id={"fir_crime","cnr","current_case","prior_case","case_identifier","government_order",
+            "survey_number","property_identifier","tender_contract","exhibit_document"}
+    kinds={k:[] for k in {r["category"] for r in emitted}}
+    seen=set()
+    for row in emitted:
+        ident=(row["category"],row["char_start"],row["char_end"])
+        if ident not in seen:
+            kinds[row["category"]].append(row)
+            seen.add(ident)
+    for group in kinds.values():
+        for row in group:
+            a,z=row["char_start"],row["char_end"]
+            # Extension rules supersede nested legacy boundary choices in either direction.
+            if any(other is not row and other["char_start"]<=a and z<=other["char_end"] and
+                   (other["char_start"],other["char_end"])!=(a,z) for other in group):
+                continue
+            if row["category"]=="case_identifier" and any(o["category"] in {"current_case","prior_case"} and
+                    o["char_start"]<=a and z<=o["char_end"] for o in emitted):
+                continue
+            chosen.append(row)
+    labelled_date_bridge=re.compile(r"^[ \t]*(?:[,;|][ \t]*)?(?:dated|தேதி|நாள்)[ \t]*[:=]?[ \t]*$", re.I)
+    for row in chosen:
+        if row["category"]!="date":
+            continue
+        for ref in chosen:
+            if ref["category"]!="government_order" or not 0 < row["char_start"]-ref["char_end"]<=32:
+                continue
+            if labelled_date_bridge.fullmatch(source[ref["char_end"]:row["char_start"]]):
+                row["printed_order_context"]=dict(char_start=ref["char_start"],char_end=ref["char_end"],
+                                                literal=ref["literal"],meaning="same_row_explicit_dated_label")
+                break
+    return sorted([row for row in chosen if not (row["category"] in {"date","time","quantity"} and
+                    any((o["category"] in all_id or o["category"]=="money") and
+                        o["char_start"]<=row["char_start"]<row["char_end"]<=o["char_end"] for o in chosen))],
+                  key=lambda m:(m["char_start"],m["char_end"],m["category"]))
