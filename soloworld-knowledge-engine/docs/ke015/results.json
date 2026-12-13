@@ -1,0 +1,2345 @@
+{
+  "historical_literal": {
+    "ke003_v2": {
+      "strict": {
+        "by_category": {
+          "act_section": {
+            "f1": 0.5609756097560976,
+            "matched": 23,
+            "missed": 20,
+            "precision": 0.5897435897435898,
+            "predicted": 39,
+            "recall": 0.5348837209302325,
+            "truth": 43,
+            "unmatched_predictions": 16
+          },
+          "action": {
+            "f1": 0.0,
+            "matched": 0,
+            "missed": 173,
+            "precision": null,
+            "predicted": 0,
+            "recall": 0.0,
+            "truth": 173,
+            "unmatched_predictions": 0
+          },
+          "address": {
+            "f1": 0.0,
+            "matched": 0,
+            "missed": 2,
+            "precision": null,
+            "predicted": 0,
+            "recall": 0.0,
+            "truth": 2,
+            "unmatched_predictions": 0
+          },
+          "case_identifier": {
+            "f1": 0.0,
+            "matched": 0,
+            "missed": 0,
+            "precision": 0.0,
+            "predicted": 18,
+            "recall": null,
+            "truth": 0,
+            "unmatched_predictions": 18
+          },
+          "cnr": {
+            "f1": 1.0,
+            "matched": 2,
+            "missed": 0,
+            "precision": 1.0,
+            "predicted": 2,
+            "recall": 1.0,
+            "truth": 2,
+            "unmatched_predictions": 0
+          },
+          "current_case": {
+            "f1": 0.0,
+            "matched": 0,
+            "missed": 47,
+            "precision": null,
+            "predicted": 0,
+            "recall": 0.0,
+            "truth": 47,
+            "unmatched_predictions": 0
+          },
+          "date": {
+            "f1": 0.55,
+            "matched": 22,
+            "missed": 31,
+            "precision": 0.8148148148148148,
+            "predicted": 27,
+            "recall": 0.41509433962264153,
+            "truth": 53,
+            "unmatched_predictions": 5
+          },
+          "designation": {
+            "f1": 0.0,
+            "matched": 0,
+            "missed": 146,
+            "precision": null,
+            "predicted": 0,
+            "recall": 0.0,
+            "truth": 146,
+            "unmatched_predictions": 0
+          },
+          "exhibit_document": {
+            "f1": 0.5555555555555556,
+            "matched": 30,
+            "missed": 38,
+            "precision": 0.75,
+            "predicted": 40,
+            "recall": 0.4411764705882353,
+            "truth": 68,
+            "unmatched_predictions": 10
+          },
+          "fir_crime": {
+            "f1": 0.7272727272727273,
+            "matched": 4,
+            "missed": 2,
+            "precision": 0.8,
+            "predicted": 5,
+            "recall": 0.6666666666666666,
+            "truth": 6,
+            "unmatched_predictions": 1
+          },
+          "location": {
+            "f1": 0.0,
+            "matched": 0,
+            "missed": 38,
+            "precision": null,
+            "predicted": 0,
+            "recall": 0.0,
+            "truth": 38,
+            "unmatched_predictions": 0
+          },
+          "misc_petition": {
+            "f1": 0.0,
+            "matched": 0,
+            "missed": 1,
+            "precision": null,
+            "predicted": 0,
+            "recall": 0.0,
+            "truth": 1,
+            "unmatched_predictions": 0
+          },
+          "money": {
+            "f1": 0.4444444444444444,
+            "matched": 2,
+            "missed": 4,
+            "precision": 0.6666666666666666,
+            "predicted": 3,
+            "recall": 0.3333333333333333,
+            "truth": 6,
+            "unmatched_predictions": 1
+          },
+          "organization": {
+            "f1": 0.0,
+            "matched": 0,
+            "missed": 63,
+            "precision": null,
+            "predicted": 0,
+            "recall": 0.0,
+            "truth": 63,
+            "unmatched_predictions": 0
+          },
+          "person": {
+            "f1": 0.0,
+            "matched": 0,
+            "missed": 125,
+            "precision": null,
+            "predicted": 0,
+            "recall": 0.0,
+            "truth": 125,
+            "unmatched_predictions": 0
+          },
+          "police_station": {
+            "f1": 0.0,
+            "matched": 0,
+            "missed": 7,
+            "precision": null,
+            "predicted": 0,
+            "recall": 0.0,
+            "truth": 7,
+            "unmatched_predictions": 0
+          },
+          "precedent": {
+            "f1": 0.0,
+            "matched": 0,
+            "missed": 17,
+            "precision": null,
+            "predicted": 0,
+            "recall": 0.0,
+            "truth": 17,
+            "unmatched_predictions": 0
+          },
+          "prior_case": {
+            "f1": 0.0,
+            "matched": 0,
+            "missed": 13,
+            "precision": null,
+            "predicted": 0,
+            "recall": 0.0,
+            "truth": 13,
+            "unmatched_predictions": 0
+          },
+          "property_identifier": {
+            "f1": 0.3333333333333333,
+            "matched": 6,
+            "missed": 24,
+            "precision": 1.0,
+            "predicted": 6,
+            "recall": 0.2,
+            "truth": 30,
+            "unmatched_predictions": 0
+          },
+          "quantity": {
+            "f1": 0.47058823529411764,
+            "matched": 24,
+            "missed": 29,
+            "precision": 0.4897959183673469,
+            "predicted": 49,
+            "recall": 0.4528301886792453,
+            "truth": 53,
+            "unmatched_predictions": 25
+          },
+          "statement": {
+            "f1": 0.0,
+            "matched": 0,
+            "missed": 73,
+            "precision": null,
+            "predicted": 0,
+            "recall": 0.0,
+            "truth": 73,
+            "unmatched_predictions": 0
+          },
+          "time": {
+            "f1": 0.0,
+            "matched": 0,
+            "missed": 34,
+            "precision": null,
+            "predicted": 0,
+            "recall": 0.0,
+            "truth": 34,
+            "unmatched_predictions": 0
+          }
+        },
+        "by_document_type": {
+          "judgment": {
+            "f1": 0.1900756938603869,
+            "matched": 113,
+            "missed": 887,
+            "precision": 0.5978835978835979,
+            "predicted": 189,
+            "recall": 0.113,
+            "truth": 1000,
+            "unmatched_predictions": 76
+          }
+        },
+        "by_language": {
+          "en": {
+            "f1": 0.1900756938603869,
+            "matched": 113,
+            "missed": 887,
+            "precision": 0.5978835978835979,
+            "predicted": 189,
+            "recall": 0.113,
+            "truth": 1000,
+            "unmatched_predictions": 76
+          }
+        },
+        "f1": 0.1900756938603869,
+        "incorrect_category_exact_span": {
+          "case_identifier": 12,
+          "quantity": 4
+        },
+        "matched": 113,
+        "missed": 887,
+        "precision": 0.5978835978835979,
+        "predicted": 189,
+        "recall": 0.113,
+        "truth": 1000,
+        "unmatched_predictions": 76,
+        "unproven_unique_native_projection": 51
+      },
+      "whitespace": {
+        "by_category": {
+          "act_section": {
+            "f1": 0.7560975609756098,
+            "matched": 31,
+            "missed": 12,
+            "precision": 0.7948717948717948,
+            "predicted": 39,
+            "recall": 0.7209302325581395,
+            "truth": 43,
+            "unmatched_predictions": 8
+          },
+          "action": {
+            "f1": 0.0,
+            "matched": 0,
+            "missed": 173,
+            "precision": null,
+            "predicted": 0,
+            "recall": 0.0,
+            "truth": 173,
+            "unmatched_predictions": 0
+          },
+          "address": {
+            "f1": 0.0,
+            "matched": 0,
+            "missed": 2,
+            "precision": null,
+            "predicted": 0,
+            "recall": 0.0,
+            "truth": 2,
+            "unmatched_predictions": 0
+          },
+          "case_identifier": {
+            "f1": 0.0,
+            "matched": 0,
+            "missed": 0,
+            "precision": 0.0,
+            "predicted": 18,
+            "recall": null,
+            "truth": 0,
+            "unmatched_predictions": 18
+          },
+          "cnr": {
+            "f1": 1.0,
+            "matched": 2,
+            "missed": 0,
+            "precision": 1.0,
+            "predicted": 2,
+            "recall": 1.0,
+            "truth": 2,
+            "unmatched_predictions": 0
+          },
+          "current_case": {
+            "f1": 0.0,
+            "matched": 0,
+            "missed": 47,
+            "precision": null,
+            "predicted": 0,
+            "recall": 0.0,
+            "truth": 47,
+            "unmatched_predictions": 0
+          },
+          "date": {
+            "f1": 0.575,
+            "matched": 23,
+            "missed": 30,
+            "precision": 0.8518518518518519,
+            "predicted": 27,
+            "recall": 0.4339622641509434,
+            "truth": 53,
+            "unmatched_predictions": 4
+          },
+          "designation": {
+            "f1": 0.0,
+            "matched": 0,
+            "missed": 146,
+            "precision": null,
+            "predicted": 0,
+            "recall": 0.0,
+            "truth": 146,
+            "unmatched_predictions": 0
+          },
+          "exhibit_document": {
+            "f1": 0.5740740740740741,
+            "matched": 31,
+            "missed": 37,
+            "precision": 0.775,
+            "predicted": 40,
+            "recall": 0.45588235294117646,
+            "truth": 68,
+            "unmatched_predictions": 9
+          },
+          "fir_crime": {
+            "f1": 0.9090909090909091,
+            "matched": 5,
+            "missed": 1,
+            "precision": 1.0,
+            "predicted": 5,
+            "recall": 0.8333333333333334,
+            "truth": 6,
+            "unmatched_predictions": 0
+          },
+          "location": {
+            "f1": 0.0,
+            "matched": 0,
+            "missed": 38,
+            "precision": null,
+            "predicted": 0,
+            "recall": 0.0,
+            "truth": 38,
+            "unmatched_predictions": 0
+          },
+          "misc_petition": {
+            "f1": 0.0,
+            "matched": 0,
+            "missed": 1,
+            "precision": null,
+            "predicted": 0,
+            "recall": 0.0,
+            "truth": 1,
+            "unmatched_predictions": 0
+          },
+          "money": {
+            "f1": 0.6666666666666666,
+            "matched": 3,
+            "missed": 3,
+            "precision": 1.0,
+            "predicted": 3,
+            "recall": 0.5,
+            "truth": 6,
+            "unmatched_predictions": 0
+          },
+          "organization": {
+            "f1": 0.0,
+            "matched": 0,
+            "missed": 63,
+            "precision": null,
+            "predicted": 0,
+            "recall": 0.0,
+            "truth": 63,
+            "unmatched_predictions": 0
+          },
+          "person": {
+            "f1": 0.0,
+            "matched": 0,
+            "missed": 125,
+            "precision": null,
+            "predicted": 0,
+            "recall": 0.0,
+            "truth": 125,
+            "unmatched_predictions": 0
+          },
+          "police_station": {
+            "f1": 0.0,
+            "matched": 0,
+            "missed": 7,
+            "precision": null,
+            "predicted": 0,
+            "recall": 0.0,
+            "truth": 7,
+            "unmatched_predictions": 0
+          },
+          "precedent": {
+            "f1": 0.0,
+            "matched": 0,
+            "missed": 17,
+            "precision": null,
+            "predicted": 0,
+            "recall": 0.0,
+            "truth": 17,
+            "unmatched_predictions": 0
+          },
+          "prior_case": {
+            "f1": 0.0,
+            "matched": 0,
+            "missed": 13,
+            "precision": null,
+            "predicted": 0,
+            "recall": 0.0,
+            "truth": 13,
+            "unmatched_predictions": 0
+          },
+          "property_identifier": {
+            "f1": 0.3333333333333333,
+            "matched": 6,
+            "missed": 24,
+            "precision": 1.0,
+            "predicted": 6,
+            "recall": 0.2,
+            "truth": 30,
+            "unmatched_predictions": 0
+          },
+          "quantity": {
+            "f1": 0.5098039215686274,
+            "matched": 26,
+            "missed": 27,
+            "precision": 0.5306122448979592,
+            "predicted": 49,
+            "recall": 0.49056603773584906,
+            "truth": 53,
+            "unmatched_predictions": 23
+          },
+          "statement": {
+            "f1": 0.0,
+            "matched": 0,
+            "missed": 73,
+            "precision": null,
+            "predicted": 0,
+            "recall": 0.0,
+            "truth": 73,
+            "unmatched_predictions": 0
+          },
+          "time": {
+            "f1": 0.0,
+            "matched": 0,
+            "missed": 34,
+            "precision": null,
+            "predicted": 0,
+            "recall": 0.0,
+            "truth": 34,
+            "unmatched_predictions": 0
+          }
+        },
+        "by_document_type": {
+          "judgment": {
+            "f1": 0.21362489486963834,
+            "matched": 127,
+            "missed": 873,
+            "precision": 0.671957671957672,
+            "predicted": 189,
+            "recall": 0.127,
+            "truth": 1000,
+            "unmatched_predictions": 62
+          }
+        },
+        "by_language": {
+          "en": {
+            "f1": 0.21362489486963834,
+            "matched": 127,
+            "missed": 873,
+            "precision": 0.671957671957672,
+            "predicted": 189,
+            "recall": 0.127,
+            "truth": 1000,
+            "unmatched_predictions": 62
+          }
+        },
+        "f1": 0.21362489486963834,
+        "incorrect_category_exact_span": {
+          "case_identifier": 12,
+          "quantity": 7
+        },
+        "matched": 127,
+        "missed": 873,
+        "precision": 0.671957671957672,
+        "predicted": 189,
+        "recall": 0.127,
+        "truth": 1000,
+        "unmatched_predictions": 62,
+        "unproven_unique_native_projection": 26
+      }
+    },
+    "ke010_anchor": {
+      "strict": {
+        "by_category": {
+          "act_section": 14,
+          "action": 4,
+          "cnr": 1,
+          "current_case": 4,
+          "date": 22,
+          "designation": 9,
+          "exhibit_document": 19,
+          "location": 2,
+          "money": 1,
+          "organization": 8,
+          "person": 23,
+          "police_station": 1,
+          "prior_case": 3,
+          "quantity": 18,
+          "statement": 1,
+          "time": 5,
+          "vehicle_property": 6
+        },
+        "duplicate_predictions": 5,
+        "f1": 0.18299805321219986,
+        "matched": 141,
+        "new_vs_frozen_135": 26,
+        "original_135_retained": 115,
+        "precision": 0.26062846580406657,
+        "predicted": 541,
+        "recall": 0.141,
+        "recovered_of_13_typed": 0,
+        "recovered_of_48_anchor": 26,
+        "references": 1000,
+        "two_held_still_unresolved": 2,
+        "typed_predictions_not_matched": 0,
+        "typed_predictions_without_unique_original_pdf_span": 0,
+        "unmatched_predictions": 395
+      },
+      "whitespace": {
+        "by_category": {
+          "act_section": 18,
+          "action": 8,
+          "address": 1,
+          "cnr": 1,
+          "current_case": 4,
+          "date": 22,
+          "designation": 11,
+          "exhibit_document": 22,
+          "fir_crime": 1,
+          "location": 2,
+          "money": 2,
+          "organization": 11,
+          "person": 24,
+          "police_station": 1,
+          "prior_case": 3,
+          "quantity": 20,
+          "statement": 1,
+          "time": 6,
+          "vehicle_property": 7
+        },
+        "duplicate_predictions": 5,
+        "f1": 0.21414665801427643,
+        "matched": 165,
+        "new_vs_frozen_135": 30,
+        "original_135_retained": 135,
+        "precision": 0.3049907578558225,
+        "predicted": 541,
+        "recall": 0.165,
+        "recovered_of_13_typed": 0,
+        "recovered_of_48_anchor": 30,
+        "references": 1000,
+        "two_held_still_unresolved": 2,
+        "typed_predictions_not_matched": 0,
+        "typed_predictions_without_unique_original_pdf_span": 0,
+        "unmatched_predictions": 371
+      }
+    },
+    "ke012": {
+      "strict": {
+        "by_category": {
+          "act_section": {
+            "f1": 0.5609756097560976,
+            "matched": 23,
+            "missed": 20,
+            "precision": 0.5897435897435898,
+            "predicted": 39,
+            "recall": 0.5348837209302325,
+            "truth": 43,
+            "unmatched_predictions": 16
+          },
+          "action": {
+            "f1": 0.0,
+            "matched": 0,
+            "missed": 173,
+            "precision": null,
+            "predicted": 0,
+            "recall": 0.0,
+            "truth": 173,
+            "unmatched_predictions": 0
+          },
+          "address": {
+            "f1": 0.0,
+            "matched": 0,
+            "missed": 2,
+            "precision": null,
+            "predicted": 0,
+            "recall": 0.0,
+            "truth": 2,
+            "unmatched_predictions": 0
+          },
+          "case_identifier": {
+            "f1": 0.0,
+            "matched": 0,
+            "missed": 0,
+            "precision": 0.0,
+            "predicted": 18,
+            "recall": null,
+            "truth": 0,
+            "unmatched_predictions": 18
+          },
+          "cnr": {
+            "f1": 1.0,
+            "matched": 2,
+            "missed": 0,
+            "precision": 1.0,
+            "predicted": 2,
+            "recall": 1.0,
+            "truth": 2,
+            "unmatched_predictions": 0
+          },
+          "current_case": {
+            "f1": 0.0,
+            "matched": 0,
+            "missed": 47,
+            "precision": null,
+            "predicted": 0,
+            "recall": 0.0,
+            "truth": 47,
+            "unmatched_predictions": 0
+          },
+          "date": {
+            "f1": 0.55,
+            "matched": 22,
+            "missed": 31,
+            "precision": 0.8148148148148148,
+            "predicted": 27,
+            "recall": 0.41509433962264153,
+            "truth": 53,
+            "unmatched_predictions": 5
+          },
+          "designation": {
+            "f1": 0.050955414012738856,
+            "matched": 4,
+            "missed": 142,
+            "precision": 0.36363636363636365,
+            "predicted": 11,
+            "recall": 0.0273972602739726,
+            "truth": 146,
+            "unmatched_predictions": 7
+          },
+          "exhibit_document": {
+            "f1": 0.5555555555555556,
+            "matched": 30,
+            "missed": 38,
+            "precision": 0.75,
+            "predicted": 40,
+            "recall": 0.4411764705882353,
+            "truth": 68,
+            "unmatched_predictions": 10
+          },
+          "fir_crime": {
+            "f1": 0.7272727272727273,
+            "matched": 4,
+            "missed": 2,
+            "precision": 0.8,
+            "predicted": 5,
+            "recall": 0.6666666666666666,
+            "truth": 6,
+            "unmatched_predictions": 1
+          },
+          "location": {
+            "f1": 0.0,
+            "matched": 0,
+            "missed": 38,
+            "precision": null,
+            "predicted": 0,
+            "recall": 0.0,
+            "truth": 38,
+            "unmatched_predictions": 0
+          },
+          "misc_petition": {
+            "f1": 0.0,
+            "matched": 0,
+            "missed": 1,
+            "precision": null,
+            "predicted": 0,
+            "recall": 0.0,
+            "truth": 1,
+            "unmatched_predictions": 0
+          },
+          "money": {
+            "f1": 0.7272727272727273,
+            "matched": 4,
+            "missed": 2,
+            "precision": 0.8,
+            "predicted": 5,
+            "recall": 0.6666666666666666,
+            "truth": 6,
+            "unmatched_predictions": 1
+          },
+          "organization": {
+            "f1": 0.0,
+            "matched": 0,
+            "missed": 63,
+            "precision": null,
+            "predicted": 0,
+            "recall": 0.0,
+            "truth": 63,
+            "unmatched_predictions": 0
+          },
+          "person": {
+            "f1": 0.0,
+            "matched": 0,
+            "missed": 125,
+            "precision": null,
+            "predicted": 0,
+            "recall": 0.0,
+            "truth": 125,
+            "unmatched_predictions": 0
+          },
+          "police_station": {
+            "f1": 0.0,
+            "matched": 0,
+            "missed": 7,
+            "precision": null,
+            "predicted": 0,
+            "recall": 0.0,
+            "truth": 7,
+            "unmatched_predictions": 0
+          },
+          "precedent": {
+            "f1": 0.0,
+            "matched": 0,
+            "missed": 17,
+            "precision": null,
+            "predicted": 0,
+            "recall": 0.0,
+            "truth": 17,
+            "unmatched_predictions": 0
+          },
+          "prior_case": {
+            "f1": 0.0,
+            "matched": 0,
+            "missed": 13,
+            "precision": null,
+            "predicted": 0,
+            "recall": 0.0,
+            "truth": 13,
+            "unmatched_predictions": 0
+          },
+          "property_identifier": {
+            "f1": 0.3333333333333333,
+            "matched": 6,
+            "missed": 24,
+            "precision": 1.0,
+            "predicted": 6,
+            "recall": 0.2,
+            "truth": 30,
+            "unmatched_predictions": 0
+          },
+          "quantity": {
+            "f1": 0.36363636363636365,
+            "matched": 14,
+            "missed": 39,
+            "precision": 0.5833333333333334,
+            "predicted": 24,
+            "recall": 0.2641509433962264,
+            "truth": 53,
+            "unmatched_predictions": 10
+          },
+          "statement": {
+            "f1": 0.0,
+            "matched": 0,
+            "missed": 73,
+            "precision": null,
+            "predicted": 0,
+            "recall": 0.0,
+            "truth": 73,
+            "unmatched_predictions": 0
+          },
+          "time": {
+            "f1": 0.05714285714285714,
+            "matched": 1,
+            "missed": 33,
+            "precision": 1.0,
+            "predicted": 1,
+            "recall": 0.029411764705882353,
+            "truth": 34,
+            "unmatched_predictions": 0
+          }
+        },
+        "by_document_type": {
+          "judgment": {
+            "f1": 0.1867572156196944,
+            "matched": 110,
+            "missed": 890,
+            "precision": 0.6179775280898876,
+            "predicted": 178,
+            "recall": 0.11,
+            "truth": 1000,
+            "unmatched_predictions": 68
+          }
+        },
+        "by_language": {
+          "en": {
+            "f1": 0.1867572156196944,
+            "matched": 110,
+            "missed": 890,
+            "precision": 0.6179775280898876,
+            "predicted": 178,
+            "recall": 0.11,
+            "truth": 1000,
+            "unmatched_predictions": 68
+          }
+        },
+        "f1": 0.1867572156196944,
+        "incorrect_category_exact_span": {
+          "case_identifier": 12
+        },
+        "matched": 110,
+        "missed": 890,
+        "precision": 0.6179775280898876,
+        "predicted": 178,
+        "recall": 0.11,
+        "truth": 1000,
+        "unmatched_predictions": 68,
+        "unproven_unique_native_projection": 42
+      },
+      "whitespace": {
+        "by_category": {
+          "act_section": {
+            "f1": 0.7560975609756098,
+            "matched": 31,
+            "missed": 12,
+            "precision": 0.7948717948717948,
+            "predicted": 39,
+            "recall": 0.7209302325581395,
+            "truth": 43,
+            "unmatched_predictions": 8
+          },
+          "action": {
+            "f1": 0.0,
+            "matched": 0,
+            "missed": 173,
+            "precision": null,
+            "predicted": 0,
+            "recall": 0.0,
+            "truth": 173,
+            "unmatched_predictions": 0
+          },
+          "address": {
+            "f1": 0.0,
+            "matched": 0,
+            "missed": 2,
+            "precision": null,
+            "predicted": 0,
+            "recall": 0.0,
+            "truth": 2,
+            "unmatched_predictions": 0
+          },
+          "case_identifier": {
+            "f1": 0.0,
+            "matched": 0,
+            "missed": 0,
+            "precision": 0.0,
+            "predicted": 18,
+            "recall": null,
+            "truth": 0,
+            "unmatched_predictions": 18
+          },
+          "cnr": {
+            "f1": 1.0,
+            "matched": 2,
+            "missed": 0,
+            "precision": 1.0,
+            "predicted": 2,
+            "recall": 1.0,
+            "truth": 2,
+            "unmatched_predictions": 0
+          },
+          "current_case": {
+            "f1": 0.0,
+            "matched": 0,
+            "missed": 47,
+            "precision": null,
+            "predicted": 0,
+            "recall": 0.0,
+            "truth": 47,
+            "unmatched_predictions": 0
+          },
+          "date": {
+            "f1": 0.575,
+            "matched": 23,
+            "missed": 30,
+            "precision": 0.8518518518518519,
+            "predicted": 27,
+            "recall": 0.4339622641509434,
+            "truth": 53,
+            "unmatched_predictions": 4
+          },
+          "designation": {
+            "f1": 0.06369426751592357,
+            "matched": 5,
+            "missed": 141,
+            "precision": 0.45454545454545453,
+            "predicted": 11,
+            "recall": 0.03424657534246575,
+            "truth": 146,
+            "unmatched_predictions": 6
+          },
+          "exhibit_document": {
+            "f1": 0.5740740740740741,
+            "matched": 31,
+            "missed": 37,
+            "precision": 0.775,
+            "predicted": 40,
+            "recall": 0.45588235294117646,
+            "truth": 68,
+            "unmatched_predictions": 9
+          },
+          "fir_crime": {
+            "f1": 0.9090909090909091,
+            "matched": 5,
+            "missed": 1,
+            "precision": 1.0,
+            "predicted": 5,
+            "recall": 0.8333333333333334,
+            "truth": 6,
+            "unmatched_predictions": 0
+          },
+          "location": {
+            "f1": 0.0,
+            "matched": 0,
+            "missed": 38,
+            "precision": null,
+            "predicted": 0,
+            "recall": 0.0,
+            "truth": 38,
+            "unmatched_predictions": 0
+          },
+          "misc_petition": {
+            "f1": 0.0,
+            "matched": 0,
+            "missed": 1,
+            "precision": null,
+            "predicted": 0,
+            "recall": 0.0,
+            "truth": 1,
+            "unmatched_predictions": 0
+          },
+          "money": {
+            "f1": 0.9090909090909091,
+            "matched": 5,
+            "missed": 1,
+            "precision": 1.0,
+            "predicted": 5,
+            "recall": 0.8333333333333334,
+            "truth": 6,
+            "unmatched_predictions": 0
+          },
+          "organization": {
+            "f1": 0.0,
+            "matched": 0,
+            "missed": 63,
+            "precision": null,
+            "predicted": 0,
+            "recall": 0.0,
+            "truth": 63,
+            "unmatched_predictions": 0
+          },
+          "person": {
+            "f1": 0.0,
+            "matched": 0,
+            "missed": 125,
+            "precision": null,
+            "predicted": 0,
+            "recall": 0.0,
+            "truth": 125,
+            "unmatched_predictions": 0
+          },
+          "police_station": {
+            "f1": 0.0,
+            "matched": 0,
+            "missed": 7,
+            "precision": null,
+            "predicted": 0,
+            "recall": 0.0,
+            "truth": 7,
+            "unmatched_predictions": 0
+          },
+          "precedent": {
+            "f1": 0.0,
+            "matched": 0,
+            "missed": 17,
+            "precision": null,
+            "predicted": 0,
+            "recall": 0.0,
+            "truth": 17,
+            "unmatched_predictions": 0
+          },
+          "prior_case": {
+            "f1": 0.0,
+            "matched": 0,
+            "missed": 13,
+            "precision": null,
+            "predicted": 0,
+            "recall": 0.0,
+            "truth": 13,
+            "unmatched_predictions": 0
+          },
+          "property_identifier": {
+            "f1": 0.3333333333333333,
+            "matched": 6,
+            "missed": 24,
+            "precision": 1.0,
+            "predicted": 6,
+            "recall": 0.2,
+            "truth": 30,
+            "unmatched_predictions": 0
+          },
+          "quantity": {
+            "f1": 0.4155844155844156,
+            "matched": 16,
+            "missed": 37,
+            "precision": 0.6666666666666666,
+            "predicted": 24,
+            "recall": 0.3018867924528302,
+            "truth": 53,
+            "unmatched_predictions": 8
+          },
+          "statement": {
+            "f1": 0.0,
+            "matched": 0,
+            "missed": 73,
+            "precision": null,
+            "predicted": 0,
+            "recall": 0.0,
+            "truth": 73,
+            "unmatched_predictions": 0
+          },
+          "time": {
+            "f1": 0.05714285714285714,
+            "matched": 1,
+            "missed": 33,
+            "precision": 1.0,
+            "predicted": 1,
+            "recall": 0.029411764705882353,
+            "truth": 34,
+            "unmatched_predictions": 0
+          }
+        },
+        "by_document_type": {
+          "judgment": {
+            "f1": 0.21222410865874364,
+            "matched": 125,
+            "missed": 875,
+            "precision": 0.702247191011236,
+            "predicted": 178,
+            "recall": 0.125,
+            "truth": 1000,
+            "unmatched_predictions": 53
+          }
+        },
+        "by_language": {
+          "en": {
+            "f1": 0.21222410865874364,
+            "matched": 125,
+            "missed": 875,
+            "precision": 0.702247191011236,
+            "predicted": 178,
+            "recall": 0.125,
+            "truth": 1000,
+            "unmatched_predictions": 53
+          }
+        },
+        "f1": 0.21222410865874364,
+        "incorrect_category_exact_span": {
+          "case_identifier": 12
+        },
+        "matched": 125,
+        "missed": 875,
+        "precision": 0.702247191011236,
+        "predicted": 178,
+        "recall": 0.125,
+        "truth": 1000,
+        "unmatched_predictions": 53,
+        "unproven_unique_native_projection": 20
+      }
+    },
+    "ke013": {
+      "strict": {
+        "by_category": {
+          "act_section": {
+            "f1": 0.5609756097560976,
+            "matched": 23,
+            "missed": 20,
+            "precision": 0.5897435897435898,
+            "predicted": 39,
+            "recall": 0.5348837209302325,
+            "truth": 43,
+            "unmatched_predictions": 16
+          },
+          "action": {
+            "f1": 0.0,
+            "matched": 0,
+            "missed": 173,
+            "precision": null,
+            "predicted": 0,
+            "recall": 0.0,
+            "truth": 173,
+            "unmatched_predictions": 0
+          },
+          "address": {
+            "f1": 0.0,
+            "matched": 0,
+            "missed": 2,
+            "precision": null,
+            "predicted": 0,
+            "recall": 0.0,
+            "truth": 2,
+            "unmatched_predictions": 0
+          },
+          "case_identifier": {
+            "f1": 0.0,
+            "matched": 0,
+            "missed": 0,
+            "precision": 0.0,
+            "predicted": 18,
+            "recall": null,
+            "truth": 0,
+            "unmatched_predictions": 18
+          },
+          "cnr": {
+            "f1": 1.0,
+            "matched": 2,
+            "missed": 0,
+            "precision": 1.0,
+            "predicted": 2,
+            "recall": 1.0,
+            "truth": 2,
+            "unmatched_predictions": 0
+          },
+          "current_case": {
+            "f1": 0.0,
+            "matched": 0,
+            "missed": 47,
+            "precision": null,
+            "predicted": 0,
+            "recall": 0.0,
+            "truth": 47,
+            "unmatched_predictions": 0
+          },
+          "date": {
+            "f1": 0.55,
+            "matched": 22,
+            "missed": 31,
+            "precision": 0.8148148148148148,
+            "predicted": 27,
+            "recall": 0.41509433962264153,
+            "truth": 53,
+            "unmatched_predictions": 5
+          },
+          "designation": {
+            "f1": 0.07100591715976332,
+            "matched": 6,
+            "missed": 140,
+            "precision": 0.2608695652173913,
+            "predicted": 23,
+            "recall": 0.0410958904109589,
+            "truth": 146,
+            "unmatched_predictions": 17
+          },
+          "exhibit_document": {
+            "f1": 0.5555555555555556,
+            "matched": 30,
+            "missed": 38,
+            "precision": 0.75,
+            "predicted": 40,
+            "recall": 0.4411764705882353,
+            "truth": 68,
+            "unmatched_predictions": 10
+          },
+          "fir_crime": {
+            "f1": 0.7272727272727273,
+            "matched": 4,
+            "missed": 2,
+            "precision": 0.8,
+            "predicted": 5,
+            "recall": 0.6666666666666666,
+            "truth": 6,
+            "unmatched_predictions": 1
+          },
+          "location": {
+            "f1": 0.0,
+            "matched": 0,
+            "missed": 38,
+            "precision": null,
+            "predicted": 0,
+            "recall": 0.0,
+            "truth": 38,
+            "unmatched_predictions": 0
+          },
+          "misc_petition": {
+            "f1": 0.0,
+            "matched": 0,
+            "missed": 1,
+            "precision": null,
+            "predicted": 0,
+            "recall": 0.0,
+            "truth": 1,
+            "unmatched_predictions": 0
+          },
+          "money": {
+            "f1": 0.7272727272727273,
+            "matched": 4,
+            "missed": 2,
+            "precision": 0.8,
+            "predicted": 5,
+            "recall": 0.6666666666666666,
+            "truth": 6,
+            "unmatched_predictions": 1
+          },
+          "organization": {
+            "f1": 0.0,
+            "matched": 0,
+            "missed": 63,
+            "precision": null,
+            "predicted": 0,
+            "recall": 0.0,
+            "truth": 63,
+            "unmatched_predictions": 0
+          },
+          "person": {
+            "f1": 0.0,
+            "matched": 0,
+            "missed": 125,
+            "precision": null,
+            "predicted": 0,
+            "recall": 0.0,
+            "truth": 125,
+            "unmatched_predictions": 0
+          },
+          "police_station": {
+            "f1": 0.0,
+            "matched": 0,
+            "missed": 7,
+            "precision": null,
+            "predicted": 0,
+            "recall": 0.0,
+            "truth": 7,
+            "unmatched_predictions": 0
+          },
+          "precedent": {
+            "f1": 0.0,
+            "matched": 0,
+            "missed": 17,
+            "precision": null,
+            "predicted": 0,
+            "recall": 0.0,
+            "truth": 17,
+            "unmatched_predictions": 0
+          },
+          "prior_case": {
+            "f1": 0.0,
+            "matched": 0,
+            "missed": 13,
+            "precision": null,
+            "predicted": 0,
+            "recall": 0.0,
+            "truth": 13,
+            "unmatched_predictions": 0
+          },
+          "property_identifier": {
+            "f1": 0.3333333333333333,
+            "matched": 6,
+            "missed": 24,
+            "precision": 1.0,
+            "predicted": 6,
+            "recall": 0.2,
+            "truth": 30,
+            "unmatched_predictions": 0
+          },
+          "quantity": {
+            "f1": 0.425,
+            "matched": 17,
+            "missed": 36,
+            "precision": 0.6296296296296297,
+            "predicted": 27,
+            "recall": 0.32075471698113206,
+            "truth": 53,
+            "unmatched_predictions": 10
+          },
+          "statement": {
+            "f1": 0.0,
+            "matched": 0,
+            "missed": 73,
+            "precision": null,
+            "predicted": 0,
+            "recall": 0.0,
+            "truth": 73,
+            "unmatched_predictions": 0
+          },
+          "time": {
+            "f1": 0.05714285714285714,
+            "matched": 1,
+            "missed": 33,
+            "precision": 1.0,
+            "predicted": 1,
+            "recall": 0.029411764705882353,
+            "truth": 34,
+            "unmatched_predictions": 0
+          }
+        },
+        "by_document_type": {
+          "judgment": {
+            "f1": 0.19279128248113997,
+            "matched": 115,
+            "missed": 885,
+            "precision": 0.5958549222797928,
+            "predicted": 193,
+            "recall": 0.115,
+            "truth": 1000,
+            "unmatched_predictions": 78
+          }
+        },
+        "by_language": {
+          "en": {
+            "f1": 0.19279128248113997,
+            "matched": 115,
+            "missed": 885,
+            "precision": 0.5958549222797928,
+            "predicted": 193,
+            "recall": 0.115,
+            "truth": 1000,
+            "unmatched_predictions": 78
+          }
+        },
+        "f1": 0.19279128248113997,
+        "incorrect_category_exact_span": {
+          "case_identifier": 12
+        },
+        "matched": 115,
+        "missed": 885,
+        "precision": 0.5958549222797928,
+        "predicted": 193,
+        "recall": 0.115,
+        "truth": 1000,
+        "unmatched_predictions": 78,
+        "unproven_unique_native_projection": 50
+      },
+      "whitespace": {
+        "by_category": {
+          "act_section": {
+            "f1": 0.7560975609756098,
+            "matched": 31,
+            "missed": 12,
+            "precision": 0.7948717948717948,
+            "predicted": 39,
+            "recall": 0.7209302325581395,
+            "truth": 43,
+            "unmatched_predictions": 8
+          },
+          "action": {
+            "f1": 0.0,
+            "matched": 0,
+            "missed": 173,
+            "precision": null,
+            "predicted": 0,
+            "recall": 0.0,
+            "truth": 173,
+            "unmatched_predictions": 0
+          },
+          "address": {
+            "f1": 0.0,
+            "matched": 0,
+            "missed": 2,
+            "precision": null,
+            "predicted": 0,
+            "recall": 0.0,
+            "truth": 2,
+            "unmatched_predictions": 0
+          },
+          "case_identifier": {
+            "f1": 0.0,
+            "matched": 0,
+            "missed": 0,
+            "precision": 0.0,
+            "predicted": 18,
+            "recall": null,
+            "truth": 0,
+            "unmatched_predictions": 18
+          },
+          "cnr": {
+            "f1": 1.0,
+            "matched": 2,
+            "missed": 0,
+            "precision": 1.0,
+            "predicted": 2,
+            "recall": 1.0,
+            "truth": 2,
+            "unmatched_predictions": 0
+          },
+          "current_case": {
+            "f1": 0.0,
+            "matched": 0,
+            "missed": 47,
+            "precision": null,
+            "predicted": 0,
+            "recall": 0.0,
+            "truth": 47,
+            "unmatched_predictions": 0
+          },
+          "date": {
+            "f1": 0.575,
+            "matched": 23,
+            "missed": 30,
+            "precision": 0.8518518518518519,
+            "predicted": 27,
+            "recall": 0.4339622641509434,
+            "truth": 53,
+            "unmatched_predictions": 4
+          },
+          "designation": {
+            "f1": 0.08284023668639054,
+            "matched": 7,
+            "missed": 139,
+            "precision": 0.30434782608695654,
+            "predicted": 23,
+            "recall": 0.04794520547945205,
+            "truth": 146,
+            "unmatched_predictions": 16
+          },
+          "exhibit_document": {
+            "f1": 0.5740740740740741,
+            "matched": 31,
+            "missed": 37,
+            "precision": 0.775,
+            "predicted": 40,
+            "recall": 0.45588235294117646,
+            "truth": 68,
+            "unmatched_predictions": 9
+          },
+          "fir_crime": {
+            "f1": 0.9090909090909091,
+            "matched": 5,
+            "missed": 1,
+            "precision": 1.0,
+            "predicted": 5,
+            "recall": 0.8333333333333334,
+            "truth": 6,
+            "unmatched_predictions": 0
+          },
+          "location": {
+            "f1": 0.0,
+            "matched": 0,
+            "missed": 38,
+            "precision": null,
+            "predicted": 0,
+            "recall": 0.0,
+            "truth": 38,
+            "unmatched_predictions": 0
+          },
+          "misc_petition": {
+            "f1": 0.0,
+            "matched": 0,
+            "missed": 1,
+            "precision": null,
+            "predicted": 0,
+            "recall": 0.0,
+            "truth": 1,
+            "unmatched_predictions": 0
+          },
+          "money": {
+            "f1": 0.9090909090909091,
+            "matched": 5,
+            "missed": 1,
+            "precision": 1.0,
+            "predicted": 5,
+            "recall": 0.8333333333333334,
+            "truth": 6,
+            "unmatched_predictions": 0
+          },
+          "organization": {
+            "f1": 0.0,
+            "matched": 0,
+            "missed": 63,
+            "precision": null,
+            "predicted": 0,
+            "recall": 0.0,
+            "truth": 63,
+            "unmatched_predictions": 0
+          },
+          "person": {
+            "f1": 0.0,
+            "matched": 0,
+            "missed": 125,
+            "precision": null,
+            "predicted": 0,
+            "recall": 0.0,
+            "truth": 125,
+            "unmatched_predictions": 0
+          },
+          "police_station": {
+            "f1": 0.0,
+            "matched": 0,
+            "missed": 7,
+            "precision": null,
+            "predicted": 0,
+            "recall": 0.0,
+            "truth": 7,
+            "unmatched_predictions": 0
+          },
+          "precedent": {
+            "f1": 0.0,
+            "matched": 0,
+            "missed": 17,
+            "precision": null,
+            "predicted": 0,
+            "recall": 0.0,
+            "truth": 17,
+            "unmatched_predictions": 0
+          },
+          "prior_case": {
+            "f1": 0.0,
+            "matched": 0,
+            "missed": 13,
+            "precision": null,
+            "predicted": 0,
+            "recall": 0.0,
+            "truth": 13,
+            "unmatched_predictions": 0
+          },
+          "property_identifier": {
+            "f1": 0.3333333333333333,
+            "matched": 6,
+            "missed": 24,
+            "precision": 1.0,
+            "predicted": 6,
+            "recall": 0.2,
+            "truth": 30,
+            "unmatched_predictions": 0
+          },
+          "quantity": {
+            "f1": 0.475,
+            "matched": 19,
+            "missed": 34,
+            "precision": 0.7037037037037037,
+            "predicted": 27,
+            "recall": 0.3584905660377358,
+            "truth": 53,
+            "unmatched_predictions": 8
+          },
+          "statement": {
+            "f1": 0.0,
+            "matched": 0,
+            "missed": 73,
+            "precision": null,
+            "predicted": 0,
+            "recall": 0.0,
+            "truth": 73,
+            "unmatched_predictions": 0
+          },
+          "time": {
+            "f1": 0.05714285714285714,
+            "matched": 1,
+            "missed": 33,
+            "precision": 1.0,
+            "predicted": 1,
+            "recall": 0.029411764705882353,
+            "truth": 34,
+            "unmatched_predictions": 0
+          }
+        },
+        "by_document_type": {
+          "judgment": {
+            "f1": 0.2179379715004191,
+            "matched": 130,
+            "missed": 870,
+            "precision": 0.6735751295336787,
+            "predicted": 193,
+            "recall": 0.13,
+            "truth": 1000,
+            "unmatched_predictions": 63
+          }
+        },
+        "by_language": {
+          "en": {
+            "f1": 0.2179379715004191,
+            "matched": 130,
+            "missed": 870,
+            "precision": 0.6735751295336787,
+            "predicted": 193,
+            "recall": 0.13,
+            "truth": 1000,
+            "unmatched_predictions": 63
+          }
+        },
+        "f1": 0.2179379715004191,
+        "incorrect_category_exact_span": {
+          "case_identifier": 12
+        },
+        "matched": 130,
+        "missed": 870,
+        "precision": 0.6735751295336787,
+        "predicted": 193,
+        "recall": 0.13,
+        "truth": 1000,
+        "unmatched_predictions": 63,
+        "unproven_unique_native_projection": 27
+      }
+    },
+    "ke013_plus_ke010": {
+      "strict": {
+        "by_category": {
+          "act_section": {
+            "f1": 0.5581395348837209,
+            "matched": 24,
+            "missed": 19,
+            "precision": 0.5581395348837209,
+            "predicted": 43,
+            "recall": 0.5581395348837209,
+            "truth": 43,
+            "unmatched_predictions": 19
+          },
+          "action": {
+            "f1": 0.025974025974025976,
+            "matched": 4,
+            "missed": 169,
+            "precision": 0.02962962962962963,
+            "predicted": 135,
+            "recall": 0.023121387283236993,
+            "truth": 173,
+            "unmatched_predictions": 131
+          },
+          "address": {
+            "f1": 0.0,
+            "matched": 0,
+            "missed": 2,
+            "precision": 0.0,
+            "predicted": 1,
+            "recall": 0.0,
+            "truth": 2,
+            "unmatched_predictions": 1
+          },
+          "case_identifier": {
+            "f1": 0.0,
+            "matched": 0,
+            "missed": 0,
+            "precision": 0.0,
+            "predicted": 18,
+            "recall": null,
+            "truth": 0,
+            "unmatched_predictions": 18
+          },
+          "cnr": {
+            "f1": 0.8,
+            "matched": 2,
+            "missed": 0,
+            "precision": 0.6666666666666666,
+            "predicted": 3,
+            "recall": 1.0,
+            "truth": 2,
+            "unmatched_predictions": 1
+          },
+          "current_case": {
+            "f1": 0.14814814814814814,
+            "matched": 4,
+            "missed": 43,
+            "precision": 0.5714285714285714,
+            "predicted": 7,
+            "recall": 0.0851063829787234,
+            "truth": 47,
+            "unmatched_predictions": 3
+          },
+          "date": {
+            "f1": 0.6896551724137931,
+            "matched": 30,
+            "missed": 23,
+            "precision": 0.8823529411764706,
+            "predicted": 34,
+            "recall": 0.5660377358490566,
+            "truth": 53,
+            "unmatched_predictions": 4
+          },
+          "designation": {
+            "f1": 0.13793103448275862,
+            "matched": 14,
+            "missed": 132,
+            "precision": 0.24561403508771928,
+            "predicted": 57,
+            "recall": 0.0958904109589041,
+            "truth": 146,
+            "unmatched_predictions": 43
+          },
+          "exhibit_document": {
+            "f1": 0.5483870967741935,
+            "matched": 34,
+            "missed": 34,
+            "precision": 0.6071428571428571,
+            "predicted": 56,
+            "recall": 0.5,
+            "truth": 68,
+            "unmatched_predictions": 22
+          },
+          "fir_crime": {
+            "f1": 0.6153846153846154,
+            "matched": 4,
+            "missed": 2,
+            "precision": 0.5714285714285714,
+            "predicted": 7,
+            "recall": 0.6666666666666666,
+            "truth": 6,
+            "unmatched_predictions": 3
+          },
+          "location": {
+            "f1": 0.07407407407407407,
+            "matched": 2,
+            "missed": 36,
+            "precision": 0.125,
+            "predicted": 16,
+            "recall": 0.05263157894736842,
+            "truth": 38,
+            "unmatched_predictions": 14
+          },
+          "misc_petition": {
+            "f1": 0.0,
+            "matched": 0,
+            "missed": 1,
+            "precision": 0.0,
+            "predicted": 2,
+            "recall": 0.0,
+            "truth": 1,
+            "unmatched_predictions": 2
+          },
+          "money": {
+            "f1": 0.7272727272727273,
+            "matched": 4,
+            "missed": 2,
+            "precision": 0.8,
+            "predicted": 5,
+            "recall": 0.6666666666666666,
+            "truth": 6,
+            "unmatched_predictions": 1
+          },
+          "organization": {
+            "f1": 0.2077922077922078,
+            "matched": 8,
+            "missed": 55,
+            "precision": 0.5714285714285714,
+            "predicted": 14,
+            "recall": 0.12698412698412698,
+            "truth": 63,
+            "unmatched_predictions": 6
+          },
+          "person": {
+            "f1": 0.25274725274725274,
+            "matched": 23,
+            "missed": 102,
+            "precision": 0.40350877192982454,
+            "predicted": 57,
+            "recall": 0.184,
+            "truth": 125,
+            "unmatched_predictions": 34
+          },
+          "police_station": {
+            "f1": 0.2,
+            "matched": 1,
+            "missed": 6,
+            "precision": 0.3333333333333333,
+            "predicted": 3,
+            "recall": 0.14285714285714285,
+            "truth": 7,
+            "unmatched_predictions": 2
+          },
+          "precedent": {
+            "f1": 0.0,
+            "matched": 0,
+            "missed": 17,
+            "precision": 0.0,
+            "predicted": 8,
+            "recall": 0.0,
+            "truth": 17,
+            "unmatched_predictions": 8
+          },
+          "prior_case": {
+            "f1": 0.35294117647058826,
+            "matched": 3,
+            "missed": 10,
+            "precision": 0.75,
+            "predicted": 4,
+            "recall": 0.23076923076923078,
+            "truth": 13,
+            "unmatched_predictions": 1
+          },
+          "property_identifier": {
+            "f1": 0.43478260869565216,
+            "matched": 10,
+            "missed": 20,
+            "precision": 0.625,
+            "predicted": 16,
+            "recall": 0.3333333333333333,
+            "truth": 30,
+            "unmatched_predictions": 6
+          },
+          "quantity": {
+            "f1": 0.5591397849462365,
+            "matched": 26,
+            "missed": 27,
+            "precision": 0.65,
+            "predicted": 40,
+            "recall": 0.49056603773584906,
+            "truth": 53,
+            "unmatched_predictions": 14
+          },
+          "statement": {
+            "f1": 0.01282051282051282,
+            "matched": 1,
+            "missed": 72,
+            "precision": 0.012048192771084338,
+            "predicted": 83,
+            "recall": 0.0136986301369863,
+            "truth": 73,
+            "unmatched_predictions": 82
+          },
+          "time": {
+            "f1": 0.23809523809523808,
+            "matched": 5,
+            "missed": 29,
+            "precision": 0.625,
+            "predicted": 8,
+            "recall": 0.14705882352941177,
+            "truth": 34,
+            "unmatched_predictions": 3
+          },
+          "unmapped": {
+            "f1": 0.0,
+            "matched": 0,
+            "missed": 0,
+            "precision": 0.0,
+            "predicted": 40,
+            "recall": null,
+            "truth": 0,
+            "unmatched_predictions": 40
+          }
+        },
+        "by_document_type": {
+          "judgment": {
+            "f1": 0.24019312009656005,
+            "matched": 199,
+            "missed": 801,
+            "precision": 0.3028919330289193,
+            "predicted": 657,
+            "recall": 0.199,
+            "truth": 1000,
+            "unmatched_predictions": 458
+          }
+        },
+        "by_language": {
+          "en": {
+            "f1": 0.24019312009656005,
+            "matched": 199,
+            "missed": 801,
+            "precision": 0.3028919330289193,
+            "predicted": 657,
+            "recall": 0.199,
+            "truth": 1000,
+            "unmatched_predictions": 458
+          }
+        },
+        "f1": 0.24019312009656005,
+        "incorrect_category_exact_span": {
+          "case_identifier": 12
+        },
+        "matched": 199,
+        "missed": 801,
+        "precision": 0.3028919330289193,
+        "predicted": 657,
+        "recall": 0.199,
+        "truth": 1000,
+        "unmatched_predictions": 458,
+        "unproven_unique_native_projection": 31
+      },
+      "whitespace": {
+        "by_category": {
+          "act_section": {
+            "f1": 0.7441860465116279,
+            "matched": 32,
+            "missed": 11,
+            "precision": 0.7441860465116279,
+            "predicted": 43,
+            "recall": 0.7441860465116279,
+            "truth": 43,
+            "unmatched_predictions": 11
+          },
+          "action": {
+            "f1": 0.05194805194805195,
+            "matched": 8,
+            "missed": 165,
+            "precision": 0.05925925925925926,
+            "predicted": 135,
+            "recall": 0.046242774566473986,
+            "truth": 173,
+            "unmatched_predictions": 127
+          },
+          "address": {
+            "f1": 0.6666666666666666,
+            "matched": 1,
+            "missed": 1,
+            "precision": 1.0,
+            "predicted": 1,
+            "recall": 0.5,
+            "truth": 2,
+            "unmatched_predictions": 0
+          },
+          "case_identifier": {
+            "f1": 0.0,
+            "matched": 0,
+            "missed": 0,
+            "precision": 0.0,
+            "predicted": 18,
+            "recall": null,
+            "truth": 0,
+            "unmatched_predictions": 18
+          },
+          "cnr": {
+            "f1": 0.8,
+            "matched": 2,
+            "missed": 0,
+            "precision": 0.6666666666666666,
+            "predicted": 3,
+            "recall": 1.0,
+            "truth": 2,
+            "unmatched_predictions": 1
+          },
+          "current_case": {
+            "f1": 0.14814814814814814,
+            "matched": 4,
+            "missed": 43,
+            "precision": 0.5714285714285714,
+            "predicted": 7,
+            "recall": 0.0851063829787234,
+            "truth": 47,
+            "unmatched_predictions": 3
+          },
+          "date": {
+            "f1": 0.6896551724137931,
+            "matched": 30,
+            "missed": 23,
+            "precision": 0.8823529411764706,
+            "predicted": 34,
+            "recall": 0.5660377358490566,
+            "truth": 53,
+            "unmatched_predictions": 4
+          },
+          "designation": {
+            "f1": 0.16748768472906403,
+            "matched": 17,
+            "missed": 129,
+            "precision": 0.2982456140350877,
+            "predicted": 57,
+            "recall": 0.11643835616438356,
+            "truth": 146,
+            "unmatched_predictions": 40
+          },
+          "exhibit_document": {
+            "f1": 0.5967741935483871,
+            "matched": 37,
+            "missed": 31,
+            "precision": 0.6607142857142857,
+            "predicted": 56,
+            "recall": 0.5441176470588235,
+            "truth": 68,
+            "unmatched_predictions": 19
+          },
+          "fir_crime": {
+            "f1": 0.7692307692307693,
+            "matched": 5,
+            "missed": 1,
+            "precision": 0.7142857142857143,
+            "predicted": 7,
+            "recall": 0.8333333333333334,
+            "truth": 6,
+            "unmatched_predictions": 2
+          },
+          "location": {
+            "f1": 0.07407407407407407,
+            "matched": 2,
+            "missed": 36,
+            "precision": 0.125,
+            "predicted": 16,
+            "recall": 0.05263157894736842,
+            "truth": 38,
+            "unmatched_predictions": 14
+          },
+          "misc_petition": {
+            "f1": 0.0,
+            "matched": 0,
+            "missed": 1,
+            "precision": 0.0,
+            "predicted": 2,
+            "recall": 0.0,
+            "truth": 1,
+            "unmatched_predictions": 2
+          },
+          "money": {
+            "f1": 0.9090909090909091,
+            "matched": 5,
+            "missed": 1,
+            "precision": 1.0,
+            "predicted": 5,
+            "recall": 0.8333333333333334,
+            "truth": 6,
+            "unmatched_predictions": 0
+          },
+          "organization": {
+            "f1": 0.2857142857142857,
+            "matched": 11,
+            "missed": 52,
+            "precision": 0.7857142857142857,
+            "predicted": 14,
+            "recall": 0.1746031746031746,
+            "truth": 63,
+            "unmatched_predictions": 3
+          },
+          "person": {
+            "f1": 0.26373626373626374,
+            "matched": 24,
+            "missed": 101,
+            "precision": 0.42105263157894735,
+            "predicted": 57,
+            "recall": 0.192,
+            "truth": 125,
+            "unmatched_predictions": 33
+          },
+          "police_station": {
+            "f1": 0.2,
+            "matched": 1,
+            "missed": 6,
+            "precision": 0.3333333333333333,
+            "predicted": 3,
+            "recall": 0.14285714285714285,
+            "truth": 7,
+            "unmatched_predictions": 2
+          },
+          "precedent": {
+            "f1": 0.0,
+            "matched": 0,
+            "missed": 17,
+            "precision": 0.0,
+            "predicted": 8,
+            "recall": 0.0,
+            "truth": 17,
+            "unmatched_predictions": 8
+          },
+          "prior_case": {
+            "f1": 0.35294117647058826,
+            "matched": 3,
+            "missed": 10,
+            "precision": 0.75,
+            "predicted": 4,
+            "recall": 0.23076923076923078,
+            "truth": 13,
+            "unmatched_predictions": 1
+          },
+          "property_identifier": {
+            "f1": 0.4782608695652174,
+            "matched": 11,
+            "missed": 19,
+            "precision": 0.6875,
+            "predicted": 16,
+            "recall": 0.36666666666666664,
+            "truth": 30,
+            "unmatched_predictions": 5
+          },
+          "quantity": {
+            "f1": 0.6021505376344086,
+            "matched": 28,
+            "missed": 25,
+            "precision": 0.7,
+            "predicted": 40,
+            "recall": 0.5283018867924528,
+            "truth": 53,
+            "unmatched_predictions": 12
+          },
+          "statement": {
+            "f1": 0.01282051282051282,
+            "matched": 1,
+            "missed": 72,
+            "precision": 0.012048192771084338,
+            "predicted": 83,
+            "recall": 0.0136986301369863,
+            "truth": 73,
+            "unmatched_predictions": 82
+          },
+          "time": {
+            "f1": 0.2857142857142857,
+            "matched": 6,
+            "missed": 28,
+            "precision": 0.75,
+            "predicted": 8,
+            "recall": 0.17647058823529413,
+            "truth": 34,
+            "unmatched_predictions": 2
+          },
+          "unmapped": {
+            "f1": 0.0,
+            "matched": 0,
+            "missed": 0,
+            "precision": 0.0,
+            "predicted": 40,
+            "recall": null,
+            "truth": 0,
+            "unmatched_predictions": 40
+          }
+        },
+        "by_document_type": {
+          "judgment": {
+            "f1": 0.2751961375980688,
+            "matched": 228,
+            "missed": 772,
+            "precision": 0.3470319634703196,
+            "predicted": 657,
+            "recall": 0.228,
+            "truth": 1000,
+            "unmatched_predictions": 429
+          }
+        },
+        "by_language": {
+          "en": {
+            "f1": 0.2751961375980688,
+            "matched": 228,
+            "missed": 772,
+            "precision": 0.3470319634703196,
+            "predicted": 657,
+            "recall": 0.228,
+            "truth": 1000,
+            "unmatched_predictions": 429
+          }
+        },
+        "f1": 0.2751961375980688,
+        "incorrect_category_exact_span": {
+          "case_identifier": 12
+        },
+        "matched": 228,
+        "missed": 772,
+        "precision": 0.3470319634703196,
+        "predicted": 657,
+        "recall": 0.228,
+        "truth": 1000,
+        "unmatched_predictions": 429,
+        "unproven_unique_native_projection": 20
+      }
+    },
+    "sprint1_archived": {
+      "strict": {
+        "by_category": {
+          "act_section": 11,
+          "action": 3,
+          "cnr": 1,
+          "current_case": 4,
+          "date": 13,
+          "designation": 7,
+          "exhibit_document": 18,
+          "location": 2,
+          "money": 1,
+          "organization": 8,
+          "person": 19,
+          "prior_case": 3,
+          "quantity": 16,
+          "statement": 1,
+          "time": 3,
+          "vehicle_property": 5
+        },
+        "duplicate_predictions": 5,
+        "f1": 0.14925373134328357,
+        "matched": 115,
+        "new_vs_frozen_135": 0,
+        "original_135_retained": 115,
+        "precision": 0.21256931608133087,
+        "predicted": 541,
+        "recall": 0.115,
+        "recovered_of_13_typed": 0,
+        "recovered_of_48_anchor": 0,
+        "references": 1000,
+        "two_held_still_unresolved": 2,
+        "typed_predictions_not_matched": 0,
+        "typed_predictions_without_unique_original_pdf_span": 0,
+        "unmatched_predictions": 421
+      },
+      "whitespace": {
+        "by_category": {
+          "act_section": 15,
+          "action": 6,
+          "address": 1,
+          "cnr": 1,
+          "current_case": 4,
+          "date": 13,
+          "designation": 8,
+          "exhibit_document": 21,
+          "location": 2,
+          "money": 2,
+          "organization": 10,
+          "person": 20,
+          "prior_case": 3,
+          "quantity": 18,
+          "statement": 1,
+          "time": 4,
+          "vehicle_property": 6
+        },
+        "duplicate_predictions": 5,
+        "f1": 0.1752109020116807,
+        "matched": 135,
+        "new_vs_frozen_135": 0,
+        "original_135_retained": 135,
+        "precision": 0.24953789279112754,
+        "predicted": 541,
+        "recall": 0.135,
+        "recovered_of_13_typed": 0,
+        "recovered_of_48_anchor": 0,
+        "references": 1000,
+        "two_held_still_unresolved": 2,
+        "typed_predictions_not_matched": 0,
+        "typed_predictions_without_unique_original_pdf_span": 0,
+        "unmatched_predictions": 401
+      }
+    }
+  },
+  "ke014_semantic_on_original": {
+    "live_inference_calls": 0,
+    "mode": "ineligible; all pages partial"
+  },
+  "ke014b_c_d_on_original": {
+    "live_inference_calls": 0,
+    "mode": "do not apply rejected experimental rules to the frozen baseline"
+  },
+  "preserved_floor": 199,
+  "selected_relationships": {
+    "by_statement_status": {
+      "caption": {
+        "exact_unique": 1,
+        "whitespace_equivalent_ambiguous": 2,
+        "whitespace_equivalent_unique": 7
+      },
+      "cited_ruling": {
+        "whitespace_equivalent_unique": 2
+      },
+      "court_finding": {
+        "whitespace_equivalent_unique": 10
+      },
+      "court_order": {
+        "exact_unique": 1,
+        "whitespace_equivalent_unique": 3
+      },
+      "court_procedural_record": {
+        "not_found": 1,
+        "whitespace_equivalent_unique": 7
+      },
+      "court_recital": {
+        "exact_unique": 5,
+        "not_found": 3,
+        "whitespace_equivalent_unique": 19
+      },
+      "defense_submission": {
+        "not_found": 1,
+        "whitespace_equivalent_unique": 2
+      },
+      "distribution_list": {
+        "whitespace_equivalent_unique": 1
+      },
+      "historical_attributed_statement": {
+        "whitespace_equivalent_unique": 1
+      },
+      "historical_quoted_record": {
+        "whitespace_equivalent_unique": 4
+      },
+      "party_statement": {
+        "exact_unique": 2,
+        "whitespace_equivalent_unique": 2
+      },
+      "prosecution_submission": {
+        "whitespace_equivalent_unique": 6
+      },
+      "quoted_document_finding": {
+        "whitespace_equivalent_unique": 1
+      },
+      "reported_trial_ruling": {
+        "whitespace_equivalent_unique": 2
+      }
+    },
+    "canonical_availability": {
+      "exact_unique": 9,
+      "not_found": 5,
+      "whitespace_equivalent_ambiguous": 2,
+      "whitespace_equivalent_unique": 67
+    },
+    "eligible_physical_pages": 0,
+    "new_inference_calls": 0,
+    "original_pages_annotated": 22,
+    "partial_physical_pages": 22,
+    "polarity": {
+      "affirmed": 73,
+      "conditional": 1,
+      "negated": 9
+    },
+    "rows": 83,
+    "semantic_accuracy": null,
+    "semantic_recall": null
+  },
+  "upstream_absent_literal_count": 93
+}
