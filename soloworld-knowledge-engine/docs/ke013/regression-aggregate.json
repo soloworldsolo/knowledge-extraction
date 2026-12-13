@@ -1,0 +1,37 @@
+{
+  "scope": {"new_heldout_inputs_or_labels": false, "model_calls": 0},
+  "historical": {
+    "v2_strict": 113,
+    "ke012_strict": 110,
+    "strict_retained": 103,
+    "strict_added": 7,
+    "strict_lost": 10,
+    "lost_genuine_extraction_regressions": 10,
+    "lost_canonical_alignment_regressions": 0,
+    "lost_intentional_valid_safety_abstentions": 0,
+    "lost_by_class": {"head_count": 5, "duration_years": 4, "duration_day": 1},
+    "lost_rematched_by_whitespace_diagnostic": 0,
+    "v2_quantities": 49,
+    "v2_quantity_strict_matches": 24,
+    "ke012_quantities": 24,
+    "ke012_quantity_strict_matches": 14,
+    "quantity_reference_count": 53,
+    "blanket_suffix_filter_candidates_removed": 25,
+    "blanket_suffix_filter_strict_matched_candidates_removed": 10,
+    "blanket_suffix_filter_unmatched_candidates_removed": 15
+  },
+  "old_heldout": {
+    "ke012_strict_matched": 114,
+    "ke012_predicted": 128,
+    "reference_count": 166,
+    "exact_identifier_with_untyped_role": 7,
+    "current_role_refs_among_generic": 4,
+    "prior_role_refs_among_generic": 3,
+    "generic_cases_with_directly_printed_adjacent_role_witness": 7,
+    "role_assertions_on_generic_cases": 0,
+    "time_terminal_period_overruns": 5,
+    "incomplete_longer_title": 1,
+    "spurious_compact_quantity": 1,
+    "v2_candidates_removed_by_blanket_quantity_suffix_filter": 0
+  }
+}
