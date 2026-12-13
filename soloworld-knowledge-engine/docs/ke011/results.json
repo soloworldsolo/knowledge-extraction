@@ -1,0 +1,58 @@
+{
+  "archive_chunk_plan_replay": {
+    "approval_changes": 0,
+    "eligibility_changes": 0,
+    "mock_requests": 68,
+    "no_historical_results_reclassified": true,
+    "planned_chunks": 68,
+    "planning_and_mock_receipt_wall_ms": 28.92,
+    "retries": 0,
+    "source_pages": 22,
+    "source_partial_pages": 22,
+    "stub_replies_synthetic_empty": 68
+  },
+  "live_model_calls": 0,
+  "synthetic_sibling_fault_injection": {
+    "empty": {
+      "approval_changes": 0,
+      "eligibility_changes": 0,
+      "mock_requests": 4,
+      "planned_chunks": 4,
+      "retained_provisional_rows": 0,
+      "retries": 0,
+      "source_evidence_status": "partial",
+      "status": "complete",
+      "terminal_chunk_outcomes": {
+        "parsed_empty": 4
+      }
+    },
+    "permanent": {
+      "approval_changes": 0,
+      "eligibility_changes": 0,
+      "mock_requests": 5,
+      "planned_chunks": 4,
+      "retained_provisional_rows": 2,
+      "retries": 1,
+      "source_evidence_status": "partial",
+      "status": "incomplete",
+      "terminal_chunk_outcomes": {
+        "malformed": 1,
+        "parsed_empty": 1,
+        "parsed_nonempty": 2
+      }
+    },
+    "recovered": {
+      "approval_changes": 0,
+      "eligibility_changes": 0,
+      "mock_requests": 5,
+      "planned_chunks": 4,
+      "retained_provisional_rows": 4,
+      "retries": 1,
+      "source_evidence_status": "partial",
+      "status": "complete",
+      "terminal_chunk_outcomes": {
+        "parsed_nonempty": 4
+      }
+    }
+  }
+}
