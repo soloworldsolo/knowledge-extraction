@@ -71,8 +71,11 @@ def run(args):
         can_out=ask("combined",p,b,pair)
         can_pass=can_out=={"direction":"ab","kind":"date","status":"record_fact","qualifier":"issue_date"}
         if can_out is None:raise SafeStop("canary_contract")
+        from hashlib import file_digest
+        with args.panel.open("rb") as sealed:
+            if file_digest(sealed,"sha256").hexdigest()!="31ec662a4471af525ae2289a07efcfa0bc88ceaa7a23f162a334d7377c97d611":raise SafeStop("fixture_hash")
         cases=json.loads(args.panel.read_text())
-        if len(cases)>26: raise SafeStop("panel_cap")
+        if len(cases)>30: raise SafeStop("panel_cap")
         def score(a,x,out,p,b,pair,r):
             gold=x["expected"]
             gold=gold|{"kind":gold.get("kind",x["relation_family"] if gold["direction"] in ("ab","ba") else "not_applicable" if gold["direction"]=="unrelated" else "unknown")}
