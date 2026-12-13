@@ -1,0 +1,381 @@
+{
+  "frozen_categories": {
+    "act_section": {
+      "anchor_rejection": 3,
+      "chunk_boundary_reconstructed": 0,
+      "rag_literal_value_absent": 0,
+      "references": 43,
+      "retained_provisional_only": 15,
+      "schema_attribute_dropped": 1,
+      "unknown_after_parse": 1,
+      "unknown_before_or_at_parse": 23
+    },
+    "action": {
+      "anchor_rejection": 2,
+      "chunk_boundary_reconstructed": 20,
+      "rag_literal_value_absent": 12,
+      "references": 173,
+      "retained_provisional_only": 6,
+      "schema_attribute_dropped": 1,
+      "unknown_after_parse": 0,
+      "unknown_before_or_at_parse": 132
+    },
+    "address": {
+      "anchor_rejection": 0,
+      "chunk_boundary_reconstructed": 0,
+      "rag_literal_value_absent": 0,
+      "references": 2,
+      "retained_provisional_only": 1,
+      "schema_attribute_dropped": 0,
+      "unknown_after_parse": 0,
+      "unknown_before_or_at_parse": 1
+    },
+    "cnr": {
+      "anchor_rejection": 1,
+      "chunk_boundary_reconstructed": 0,
+      "rag_literal_value_absent": 0,
+      "references": 2,
+      "retained_provisional_only": 1,
+      "schema_attribute_dropped": 0,
+      "unknown_after_parse": 0,
+      "unknown_before_or_at_parse": 0
+    },
+    "current_case": {
+      "anchor_rejection": 1,
+      "chunk_boundary_reconstructed": 1,
+      "rag_literal_value_absent": 27,
+      "references": 47,
+      "retained_provisional_only": 4,
+      "schema_attribute_dropped": 0,
+      "unknown_after_parse": 1,
+      "unknown_before_or_at_parse": 13
+    },
+    "date": {
+      "anchor_rejection": 9,
+      "chunk_boundary_reconstructed": 1,
+      "rag_literal_value_absent": 21,
+      "references": 53,
+      "retained_provisional_only": 13,
+      "schema_attribute_dropped": 3,
+      "unknown_after_parse": 3,
+      "unknown_before_or_at_parse": 3
+    },
+    "designation": {
+      "anchor_rejection": 7,
+      "chunk_boundary_reconstructed": 1,
+      "rag_literal_value_absent": 0,
+      "references": 146,
+      "retained_provisional_only": 8,
+      "schema_attribute_dropped": 0,
+      "unknown_after_parse": 0,
+      "unknown_before_or_at_parse": 130
+    },
+    "exhibit_document": {
+      "anchor_rejection": 4,
+      "chunk_boundary_reconstructed": 3,
+      "rag_literal_value_absent": 1,
+      "references": 68,
+      "retained_provisional_only": 21,
+      "schema_attribute_dropped": 0,
+      "unknown_after_parse": 2,
+      "unknown_before_or_at_parse": 37
+    },
+    "fir_crime": {
+      "anchor_rejection": 1,
+      "chunk_boundary_reconstructed": 0,
+      "rag_literal_value_absent": 0,
+      "references": 6,
+      "retained_provisional_only": 0,
+      "schema_attribute_dropped": 0,
+      "unknown_after_parse": 0,
+      "unknown_before_or_at_parse": 5
+    },
+    "government_order": {
+      "anchor_rejection": 0,
+      "chunk_boundary_reconstructed": 0,
+      "rag_literal_value_absent": 0,
+      "references": 0,
+      "retained_provisional_only": 0,
+      "schema_attribute_dropped": 0,
+      "unknown_after_parse": 0,
+      "unknown_before_or_at_parse": 0
+    },
+    "location": {
+      "anchor_rejection": 0,
+      "chunk_boundary_reconstructed": 0,
+      "rag_literal_value_absent": 1,
+      "references": 38,
+      "retained_provisional_only": 2,
+      "schema_attribute_dropped": 1,
+      "unknown_after_parse": 0,
+      "unknown_before_or_at_parse": 34
+    },
+    "misc_petition": {
+      "anchor_rejection": 0,
+      "chunk_boundary_reconstructed": 0,
+      "rag_literal_value_absent": 0,
+      "references": 1,
+      "retained_provisional_only": 0,
+      "schema_attribute_dropped": 0,
+      "unknown_after_parse": 0,
+      "unknown_before_or_at_parse": 1
+    },
+    "money": {
+      "anchor_rejection": 0,
+      "chunk_boundary_reconstructed": 2,
+      "rag_literal_value_absent": 0,
+      "references": 6,
+      "retained_provisional_only": 2,
+      "schema_attribute_dropped": 0,
+      "unknown_after_parse": 0,
+      "unknown_before_or_at_parse": 2
+    },
+    "organization": {
+      "anchor_rejection": 1,
+      "chunk_boundary_reconstructed": 0,
+      "rag_literal_value_absent": 3,
+      "references": 63,
+      "retained_provisional_only": 10,
+      "schema_attribute_dropped": 3,
+      "unknown_after_parse": 1,
+      "unknown_before_or_at_parse": 45
+    },
+    "person": {
+      "anchor_rejection": 13,
+      "chunk_boundary_reconstructed": 0,
+      "rag_literal_value_absent": 1,
+      "references": 125,
+      "retained_provisional_only": 20,
+      "schema_attribute_dropped": 3,
+      "unknown_after_parse": 0,
+      "unknown_before_or_at_parse": 88
+    },
+    "police_station": {
+      "anchor_rejection": 1,
+      "chunk_boundary_reconstructed": 1,
+      "rag_literal_value_absent": 1,
+      "references": 7,
+      "retained_provisional_only": 0,
+      "schema_attribute_dropped": 0,
+      "unknown_after_parse": 0,
+      "unknown_before_or_at_parse": 4
+    },
+    "precedent": {
+      "anchor_rejection": 0,
+      "chunk_boundary_reconstructed": 1,
+      "rag_literal_value_absent": 1,
+      "references": 17,
+      "retained_provisional_only": 0,
+      "schema_attribute_dropped": 0,
+      "unknown_after_parse": 0,
+      "unknown_before_or_at_parse": 15
+    },
+    "prior_case": {
+      "anchor_rejection": 0,
+      "chunk_boundary_reconstructed": 0,
+      "rag_literal_value_absent": 0,
+      "references": 13,
+      "retained_provisional_only": 3,
+      "schema_attribute_dropped": 0,
+      "unknown_after_parse": 0,
+      "unknown_before_or_at_parse": 10
+    },
+    "quantity": {
+      "anchor_rejection": 2,
+      "chunk_boundary_reconstructed": 0,
+      "rag_literal_value_absent": 0,
+      "references": 53,
+      "retained_provisional_only": 18,
+      "schema_attribute_dropped": 1,
+      "unknown_after_parse": 0,
+      "unknown_before_or_at_parse": 32
+    },
+    "relationship": {
+      "anchor_rejection": 0,
+      "chunk_boundary_reconstructed": 0,
+      "rag_literal_value_absent": 0,
+      "references": 0,
+      "retained_provisional_only": 0,
+      "schema_attribute_dropped": 0,
+      "unknown_after_parse": 0,
+      "unknown_before_or_at_parse": 0
+    },
+    "statement": {
+      "anchor_rejection": 0,
+      "chunk_boundary_reconstructed": 10,
+      "rag_literal_value_absent": 4,
+      "references": 73,
+      "retained_provisional_only": 1,
+      "schema_attribute_dropped": 0,
+      "unknown_after_parse": 0,
+      "unknown_before_or_at_parse": 58
+    },
+    "tender_contract": {
+      "anchor_rejection": 0,
+      "chunk_boundary_reconstructed": 0,
+      "rag_literal_value_absent": 0,
+      "references": 0,
+      "retained_provisional_only": 0,
+      "schema_attribute_dropped": 0,
+      "unknown_after_parse": 0,
+      "unknown_before_or_at_parse": 0
+    },
+    "time": {
+      "anchor_rejection": 4,
+      "chunk_boundary_reconstructed": 1,
+      "rag_literal_value_absent": 21,
+      "references": 34,
+      "retained_provisional_only": 4,
+      "schema_attribute_dropped": 0,
+      "unknown_after_parse": 2,
+      "unknown_before_or_at_parse": 2
+    },
+    "vehicle_property": {
+      "anchor_rejection": 1,
+      "chunk_boundary_reconstructed": 0,
+      "rag_literal_value_absent": 0,
+      "references": 30,
+      "retained_provisional_only": 6,
+      "schema_attribute_dropped": 0,
+      "unknown_after_parse": 0,
+      "unknown_before_or_at_parse": 23
+    }
+  },
+  "historical_source": {
+    "anchored_canonical_rows": 231,
+    "consolidated_rows": 0,
+    "distinct_candidate_ids": 312,
+    "eligible_for_consolidation": 0,
+    "literal_unresolved_rows": 97,
+    "model": "Gemma 4 E2B",
+    "parsed_rows": 328,
+    "partial_pages": 22,
+    "pass_a_relationship_label_rows": 5,
+    "pass_b_calls": 0,
+    "provisional_exact_reference_matches": 135,
+    "rag_coverage": {
+      "not_literal_same_page": 93,
+      "quote_exact_mod_whitespace": 783,
+      "value_only_mod_whitespace": 124
+    },
+    "raw_extractions_is_post_langextract": true,
+    "source_branches": {
+      "ke_run": "4fb891f",
+      "rag_run": "e0b8590",
+      "research_parent": "72dcbd91eb5798456816bfa71623c396040a56df"
+    },
+    "wire_model_requests_retained": false,
+    "wire_model_responses_retained": false
+  },
+  "offline_recovery_candidates": {
+    "already_provisional_matches_not_new_recovery": 135,
+    "anchored_dedicated_attributes": 13,
+    "unique_whitespace_aligned_anchor_reslices": 48
+  },
+  "reconstruction": {
+    "chunks": 68,
+    "full_quote_not_in_single_chunk": 141,
+    "langextract_version": "1.7.2",
+    "max_char_buffer": 600,
+    "split_value_exposures": 41
+  },
+  "requested_categories": {
+    "actions": {
+      "anchor_rejection": 2,
+      "chunk_boundary_reconstructed": 20,
+      "rag_literal_value_absent": 12,
+      "references": 173,
+      "retained_provisional_only": 6,
+      "schema_attribute_dropped": 1,
+      "unknown_after_parse": 0,
+      "unknown_before_or_at_parse": 132
+    },
+    "amounts": {
+      "anchor_rejection": 0,
+      "chunk_boundary_reconstructed": 2,
+      "rag_literal_value_absent": 0,
+      "references": 6,
+      "retained_provisional_only": 2,
+      "schema_attribute_dropped": 0,
+      "unknown_after_parse": 0,
+      "unknown_before_or_at_parse": 2
+    },
+    "dates": {
+      "anchor_rejection": 9,
+      "chunk_boundary_reconstructed": 1,
+      "rag_literal_value_absent": 21,
+      "references": 53,
+      "retained_provisional_only": 13,
+      "schema_attribute_dropped": 3,
+      "unknown_after_parse": 3,
+      "unknown_before_or_at_parse": 3
+    },
+    "designations": {
+      "anchor_rejection": 7,
+      "chunk_boundary_reconstructed": 1,
+      "rag_literal_value_absent": 0,
+      "references": 146,
+      "retained_provisional_only": 8,
+      "schema_attribute_dropped": 0,
+      "unknown_after_parse": 0,
+      "unknown_before_or_at_parse": 130
+    },
+    "identifiers": {
+      "anchor_rejection": 11,
+      "chunk_boundary_reconstructed": 5,
+      "rag_literal_value_absent": 29,
+      "references": 227,
+      "retained_provisional_only": 50,
+      "schema_attribute_dropped": 1,
+      "unknown_after_parse": 4,
+      "unknown_before_or_at_parse": 127
+    },
+    "organizations": {
+      "anchor_rejection": 2,
+      "chunk_boundary_reconstructed": 1,
+      "rag_literal_value_absent": 4,
+      "references": 70,
+      "retained_provisional_only": 10,
+      "schema_attribute_dropped": 3,
+      "unknown_after_parse": 1,
+      "unknown_before_or_at_parse": 49
+    },
+    "people": {
+      "anchor_rejection": 13,
+      "chunk_boundary_reconstructed": 0,
+      "rag_literal_value_absent": 1,
+      "references": 125,
+      "retained_provisional_only": 20,
+      "schema_attribute_dropped": 3,
+      "unknown_after_parse": 0,
+      "unknown_before_or_at_parse": 88
+    },
+    "relationships": {
+      "anchor_rejection": 0,
+      "chunk_boundary_reconstructed": 0,
+      "rag_literal_value_absent": 0,
+      "references": 0,
+      "retained_provisional_only": 0,
+      "schema_attribute_dropped": 0,
+      "unknown_after_parse": 0,
+      "unknown_before_or_at_parse": 0
+    }
+  },
+  "scope": {
+    "historical_hypotheses_tested_without_model": true,
+    "new_model_calls": 0,
+    "physical_pages": 22,
+    "references": 1000,
+    "relationship_reference_available": false
+  },
+  "total": {
+    "anchor_rejection": 50,
+    "chunk_boundary_reconstructed": 41,
+    "rag_literal_value_absent": 93,
+    "references": 1000,
+    "retained_provisional_only": 135,
+    "schema_attribute_dropped": 13,
+    "unknown_after_parse": 10,
+    "unknown_before_or_at_parse": 658
+  }
+}
