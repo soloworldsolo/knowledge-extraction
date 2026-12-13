@@ -162,6 +162,12 @@ def arm_result(page,candidate,parsed,authority,*,typed,anchor):
     # The same amount expressed with both a label and currency symbol is one slot.
     numeric_amounts={m.group(1).rstrip(".,") for m in LABELLED_AMOUNT.finditer(quote)}
     numeric_amounts.update(re.search(r"[\d௦-௯][\d௦-௯,.]*",m.group()).group().rstrip(".,") for m in AMOUNTS.finditer(quote))
+    # A legacy byte-exact quotation remains accepted by the original artifact.
+    # New typed observations need a stronger uniqueness test, because another
+    # occurrence might differ only in Unicode whitespace on that same page.
+    unique_for_new_fields = not typed or len(spans(t,q,align=True))==1
+    if typed and not unique_for_new_fields:
+        return {"anchor":None,"fields":[],"reason":"new_field_quote_whitespace_ambiguous"}
     if typed and not multiple_field_owners:
         for k in sorted(FIELDS.keys() & attrs.keys()):
             values=attrs[k] if isinstance(attrs[k],list) else [attrs[k]]

@@ -1,0 +1,56 @@
+{
+  "anchor_pass": 17,
+  "automatic_approvals": 0,
+  "by_language": {
+    "en": {
+      "anchor_pass": 10,
+      "combined_pass": 10,
+      "typed_only_pass": 10
+    },
+    "mixed": {
+      "anchor_pass": 3,
+      "combined_pass": 3,
+      "typed_only_pass": 3
+    },
+    "ta": {
+      "anchor_pass": 4,
+      "combined_pass": 4,
+      "typed_only_pass": 4
+    }
+  },
+  "cases": 18,
+  "combined_correct": 9,
+  "combined_extras": 1,
+  "combined_missing": 0,
+  "combined_pass": 17,
+  "eligibility_bypasses": 0,
+  "failed": [
+    {
+      "actual_anchor": "existing_exact",
+      "anchor_pass": false,
+      "anchor_reason": "processed",
+      "automatic_approvals": 0,
+      "case": "F2-MX02",
+      "combined_correct": 0,
+      "combined_extras": 1,
+      "combined_missing": 0,
+      "combined_pass": false,
+      "eligibility_bypasses": 0,
+      "expected_anchor": "unresolved",
+      "language": "mixed",
+      "typed_only_correct": 0,
+      "typed_only_extras": 1,
+      "typed_only_missing": 0,
+      "typed_only_pass": false,
+      "unsupported_new_fields": 2,
+      "wrong_provenance": 0
+    }
+  ],
+  "repeated_name_distinct_occurrences_retained": 0,
+  "typed_only_correct": 3,
+  "typed_only_extras": 1,
+  "typed_only_missing": 0,
+  "typed_only_pass": 17,
+  "unsupported_new_fields": 2,
+  "wrong_provenance": 0
+}
