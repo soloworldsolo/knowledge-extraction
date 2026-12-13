@@ -1,0 +1,558 @@
+{
+  "approvals": 0,
+  "arm": "v2",
+  "bad_bindings": 0,
+  "cohort": "heldout",
+  "diagnostic_rag_omission_overlap": 0,
+  "diagnostic_whitespace": {
+    "by_category": {
+      "act_section": {
+        "f1": 1.0,
+        "matched": 4,
+        "missed": 0,
+        "precision": 1.0,
+        "predicted": 4,
+        "recall": 1.0,
+        "truth": 4,
+        "unmatched_predictions": 0
+      },
+      "case_identifier": {
+        "f1": 0.16666666666666666,
+        "matched": 1,
+        "missed": 3,
+        "precision": 0.125,
+        "predicted": 8,
+        "recall": 0.25,
+        "truth": 4,
+        "unmatched_predictions": 7
+      },
+      "cnr": {
+        "f1": 1.0,
+        "matched": 4,
+        "missed": 0,
+        "precision": 1.0,
+        "predicted": 4,
+        "recall": 1.0,
+        "truth": 4,
+        "unmatched_predictions": 0
+      },
+      "current_case": {
+        "f1": 0.0,
+        "matched": 0,
+        "missed": 4,
+        "precision": null,
+        "predicted": 0,
+        "recall": 0.0,
+        "truth": 4,
+        "unmatched_predictions": 0
+      },
+      "date": {
+        "f1": 0.8484848484848485,
+        "matched": 14,
+        "missed": 5,
+        "precision": 1.0,
+        "predicted": 14,
+        "recall": 0.7368421052631579,
+        "truth": 19,
+        "unmatched_predictions": 0
+      },
+      "department": {
+        "f1": 0.0,
+        "matched": 0,
+        "missed": 13,
+        "precision": null,
+        "predicted": 0,
+        "recall": 0.0,
+        "truth": 13,
+        "unmatched_predictions": 0
+      },
+      "designation": {
+        "f1": 0.0,
+        "matched": 0,
+        "missed": 16,
+        "precision": null,
+        "predicted": 0,
+        "recall": 0.0,
+        "truth": 16,
+        "unmatched_predictions": 0
+      },
+      "exhibit_document": {
+        "f1": 0.6666666666666666,
+        "matched": 2,
+        "missed": 2,
+        "precision": 1.0,
+        "predicted": 2,
+        "recall": 0.5,
+        "truth": 4,
+        "unmatched_predictions": 0
+      },
+      "fir_crime": {
+        "f1": 1.0,
+        "matched": 6,
+        "missed": 0,
+        "precision": 1.0,
+        "predicted": 6,
+        "recall": 1.0,
+        "truth": 6,
+        "unmatched_predictions": 0
+      },
+      "government_order": {
+        "f1": 0.0,
+        "matched": 0,
+        "missed": 7,
+        "precision": 0.0,
+        "predicted": 4,
+        "recall": 0.0,
+        "truth": 7,
+        "unmatched_predictions": 4
+      },
+      "money": {
+        "f1": 0.6428571428571429,
+        "matched": 9,
+        "missed": 7,
+        "precision": 0.75,
+        "predicted": 12,
+        "recall": 0.5625,
+        "truth": 16,
+        "unmatched_predictions": 3
+      },
+      "prior_case": {
+        "f1": 0.0,
+        "matched": 0,
+        "missed": 4,
+        "precision": null,
+        "predicted": 0,
+        "recall": 0.0,
+        "truth": 4,
+        "unmatched_predictions": 0
+      },
+      "property_identifier": {
+        "f1": 0.0,
+        "matched": 0,
+        "missed": 13,
+        "precision": null,
+        "predicted": 0,
+        "recall": 0.0,
+        "truth": 13,
+        "unmatched_predictions": 0
+      },
+      "quantity": {
+        "f1": 0.5925925925925926,
+        "matched": 8,
+        "missed": 10,
+        "precision": 0.8888888888888888,
+        "predicted": 9,
+        "recall": 0.4444444444444444,
+        "truth": 18,
+        "unmatched_predictions": 1
+      },
+      "survey_number": {
+        "f1": 0.0,
+        "matched": 0,
+        "missed": 11,
+        "precision": null,
+        "predicted": 0,
+        "recall": 0.0,
+        "truth": 11,
+        "unmatched_predictions": 0
+      },
+      "tender_contract": {
+        "f1": 0.0,
+        "matched": 0,
+        "missed": 8,
+        "precision": 0.0,
+        "predicted": 3,
+        "recall": 0.0,
+        "truth": 8,
+        "unmatched_predictions": 3
+      },
+      "time": {
+        "f1": 0.0,
+        "matched": 0,
+        "missed": 15,
+        "precision": null,
+        "predicted": 0,
+        "recall": 0.0,
+        "truth": 15,
+        "unmatched_predictions": 0
+      }
+    },
+    "by_document_type": {
+      "government_order": {
+        "f1": 0.45454545454545453,
+        "matched": 10,
+        "missed": 19,
+        "precision": 0.6666666666666666,
+        "predicted": 15,
+        "recall": 0.3448275862068966,
+        "truth": 29,
+        "unmatched_predictions": 5
+      },
+      "judgment": {
+        "f1": 0.6086956521739131,
+        "matched": 21,
+        "missed": 20,
+        "precision": 0.75,
+        "predicted": 28,
+        "recall": 0.5121951219512195,
+        "truth": 41,
+        "unmatched_predictions": 7
+      },
+      "land": {
+        "f1": 0.25,
+        "matched": 5,
+        "missed": 29,
+        "precision": 0.8333333333333334,
+        "predicted": 6,
+        "recall": 0.14705882352941177,
+        "truth": 34,
+        "unmatched_predictions": 1
+      },
+      "municipal": {
+        "f1": 0.23529411764705882,
+        "matched": 4,
+        "missed": 24,
+        "precision": 0.6666666666666666,
+        "predicted": 6,
+        "recall": 0.14285714285714285,
+        "truth": 28,
+        "unmatched_predictions": 2
+      },
+      "tender": {
+        "f1": 0.35555555555555557,
+        "matched": 8,
+        "missed": 26,
+        "precision": 0.7272727272727273,
+        "predicted": 11,
+        "recall": 0.23529411764705882,
+        "truth": 34,
+        "unmatched_predictions": 3
+      }
+    },
+    "by_language": {
+      "en": {
+        "f1": 0.43902439024390244,
+        "matched": 18,
+        "missed": 38,
+        "precision": 0.6923076923076923,
+        "predicted": 26,
+        "recall": 0.32142857142857145,
+        "truth": 56,
+        "unmatched_predictions": 8
+      },
+      "mixed": {
+        "f1": 0.3902439024390244,
+        "matched": 16,
+        "missed": 42,
+        "precision": 0.6666666666666666,
+        "predicted": 24,
+        "recall": 0.27586206896551724,
+        "truth": 58,
+        "unmatched_predictions": 8
+      },
+      "ta": {
+        "f1": 0.4117647058823529,
+        "matched": 14,
+        "missed": 38,
+        "precision": 0.875,
+        "predicted": 16,
+        "recall": 0.2692307692307692,
+        "truth": 52,
+        "unmatched_predictions": 2
+      }
+    },
+    "f1": 0.41379310344827586,
+    "incorrect_category_exact_span": {
+      "case_identifier": 7
+    },
+    "matched": 48,
+    "missed": 118,
+    "precision": 0.7272727272727273,
+    "predicted": 66,
+    "recall": 0.2891566265060241,
+    "truth": 166,
+    "unmatched_predictions": 18,
+    "unproven_unique_native_projection": 0
+  },
+  "duplicate_deterministic_occurrences": 0,
+  "eligibility_bypasses": 0,
+  "exact_evidence_bound": 66,
+  "extraction_ms": 3.171,
+  "original_scope_target_references": 166,
+  "out_of_scope_legacy_outputs": 0,
+  "ownership_claims": 0,
+  "pages": 18,
+  "peak_process_rss_mib": 19.41,
+  "physical_occurrence_union": {},
+  "strict": {
+    "by_category": {
+      "act_section": {
+        "f1": 1.0,
+        "matched": 4,
+        "missed": 0,
+        "precision": 1.0,
+        "predicted": 4,
+        "recall": 1.0,
+        "truth": 4,
+        "unmatched_predictions": 0
+      },
+      "case_identifier": {
+        "f1": 0.16666666666666666,
+        "matched": 1,
+        "missed": 3,
+        "precision": 0.125,
+        "predicted": 8,
+        "recall": 0.25,
+        "truth": 4,
+        "unmatched_predictions": 7
+      },
+      "cnr": {
+        "f1": 1.0,
+        "matched": 4,
+        "missed": 0,
+        "precision": 1.0,
+        "predicted": 4,
+        "recall": 1.0,
+        "truth": 4,
+        "unmatched_predictions": 0
+      },
+      "current_case": {
+        "f1": 0.0,
+        "matched": 0,
+        "missed": 4,
+        "precision": null,
+        "predicted": 0,
+        "recall": 0.0,
+        "truth": 4,
+        "unmatched_predictions": 0
+      },
+      "date": {
+        "f1": 0.8484848484848485,
+        "matched": 14,
+        "missed": 5,
+        "precision": 1.0,
+        "predicted": 14,
+        "recall": 0.7368421052631579,
+        "truth": 19,
+        "unmatched_predictions": 0
+      },
+      "department": {
+        "f1": 0.0,
+        "matched": 0,
+        "missed": 13,
+        "precision": null,
+        "predicted": 0,
+        "recall": 0.0,
+        "truth": 13,
+        "unmatched_predictions": 0
+      },
+      "designation": {
+        "f1": 0.0,
+        "matched": 0,
+        "missed": 16,
+        "precision": null,
+        "predicted": 0,
+        "recall": 0.0,
+        "truth": 16,
+        "unmatched_predictions": 0
+      },
+      "exhibit_document": {
+        "f1": 0.6666666666666666,
+        "matched": 2,
+        "missed": 2,
+        "precision": 1.0,
+        "predicted": 2,
+        "recall": 0.5,
+        "truth": 4,
+        "unmatched_predictions": 0
+      },
+      "fir_crime": {
+        "f1": 1.0,
+        "matched": 6,
+        "missed": 0,
+        "precision": 1.0,
+        "predicted": 6,
+        "recall": 1.0,
+        "truth": 6,
+        "unmatched_predictions": 0
+      },
+      "government_order": {
+        "f1": 0.0,
+        "matched": 0,
+        "missed": 7,
+        "precision": 0.0,
+        "predicted": 4,
+        "recall": 0.0,
+        "truth": 7,
+        "unmatched_predictions": 4
+      },
+      "money": {
+        "f1": 0.6428571428571429,
+        "matched": 9,
+        "missed": 7,
+        "precision": 0.75,
+        "predicted": 12,
+        "recall": 0.5625,
+        "truth": 16,
+        "unmatched_predictions": 3
+      },
+      "prior_case": {
+        "f1": 0.0,
+        "matched": 0,
+        "missed": 4,
+        "precision": null,
+        "predicted": 0,
+        "recall": 0.0,
+        "truth": 4,
+        "unmatched_predictions": 0
+      },
+      "property_identifier": {
+        "f1": 0.0,
+        "matched": 0,
+        "missed": 13,
+        "precision": null,
+        "predicted": 0,
+        "recall": 0.0,
+        "truth": 13,
+        "unmatched_predictions": 0
+      },
+      "quantity": {
+        "f1": 0.5925925925925926,
+        "matched": 8,
+        "missed": 10,
+        "precision": 0.8888888888888888,
+        "predicted": 9,
+        "recall": 0.4444444444444444,
+        "truth": 18,
+        "unmatched_predictions": 1
+      },
+      "survey_number": {
+        "f1": 0.0,
+        "matched": 0,
+        "missed": 11,
+        "precision": null,
+        "predicted": 0,
+        "recall": 0.0,
+        "truth": 11,
+        "unmatched_predictions": 0
+      },
+      "tender_contract": {
+        "f1": 0.0,
+        "matched": 0,
+        "missed": 8,
+        "precision": 0.0,
+        "predicted": 3,
+        "recall": 0.0,
+        "truth": 8,
+        "unmatched_predictions": 3
+      },
+      "time": {
+        "f1": 0.0,
+        "matched": 0,
+        "missed": 15,
+        "precision": null,
+        "predicted": 0,
+        "recall": 0.0,
+        "truth": 15,
+        "unmatched_predictions": 0
+      }
+    },
+    "by_document_type": {
+      "government_order": {
+        "f1": 0.45454545454545453,
+        "matched": 10,
+        "missed": 19,
+        "precision": 0.6666666666666666,
+        "predicted": 15,
+        "recall": 0.3448275862068966,
+        "truth": 29,
+        "unmatched_predictions": 5
+      },
+      "judgment": {
+        "f1": 0.6086956521739131,
+        "matched": 21,
+        "missed": 20,
+        "precision": 0.75,
+        "predicted": 28,
+        "recall": 0.5121951219512195,
+        "truth": 41,
+        "unmatched_predictions": 7
+      },
+      "land": {
+        "f1": 0.25,
+        "matched": 5,
+        "missed": 29,
+        "precision": 0.8333333333333334,
+        "predicted": 6,
+        "recall": 0.14705882352941177,
+        "truth": 34,
+        "unmatched_predictions": 1
+      },
+      "municipal": {
+        "f1": 0.23529411764705882,
+        "matched": 4,
+        "missed": 24,
+        "precision": 0.6666666666666666,
+        "predicted": 6,
+        "recall": 0.14285714285714285,
+        "truth": 28,
+        "unmatched_predictions": 2
+      },
+      "tender": {
+        "f1": 0.35555555555555557,
+        "matched": 8,
+        "missed": 26,
+        "precision": 0.7272727272727273,
+        "predicted": 11,
+        "recall": 0.23529411764705882,
+        "truth": 34,
+        "unmatched_predictions": 3
+      }
+    },
+    "by_language": {
+      "en": {
+        "f1": 0.43902439024390244,
+        "matched": 18,
+        "missed": 38,
+        "precision": 0.6923076923076923,
+        "predicted": 26,
+        "recall": 0.32142857142857145,
+        "truth": 56,
+        "unmatched_predictions": 8
+      },
+      "mixed": {
+        "f1": 0.3902439024390244,
+        "matched": 16,
+        "missed": 42,
+        "precision": 0.6666666666666666,
+        "predicted": 24,
+        "recall": 0.27586206896551724,
+        "truth": 58,
+        "unmatched_predictions": 8
+      },
+      "ta": {
+        "f1": 0.4117647058823529,
+        "matched": 14,
+        "missed": 38,
+        "precision": 0.875,
+        "predicted": 16,
+        "recall": 0.2692307692307692,
+        "truth": 52,
+        "unmatched_predictions": 2
+      }
+    },
+    "f1": 0.41379310344827586,
+    "incorrect_category_exact_span": {
+      "case_identifier": 7
+    },
+    "matched": 48,
+    "missed": 118,
+    "precision": 0.7272727272727273,
+    "predicted": 66,
+    "recall": 0.2891566265060241,
+    "truth": 166,
+    "unmatched_predictions": 18,
+    "unproven_unique_native_projection": 0
+  },
+  "strict_rag_omission_overlap": 0
+}
