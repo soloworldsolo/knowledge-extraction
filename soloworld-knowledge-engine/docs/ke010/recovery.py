@@ -33,6 +33,10 @@ ARMS = {"baseline": (False, False), "typed_only": (True, False),
 OWNER = re.compile(r"(?im)^[^\S\n]*(?:(?:record|entry|பதிவு|உள்ளீடு)\s*[:#-]?\s+[^\n:—]{1,90}[:—]|(?:record owner|owner|பதிவின் உரிமையாளர்|உரிமையாளர்)\s*[:=])")
 PARAGRAPH = re.compile(r"\n[^\S\n]*\n")
 AMOUNTS = re.compile(r"(?i)(?:₹|\brs\.?\s*|\binr\s*)[\s]*[\d௦-௯][\d௦-௯,.]*")
+# Alternate labelled record scopes and amount slots are ambiguous for
+# a typed value even when the enclosing quotation itself is valid evidence.
+FIELD_OWNER = re.compile(r"(?im)^[^\S\n]*(?:record|entry|docket|folio|register\s+entry|item|பதிவு|உள்ளீடு|கோப்பு)\s+(?:[\w-]+)[^:\n]{0,50}[:—]")
+LABELLED_AMOUNT = re.compile(r"(?i)(?:\bamount\b|\btotal\s+(?:due|payable)\b|தொகை|கட்டணம்)[^\S\n]*[:=—]?[^\S\n]*(?:(?:₹|rs\.?|inr)\s*)?([\d௦-௯][\d௦-௯,.]*)")
 SHA = re.compile(r"[0-9a-f]{64}")
 
 
@@ -153,7 +157,12 @@ def arm_result(page,candidate,parsed,authority,*,typed,anchor):
           "model_quote":q,"status":STATUS,"eligible_for_consolidation":False,
           "approved":False,"ownership_asserted":False}
     fields=[]
-    if typed:
+    quote=t[lo:hi]
+    multiple_field_owners=len({fold(m.group()).casefold() for m in FIELD_OWNER.finditer(quote)})>1
+    # The same amount expressed with both a label and currency symbol is one slot.
+    numeric_amounts={m.group(1).rstrip(".,") for m in LABELLED_AMOUNT.finditer(quote)}
+    numeric_amounts.update(re.search(r"[\d௦-௯][\d௦-௯,.]*",m.group()).group().rstrip(".,") for m in AMOUNTS.finditer(quote))
+    if typed and not multiple_field_owners:
         for k in sorted(FIELDS.keys() & attrs.keys()):
             values=attrs[k] if isinstance(attrs[k],list) else [attrs[k]]
             for value in values:
@@ -163,7 +172,7 @@ def arm_result(page,candidate,parsed,authority,*,typed,anchor):
                 matches=spans(t[lo:hi],value,align=True)
                 if len(matches)!=1:
                     continue
-                if FIELDS[k]=="money" and len(set(m.group() for m in AMOUNTS.finditer(t[lo:hi])))>1:
+                if FIELDS[k]=="money" and len(numeric_amounts)>1:
                     continue
                 a,z=matches[0]
                 a+=lo;z+=lo
