@@ -1,0 +1,545 @@
+{
+  "panel_count": 12,
+  "panel_sha256": "b53df6848dede76d022e212499cf9b98537802843a6e45a67e044dbbfda00dcb",
+  "inference_calls": 13,
+  "canary_rows": 3,
+  "ops": {
+    "calls": 13,
+    "end": 13,
+    "input_tokens": 3195,
+    "output_tokens": 1369,
+    "chunks:parsed_nonempty": 11,
+    "cases": 12,
+    "chunks:schema": 1,
+    "chunks:parsed_empty": 1
+  },
+  "profile": {
+    "requests_at_most": 24,
+    "wall_seconds": 200,
+    "deadline_seconds": 12,
+    "context": 4096,
+    "output_tokens": 230,
+    "retries": 0,
+    "artifact": "fa401b55b07ee70a54c6dae3903c783a6e65064312529ea57175cb5f8dec6634",
+    "rss_limit_mib": 6144
+  },
+  "wall_sec": 30.646,
+  "peak_aggregate_mib": 5046.765625,
+  "resource_violation": null,
+  "swapout_delta": 0,
+  "resident_after": false,
+  "scores": {
+    "ke013": {
+      "all": {
+        "attempted": 12,
+        "predictions": 7,
+        "gold": 76,
+        "exact": 7,
+        "wrong_category": 0
+      },
+      "language:en": {
+        "attempted": 4,
+        "predictions": 3,
+        "gold": 22,
+        "exact": 3,
+        "wrong_category": 0
+      },
+      "domain:judgment": {
+        "attempted": 3,
+        "predictions": 0,
+        "gold": 22,
+        "exact": 0,
+        "wrong_category": 0
+      },
+      "category:action": {
+        "attempted": 12,
+        "predictions": 0,
+        "gold": 13,
+        "exact": 0,
+        "wrong_category": 0
+      },
+      "category:case_identifier": {
+        "attempted": 12,
+        "predictions": 0,
+        "gold": 3,
+        "exact": 0,
+        "wrong_category": 0
+      },
+      "category:department": {
+        "attempted": 12,
+        "predictions": 0,
+        "gold": 5,
+        "exact": 0,
+        "wrong_category": 0
+      },
+      "category:designation": {
+        "attempted": 12,
+        "predictions": 2,
+        "gold": 9,
+        "exact": 2,
+        "wrong_category": 0
+      },
+      "category:event": {
+        "attempted": 12,
+        "predictions": 0,
+        "gold": 6,
+        "exact": 0,
+        "wrong_category": 0
+      },
+      "category:government_order": {
+        "attempted": 12,
+        "predictions": 3,
+        "gold": 3,
+        "exact": 3,
+        "wrong_category": 0
+      },
+      "category:object": {
+        "attempted": 12,
+        "predictions": 0,
+        "gold": 11,
+        "exact": 0,
+        "wrong_category": 0
+      },
+      "category:organization": {
+        "attempted": 12,
+        "predictions": 0,
+        "gold": 4,
+        "exact": 0,
+        "wrong_category": 0
+      },
+      "category:person": {
+        "attempted": 12,
+        "predictions": 0,
+        "gold": 19,
+        "exact": 0,
+        "wrong_category": 0
+      },
+      "category:tender_contract": {
+        "attempted": 12,
+        "predictions": 2,
+        "gold": 3,
+        "exact": 2,
+        "wrong_category": 0
+      },
+      "language:ta": {
+        "attempted": 4,
+        "predictions": 2,
+        "gold": 23,
+        "exact": 2,
+        "wrong_category": 0
+      },
+      "language:mixed": {
+        "attempted": 4,
+        "predictions": 2,
+        "gold": 31,
+        "exact": 2,
+        "wrong_category": 0
+      },
+      "domain:tender": {
+        "attempted": 3,
+        "predictions": 4,
+        "gold": 21,
+        "exact": 4,
+        "wrong_category": 0
+      },
+      "domain:government_order": {
+        "attempted": 3,
+        "predictions": 3,
+        "gold": 20,
+        "exact": 3,
+        "wrong_category": 0
+      },
+      "domain:administrative": {
+        "attempted": 3,
+        "predictions": 0,
+        "gold": 13,
+        "exact": 0,
+        "wrong_category": 0
+      }
+    },
+    "explicit_lexical": {
+      "all": {
+        "attempted": 12,
+        "predictions": 7,
+        "gold": 76,
+        "exact": 7,
+        "wrong_category": 0
+      },
+      "language:en": {
+        "attempted": 4,
+        "predictions": 3,
+        "gold": 22,
+        "exact": 3,
+        "wrong_category": 0
+      },
+      "domain:judgment": {
+        "attempted": 3,
+        "predictions": 0,
+        "gold": 22,
+        "exact": 0,
+        "wrong_category": 0
+      },
+      "category:action": {
+        "attempted": 12,
+        "predictions": 0,
+        "gold": 13,
+        "exact": 0,
+        "wrong_category": 0
+      },
+      "category:case_identifier": {
+        "attempted": 12,
+        "predictions": 0,
+        "gold": 3,
+        "exact": 0,
+        "wrong_category": 0
+      },
+      "category:department": {
+        "attempted": 12,
+        "predictions": 0,
+        "gold": 5,
+        "exact": 0,
+        "wrong_category": 0
+      },
+      "category:designation": {
+        "attempted": 12,
+        "predictions": 2,
+        "gold": 9,
+        "exact": 2,
+        "wrong_category": 0
+      },
+      "category:event": {
+        "attempted": 12,
+        "predictions": 0,
+        "gold": 6,
+        "exact": 0,
+        "wrong_category": 0
+      },
+      "category:government_order": {
+        "attempted": 12,
+        "predictions": 3,
+        "gold": 3,
+        "exact": 3,
+        "wrong_category": 0
+      },
+      "category:object": {
+        "attempted": 12,
+        "predictions": 0,
+        "gold": 11,
+        "exact": 0,
+        "wrong_category": 0
+      },
+      "category:organization": {
+        "attempted": 12,
+        "predictions": 0,
+        "gold": 4,
+        "exact": 0,
+        "wrong_category": 0
+      },
+      "category:person": {
+        "attempted": 12,
+        "predictions": 0,
+        "gold": 19,
+        "exact": 0,
+        "wrong_category": 0
+      },
+      "category:tender_contract": {
+        "attempted": 12,
+        "predictions": 2,
+        "gold": 3,
+        "exact": 2,
+        "wrong_category": 0
+      },
+      "language:ta": {
+        "attempted": 4,
+        "predictions": 2,
+        "gold": 23,
+        "exact": 2,
+        "wrong_category": 0
+      },
+      "language:mixed": {
+        "attempted": 4,
+        "predictions": 2,
+        "gold": 31,
+        "exact": 2,
+        "wrong_category": 0
+      },
+      "domain:tender": {
+        "attempted": 3,
+        "predictions": 4,
+        "gold": 21,
+        "exact": 4,
+        "wrong_category": 0
+      },
+      "domain:government_order": {
+        "attempted": 3,
+        "predictions": 3,
+        "gold": 20,
+        "exact": 3,
+        "wrong_category": 0
+      },
+      "domain:administrative": {
+        "attempted": 3,
+        "predictions": 0,
+        "gold": 13,
+        "exact": 0,
+        "wrong_category": 0
+      }
+    },
+    "ke013_on_model_attempted": {
+      "all": {
+        "attempted": 12,
+        "predictions": 7,
+        "gold": 76,
+        "exact": 7,
+        "wrong_category": 0
+      },
+      "language:en": {
+        "attempted": 4,
+        "predictions": 3,
+        "gold": 22,
+        "exact": 3,
+        "wrong_category": 0
+      },
+      "domain:judgment": {
+        "attempted": 3,
+        "predictions": 0,
+        "gold": 22,
+        "exact": 0,
+        "wrong_category": 0
+      },
+      "category:action": {
+        "attempted": 12,
+        "predictions": 0,
+        "gold": 13,
+        "exact": 0,
+        "wrong_category": 0
+      },
+      "category:case_identifier": {
+        "attempted": 12,
+        "predictions": 0,
+        "gold": 3,
+        "exact": 0,
+        "wrong_category": 0
+      },
+      "category:department": {
+        "attempted": 12,
+        "predictions": 0,
+        "gold": 5,
+        "exact": 0,
+        "wrong_category": 0
+      },
+      "category:designation": {
+        "attempted": 12,
+        "predictions": 2,
+        "gold": 9,
+        "exact": 2,
+        "wrong_category": 0
+      },
+      "category:event": {
+        "attempted": 12,
+        "predictions": 0,
+        "gold": 6,
+        "exact": 0,
+        "wrong_category": 0
+      },
+      "category:government_order": {
+        "attempted": 12,
+        "predictions": 3,
+        "gold": 3,
+        "exact": 3,
+        "wrong_category": 0
+      },
+      "category:object": {
+        "attempted": 12,
+        "predictions": 0,
+        "gold": 11,
+        "exact": 0,
+        "wrong_category": 0
+      },
+      "category:organization": {
+        "attempted": 12,
+        "predictions": 0,
+        "gold": 4,
+        "exact": 0,
+        "wrong_category": 0
+      },
+      "category:person": {
+        "attempted": 12,
+        "predictions": 0,
+        "gold": 19,
+        "exact": 0,
+        "wrong_category": 0
+      },
+      "category:tender_contract": {
+        "attempted": 12,
+        "predictions": 2,
+        "gold": 3,
+        "exact": 2,
+        "wrong_category": 0
+      },
+      "language:ta": {
+        "attempted": 4,
+        "predictions": 2,
+        "gold": 23,
+        "exact": 2,
+        "wrong_category": 0
+      },
+      "language:mixed": {
+        "attempted": 4,
+        "predictions": 2,
+        "gold": 31,
+        "exact": 2,
+        "wrong_category": 0
+      },
+      "domain:tender": {
+        "attempted": 3,
+        "predictions": 4,
+        "gold": 21,
+        "exact": 4,
+        "wrong_category": 0
+      },
+      "domain:government_order": {
+        "attempted": 3,
+        "predictions": 3,
+        "gold": 20,
+        "exact": 3,
+        "wrong_category": 0
+      },
+      "domain:administrative": {
+        "attempted": 3,
+        "predictions": 0,
+        "gold": 13,
+        "exact": 0,
+        "wrong_category": 0
+      }
+    },
+    "bounded_langextract": {
+      "all": {
+        "attempted": 12,
+        "predictions": 38,
+        "gold": 76,
+        "exact": 26,
+        "wrong_category": 2
+      },
+      "language:en": {
+        "attempted": 4,
+        "predictions": 12,
+        "gold": 22,
+        "exact": 7,
+        "wrong_category": 0
+      },
+      "domain:judgment": {
+        "attempted": 3,
+        "predictions": 10,
+        "gold": 22,
+        "exact": 5,
+        "wrong_category": 1
+      },
+      "category:action": {
+        "attempted": 12,
+        "predictions": 12,
+        "gold": 13,
+        "exact": 4,
+        "wrong_category": 0
+      },
+      "category:case_identifier": {
+        "attempted": 12,
+        "predictions": 1,
+        "gold": 3,
+        "exact": 0,
+        "wrong_category": 0
+      },
+      "category:department": {
+        "attempted": 12,
+        "predictions": 4,
+        "gold": 5,
+        "exact": 4,
+        "wrong_category": 0
+      },
+      "category:designation": {
+        "attempted": 12,
+        "predictions": 2,
+        "gold": 9,
+        "exact": 2,
+        "wrong_category": 0
+      },
+      "category:event": {
+        "attempted": 12,
+        "predictions": 4,
+        "gold": 6,
+        "exact": 3,
+        "wrong_category": 0
+      },
+      "category:government_order": {
+        "attempted": 12,
+        "predictions": 4,
+        "gold": 3,
+        "exact": 3,
+        "wrong_category": 0
+      },
+      "category:object": {
+        "attempted": 12,
+        "predictions": 3,
+        "gold": 11,
+        "exact": 2,
+        "wrong_category": 0
+      },
+      "category:organization": {
+        "attempted": 12,
+        "predictions": 1,
+        "gold": 4,
+        "exact": 1,
+        "wrong_category": 0
+      },
+      "category:person": {
+        "attempted": 12,
+        "predictions": 5,
+        "gold": 19,
+        "exact": 5,
+        "wrong_category": 0
+      },
+      "category:tender_contract": {
+        "attempted": 12,
+        "predictions": 2,
+        "gold": 3,
+        "exact": 2,
+        "wrong_category": 0
+      },
+      "language:ta": {
+        "attempted": 4,
+        "predictions": 9,
+        "gold": 23,
+        "exact": 8,
+        "wrong_category": 1
+      },
+      "language:mixed": {
+        "attempted": 4,
+        "predictions": 17,
+        "gold": 31,
+        "exact": 11,
+        "wrong_category": 1
+      },
+      "domain:tender": {
+        "attempted": 3,
+        "predictions": 14,
+        "gold": 21,
+        "exact": 11,
+        "wrong_category": 1
+      },
+      "domain:government_order": {
+        "attempted": 3,
+        "predictions": 8,
+        "gold": 20,
+        "exact": 5,
+        "wrong_category": 0
+      },
+      "domain:administrative": {
+        "attempted": 3,
+        "predictions": 6,
+        "gold": 13,
+        "exact": 5,
+        "wrong_category": 0
+      }
+    }
+  }
+}
