@@ -1,0 +1,27 @@
+{
+  "format-capture": {
+    "co_label_context_pairs": 0,
+    "eligible_pages_research_only": 1,
+    "existing_baseline_observations": 2,
+    "held_partial": 3,
+    "new_diagnostic_endpoint_proposals": 0,
+    "pages": 4
+  },
+  "fresh-capture": {
+    "co_label_context_pairs": 0,
+    "eligible_pages_research_only": 11,
+    "existing_baseline_observations": 24,
+    "held_empty": 6,
+    "held_strict_consumer_nonunique_fragment": 1,
+    "new_diagnostic_endpoint_proposals": 0,
+    "pages": 18
+  },
+  "rect-capture": {
+    "co_label_context_pairs": 0,
+    "eligible_pages_research_only": 2,
+    "existing_baseline_observations": 4,
+    "held_partial": 1,
+    "new_diagnostic_endpoint_proposals": 0,
+    "pages": 3
+  }
+}

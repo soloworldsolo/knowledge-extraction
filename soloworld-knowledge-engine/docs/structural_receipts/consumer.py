@@ -37,8 +37,10 @@ def observe(api,r):
         if f["canonical_span"] is None:continue
         a,b=span(f["canonical_span"],text)
         raw=f["text"]
-        if f["anchor_status"]!="exact_unique" or text[a:b]!=raw or text.find(raw)!=a or text.find(raw,a+1)!=-1:
-            raise ValueError("nonunique or false source fragment")
+        if f["anchor_status"]!="exact_unique" or text[a:b]!=raw:
+            raise ValueError("false source fragment")
+        if text.find(raw)!=a or text.find(raw,a+1)!=-1:
+            return {"hold":"strict_consumer_nonunique_fragment","endpoints":[],"context_pairs":[]}
         if any(a<d and c<b for c,d in frags.values()):raise ValueError("overlapping fragments")
         frags[n]=(a,b)
     fields={}; ends=[]
