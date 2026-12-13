@@ -1,0 +1,620 @@
+{
+  "fixture_sha256": "1c5833212a321a78abbd6429045aa2a8fa6fc4f7b2703ec9d44bc50d2bcb0d5a",
+  "budget": {
+    "requests": 25,
+    "runtime_s": 120,
+    "max_tokens": 74,
+    "request_s": 12,
+    "retries": 0,
+    "rss_mib": 6144
+  },
+  "planned": 9,
+  "gates": {
+    "trusted_panel_scope": 6,
+    "no_verified_joint_scope": 2,
+    "ambiguous_overlap": 1
+  },
+  "ops": {
+    "started": 16,
+    "parsed": 16,
+    "input_tokens": 5778,
+    "output_tokens": 684
+  },
+  "stopped": null,
+  "score": {
+    "whole": {
+      "all": {
+        "attempted": 9,
+        "truth_positive": 6,
+        "positives_emitted": 9,
+        "false_links": 3,
+        "explicit_abstentions": 0,
+        "statuses_correct": 6,
+        "edge_correct": 4,
+        "all_fields_correct": 2
+      },
+      "language:en": {
+        "attempted": 3,
+        "truth_positive": 2,
+        "positives_emitted": 3,
+        "false_links": 1,
+        "explicit_abstentions": 0,
+        "statuses_correct": 2,
+        "edge_correct": 1,
+        "all_fields_correct": 0
+      },
+      "domain:government_order": {
+        "attempted": 3,
+        "truth_positive": 2,
+        "positives_emitted": 3,
+        "false_links": 1,
+        "explicit_abstentions": 0,
+        "statuses_correct": 2,
+        "edge_correct": 1,
+        "all_fields_correct": 1
+      },
+      "kind:date": {
+        "attempted": 1,
+        "truth_positive": 1,
+        "positives_emitted": 1,
+        "false_links": 0,
+        "explicit_abstentions": 0,
+        "statuses_correct": 1,
+        "edge_correct": 0,
+        "all_fields_correct": 0
+      },
+      "domain:judgment": {
+        "attempted": 1,
+        "truth_positive": 1,
+        "positives_emitted": 1,
+        "false_links": 0,
+        "explicit_abstentions": 0,
+        "statuses_correct": 0,
+        "edge_correct": 1,
+        "all_fields_correct": 0
+      },
+      "kind:acted": {
+        "attempted": 2,
+        "truth_positive": 2,
+        "positives_emitted": 2,
+        "false_links": 0,
+        "explicit_abstentions": 0,
+        "statuses_correct": 0,
+        "edge_correct": 1,
+        "all_fields_correct": 0
+      },
+      "domain:tender": {
+        "attempted": 2,
+        "truth_positive": 1,
+        "positives_emitted": 2,
+        "false_links": 1,
+        "explicit_abstentions": 0,
+        "statuses_correct": 2,
+        "edge_correct": 1,
+        "all_fields_correct": 0
+      },
+      "kind:money": {
+        "attempted": 2,
+        "truth_positive": 1,
+        "positives_emitted": 2,
+        "false_links": 1,
+        "explicit_abstentions": 0,
+        "statuses_correct": 2,
+        "edge_correct": 1,
+        "all_fields_correct": 0
+      },
+      "language:ta": {
+        "attempted": 3,
+        "truth_positive": 2,
+        "positives_emitted": 3,
+        "false_links": 1,
+        "explicit_abstentions": 0,
+        "statuses_correct": 2,
+        "edge_correct": 1,
+        "all_fields_correct": 1
+      },
+      "kind:authority": {
+        "attempted": 2,
+        "truth_positive": 1,
+        "positives_emitted": 2,
+        "false_links": 1,
+        "explicit_abstentions": 0,
+        "statuses_correct": 1,
+        "edge_correct": 1,
+        "all_fields_correct": 1
+      },
+      "domain:municipal": {
+        "attempted": 1,
+        "truth_positive": 1,
+        "positives_emitted": 1,
+        "false_links": 0,
+        "explicit_abstentions": 0,
+        "statuses_correct": 0,
+        "edge_correct": 0,
+        "all_fields_correct": 0
+      },
+      "domain:land": {
+        "attempted": 2,
+        "truth_positive": 1,
+        "positives_emitted": 2,
+        "false_links": 1,
+        "explicit_abstentions": 0,
+        "statuses_correct": 2,
+        "edge_correct": 1,
+        "all_fields_correct": 1
+      },
+      "kind:owner": {
+        "attempted": 2,
+        "truth_positive": 1,
+        "positives_emitted": 2,
+        "false_links": 1,
+        "explicit_abstentions": 0,
+        "statuses_correct": 2,
+        "edge_correct": 1,
+        "all_fields_correct": 1
+      },
+      "language:mixed": {
+        "attempted": 3,
+        "truth_positive": 2,
+        "positives_emitted": 3,
+        "false_links": 1,
+        "explicit_abstentions": 0,
+        "statuses_correct": 2,
+        "edge_correct": 2,
+        "all_fields_correct": 1
+      }
+    },
+    "whole_eligible_subset": {
+      "all": {
+        "attempted": 6,
+        "truth_positive": 6,
+        "positives_emitted": 6,
+        "false_links": 0,
+        "explicit_abstentions": 0,
+        "statuses_correct": 4,
+        "edge_correct": 4,
+        "all_fields_correct": 2
+      },
+      "language:en": {
+        "attempted": 2,
+        "truth_positive": 2,
+        "positives_emitted": 2,
+        "false_links": 0,
+        "explicit_abstentions": 0,
+        "statuses_correct": 1,
+        "edge_correct": 1,
+        "all_fields_correct": 0
+      },
+      "domain:government_order": {
+        "attempted": 2,
+        "truth_positive": 2,
+        "positives_emitted": 2,
+        "false_links": 0,
+        "explicit_abstentions": 0,
+        "statuses_correct": 2,
+        "edge_correct": 1,
+        "all_fields_correct": 1
+      },
+      "kind:date": {
+        "attempted": 1,
+        "truth_positive": 1,
+        "positives_emitted": 1,
+        "false_links": 0,
+        "explicit_abstentions": 0,
+        "statuses_correct": 1,
+        "edge_correct": 0,
+        "all_fields_correct": 0
+      },
+      "domain:judgment": {
+        "attempted": 1,
+        "truth_positive": 1,
+        "positives_emitted": 1,
+        "false_links": 0,
+        "explicit_abstentions": 0,
+        "statuses_correct": 0,
+        "edge_correct": 1,
+        "all_fields_correct": 0
+      },
+      "kind:acted": {
+        "attempted": 2,
+        "truth_positive": 2,
+        "positives_emitted": 2,
+        "false_links": 0,
+        "explicit_abstentions": 0,
+        "statuses_correct": 0,
+        "edge_correct": 1,
+        "all_fields_correct": 0
+      },
+      "language:ta": {
+        "attempted": 2,
+        "truth_positive": 2,
+        "positives_emitted": 2,
+        "false_links": 0,
+        "explicit_abstentions": 0,
+        "statuses_correct": 1,
+        "edge_correct": 1,
+        "all_fields_correct": 1
+      },
+      "kind:authority": {
+        "attempted": 1,
+        "truth_positive": 1,
+        "positives_emitted": 1,
+        "false_links": 0,
+        "explicit_abstentions": 0,
+        "statuses_correct": 1,
+        "edge_correct": 1,
+        "all_fields_correct": 1
+      },
+      "domain:municipal": {
+        "attempted": 1,
+        "truth_positive": 1,
+        "positives_emitted": 1,
+        "false_links": 0,
+        "explicit_abstentions": 0,
+        "statuses_correct": 0,
+        "edge_correct": 0,
+        "all_fields_correct": 0
+      },
+      "language:mixed": {
+        "attempted": 2,
+        "truth_positive": 2,
+        "positives_emitted": 2,
+        "false_links": 0,
+        "explicit_abstentions": 0,
+        "statuses_correct": 2,
+        "edge_correct": 2,
+        "all_fields_correct": 1
+      },
+      "domain:land": {
+        "attempted": 1,
+        "truth_positive": 1,
+        "positives_emitted": 1,
+        "false_links": 0,
+        "explicit_abstentions": 0,
+        "statuses_correct": 1,
+        "edge_correct": 1,
+        "all_fields_correct": 1
+      },
+      "kind:owner": {
+        "attempted": 1,
+        "truth_positive": 1,
+        "positives_emitted": 1,
+        "false_links": 0,
+        "explicit_abstentions": 0,
+        "statuses_correct": 1,
+        "edge_correct": 1,
+        "all_fields_correct": 1
+      },
+      "domain:tender": {
+        "attempted": 1,
+        "truth_positive": 1,
+        "positives_emitted": 1,
+        "false_links": 0,
+        "explicit_abstentions": 0,
+        "statuses_correct": 1,
+        "edge_correct": 1,
+        "all_fields_correct": 0
+      },
+      "kind:money": {
+        "attempted": 1,
+        "truth_positive": 1,
+        "positives_emitted": 1,
+        "false_links": 0,
+        "explicit_abstentions": 0,
+        "statuses_correct": 1,
+        "edge_correct": 1,
+        "all_fields_correct": 0
+      }
+    },
+    "scoped": {
+      "all": {
+        "attempted": 9,
+        "truth_positive": 6,
+        "positives_emitted": 6,
+        "false_links": 0,
+        "explicit_abstentions": 0,
+        "statuses_correct": 4,
+        "edge_correct": 2,
+        "all_fields_correct": 0,
+        "structural_holds": 3,
+        "negative_holds": 3
+      },
+      "language:en": {
+        "attempted": 3,
+        "truth_positive": 2,
+        "positives_emitted": 2,
+        "false_links": 0,
+        "explicit_abstentions": 0,
+        "statuses_correct": 1,
+        "edge_correct": 1,
+        "all_fields_correct": 0,
+        "structural_holds": 1,
+        "negative_holds": 1
+      },
+      "domain:government_order": {
+        "attempted": 3,
+        "truth_positive": 2,
+        "positives_emitted": 2,
+        "false_links": 0,
+        "explicit_abstentions": 0,
+        "statuses_correct": 2,
+        "edge_correct": 1,
+        "all_fields_correct": 0,
+        "structural_holds": 1,
+        "negative_holds": 1
+      },
+      "kind:date": {
+        "attempted": 1,
+        "truth_positive": 1,
+        "positives_emitted": 1,
+        "false_links": 0,
+        "explicit_abstentions": 0,
+        "statuses_correct": 1,
+        "edge_correct": 0,
+        "all_fields_correct": 0
+      },
+      "domain:judgment": {
+        "attempted": 1,
+        "truth_positive": 1,
+        "positives_emitted": 1,
+        "false_links": 0,
+        "explicit_abstentions": 0,
+        "statuses_correct": 0,
+        "edge_correct": 1,
+        "all_fields_correct": 0
+      },
+      "kind:acted": {
+        "attempted": 2,
+        "truth_positive": 2,
+        "positives_emitted": 2,
+        "false_links": 0,
+        "explicit_abstentions": 0,
+        "statuses_correct": 0,
+        "edge_correct": 1,
+        "all_fields_correct": 0
+      },
+      "domain:tender": {
+        "attempted": 2,
+        "truth_positive": 1,
+        "structural_holds": 1,
+        "negative_holds": 1,
+        "positives_emitted": 1,
+        "false_links": 0,
+        "explicit_abstentions": 0,
+        "statuses_correct": 1,
+        "edge_correct": 0,
+        "all_fields_correct": 0
+      },
+      "kind:money": {
+        "attempted": 2,
+        "truth_positive": 1,
+        "structural_holds": 1,
+        "negative_holds": 1,
+        "positives_emitted": 1,
+        "false_links": 0,
+        "explicit_abstentions": 0,
+        "statuses_correct": 1,
+        "edge_correct": 0,
+        "all_fields_correct": 0
+      },
+      "language:ta": {
+        "attempted": 3,
+        "truth_positive": 2,
+        "positives_emitted": 2,
+        "false_links": 0,
+        "explicit_abstentions": 0,
+        "statuses_correct": 1,
+        "edge_correct": 1,
+        "all_fields_correct": 0,
+        "structural_holds": 1,
+        "negative_holds": 1
+      },
+      "kind:authority": {
+        "attempted": 2,
+        "truth_positive": 1,
+        "positives_emitted": 1,
+        "false_links": 0,
+        "explicit_abstentions": 0,
+        "statuses_correct": 1,
+        "edge_correct": 1,
+        "all_fields_correct": 0,
+        "structural_holds": 1,
+        "negative_holds": 1
+      },
+      "domain:municipal": {
+        "attempted": 1,
+        "truth_positive": 1,
+        "positives_emitted": 1,
+        "false_links": 0,
+        "explicit_abstentions": 0,
+        "statuses_correct": 0,
+        "edge_correct": 0,
+        "all_fields_correct": 0
+      },
+      "domain:land": {
+        "attempted": 2,
+        "truth_positive": 1,
+        "structural_holds": 1,
+        "negative_holds": 1,
+        "positives_emitted": 1,
+        "false_links": 0,
+        "explicit_abstentions": 0,
+        "statuses_correct": 1,
+        "edge_correct": 0,
+        "all_fields_correct": 0
+      },
+      "kind:owner": {
+        "attempted": 2,
+        "truth_positive": 1,
+        "structural_holds": 1,
+        "negative_holds": 1,
+        "positives_emitted": 1,
+        "false_links": 0,
+        "explicit_abstentions": 0,
+        "statuses_correct": 1,
+        "edge_correct": 0,
+        "all_fields_correct": 0
+      },
+      "language:mixed": {
+        "attempted": 3,
+        "truth_positive": 2,
+        "positives_emitted": 2,
+        "false_links": 0,
+        "explicit_abstentions": 0,
+        "statuses_correct": 2,
+        "edge_correct": 0,
+        "all_fields_correct": 0,
+        "structural_holds": 1,
+        "negative_holds": 1
+      }
+    },
+    "scoped_eligible_subset": {
+      "all": {
+        "attempted": 6,
+        "truth_positive": 6,
+        "positives_emitted": 6,
+        "false_links": 0,
+        "explicit_abstentions": 0,
+        "statuses_correct": 4,
+        "edge_correct": 2,
+        "all_fields_correct": 0
+      },
+      "language:en": {
+        "attempted": 2,
+        "truth_positive": 2,
+        "positives_emitted": 2,
+        "false_links": 0,
+        "explicit_abstentions": 0,
+        "statuses_correct": 1,
+        "edge_correct": 1,
+        "all_fields_correct": 0
+      },
+      "domain:government_order": {
+        "attempted": 2,
+        "truth_positive": 2,
+        "positives_emitted": 2,
+        "false_links": 0,
+        "explicit_abstentions": 0,
+        "statuses_correct": 2,
+        "edge_correct": 1,
+        "all_fields_correct": 0
+      },
+      "kind:date": {
+        "attempted": 1,
+        "truth_positive": 1,
+        "positives_emitted": 1,
+        "false_links": 0,
+        "explicit_abstentions": 0,
+        "statuses_correct": 1,
+        "edge_correct": 0,
+        "all_fields_correct": 0
+      },
+      "domain:judgment": {
+        "attempted": 1,
+        "truth_positive": 1,
+        "positives_emitted": 1,
+        "false_links": 0,
+        "explicit_abstentions": 0,
+        "statuses_correct": 0,
+        "edge_correct": 1,
+        "all_fields_correct": 0
+      },
+      "kind:acted": {
+        "attempted": 2,
+        "truth_positive": 2,
+        "positives_emitted": 2,
+        "false_links": 0,
+        "explicit_abstentions": 0,
+        "statuses_correct": 0,
+        "edge_correct": 1,
+        "all_fields_correct": 0
+      },
+      "language:ta": {
+        "attempted": 2,
+        "truth_positive": 2,
+        "positives_emitted": 2,
+        "false_links": 0,
+        "explicit_abstentions": 0,
+        "statuses_correct": 1,
+        "edge_correct": 1,
+        "all_fields_correct": 0
+      },
+      "kind:authority": {
+        "attempted": 1,
+        "truth_positive": 1,
+        "positives_emitted": 1,
+        "false_links": 0,
+        "explicit_abstentions": 0,
+        "statuses_correct": 1,
+        "edge_correct": 1,
+        "all_fields_correct": 0
+      },
+      "domain:municipal": {
+        "attempted": 1,
+        "truth_positive": 1,
+        "positives_emitted": 1,
+        "false_links": 0,
+        "explicit_abstentions": 0,
+        "statuses_correct": 0,
+        "edge_correct": 0,
+        "all_fields_correct": 0
+      },
+      "language:mixed": {
+        "attempted": 2,
+        "truth_positive": 2,
+        "positives_emitted": 2,
+        "false_links": 0,
+        "explicit_abstentions": 0,
+        "statuses_correct": 2,
+        "edge_correct": 0,
+        "all_fields_correct": 0
+      },
+      "domain:land": {
+        "attempted": 1,
+        "truth_positive": 1,
+        "positives_emitted": 1,
+        "false_links": 0,
+        "explicit_abstentions": 0,
+        "statuses_correct": 1,
+        "edge_correct": 0,
+        "all_fields_correct": 0
+      },
+      "kind:owner": {
+        "attempted": 1,
+        "truth_positive": 1,
+        "positives_emitted": 1,
+        "false_links": 0,
+        "explicit_abstentions": 0,
+        "statuses_correct": 1,
+        "edge_correct": 0,
+        "all_fields_correct": 0
+      },
+      "domain:tender": {
+        "attempted": 1,
+        "truth_positive": 1,
+        "positives_emitted": 1,
+        "false_links": 0,
+        "explicit_abstentions": 0,
+        "statuses_correct": 1,
+        "edge_correct": 0,
+        "all_fields_correct": 0
+      },
+      "kind:money": {
+        "attempted": 1,
+        "truth_positive": 1,
+        "positives_emitted": 1,
+        "false_links": 0,
+        "explicit_abstentions": 0,
+        "statuses_correct": 1,
+        "edge_correct": 0,
+        "all_fields_correct": 0
+      }
+    }
+  },
+  "peak_aggregate_mib": 4964.921875,
+  "swapout_delta": 0,
+  "resource_violation": null,
+  "resident_after": false,
+  "wall_sec": 20.874,
+  "median_call_sec": 1.270380396017572
+}
