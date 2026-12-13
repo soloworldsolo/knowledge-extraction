@@ -1,0 +1,16 @@
+{
+  "physical_page": 8,
+  "source_edition_identified_by_exact_digest": true,
+  "grids": 1,
+  "populated_rows": 13,
+  "columns": 9,
+  "non_null_slots": 117,
+  "nonempty_slots": 117,
+  "raw_candidate_boxes": 117,
+  "canonical_offsets_verified": 0,
+  "qualified_observations": 0,
+  "runtime_seconds": 0.22,
+  "peak_rss_kib": 49188,
+  "physical_ownership_scored": false,
+  "development_only": true
+}
