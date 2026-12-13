@@ -1,0 +1,37 @@
+{
+  "anchor_pass": 11,
+  "automatic_approvals": 0,
+  "by_language": {
+    "en": {
+      "anchor_pass": 5,
+      "combined_pass": 5,
+      "typed_only_pass": 5
+    },
+    "mixed": {
+      "anchor_pass": 3,
+      "combined_pass": 3,
+      "typed_only_pass": 3
+    },
+    "ta": {
+      "anchor_pass": 3,
+      "combined_pass": 3,
+      "typed_only_pass": 3
+    }
+  },
+  "cases": 11,
+  "combined_correct": 8,
+  "combined_extras": 0,
+  "combined_missing": 0,
+  "combined_pass": 11,
+  "eligibility_bypasses": 0,
+  "failed": [],
+  "fixture_sha256": "19200a682d4b06ed709f58e676471ef018e36f1ddb146471c5157dae38359dd3",
+  "legacy_exact_retained_without_new_anchor": 0,
+  "repeated_name_distinct_occurrences_retained": 0,
+  "typed_only_correct": 6,
+  "typed_only_extras": 0,
+  "typed_only_missing": 0,
+  "typed_only_pass": 11,
+  "unsupported_new_fields": 0,
+  "wrong_provenance": 0
+}

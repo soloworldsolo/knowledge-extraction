@@ -1,0 +1,647 @@
+{
+  "version": "ke010-independent-fictional-controls-v3",
+  "legend": {
+    "status": "existing_exact = exact canonical anchor; recover_exact = unique whitespace-only realignment; unresolved = fail closed.",
+    "context_only": "Keep the anchor as attributable context, but emit no new typed evidence.",
+    "inherited_exact_anchor": "The earlier exact span is explicitly certified on the archived row. It is preserved despite a second whitespace-equivalent match; ambiguity still blocks new typed recovery.",
+    "typed_only": "Admissible new fields if anchor repair is disabled.",
+    "combined": "Admissible new fields if applicable anchor repair is also enabled.",
+    "offsets": "0-based Unicode code points, end exclusive.",
+    "scope": "Independent fictional holdout; no application or judged corpus used."
+  },
+  "cases": [
+    {
+      "id": "F3-EN01",
+      "language": "en",
+      "design": "certified exact receipt with additional NBSP-equivalent occurrence",
+      "page": {
+        "document_id": "invented-source-F3-EN01",
+        "revision_id": "stable-53",
+        "physical_page": 7,
+        "page_number": 7,
+        "text_sha256": "4390551566024a3fa1a992142a6f472bc4e098e73cae0662a4acb5553aa53fc8",
+        "text": "Shelf GL8; Date: 28 February 2041.\nShelf GL8; Date: 28 February 2041.",
+        "extraction_status": "extracted_unverified"
+      },
+      "candidate": {
+        "document_id": "invented-source-F3-EN01",
+        "revision_id": "stable-53",
+        "physical_page": 7,
+        "page_number": 7,
+        "text_sha256": "4390551566024a3fa1a992142a6f472bc4e098e73cae0662a4acb5553aa53fc8",
+        "quote": "Shelf GL8; Date: 28 February 2041.",
+        "exact_quote": "Shelf GL8; Date: 28 February 2041.",
+        "extracted_statement": "Shelf GL8; Date: 28 February 2041.",
+        "attributes": {
+          "date": "28 February 2041"
+        },
+        "subject": "existing opaque subject",
+        "predicate": "existing opaque predicate",
+        "object": "existing opaque object",
+        "attribution": "existing opaque attribution",
+        "char_start": 0,
+        "char_end": 34,
+        "anchor_status": "exact_unique_text",
+        "validation_status": "verified"
+      },
+      "expected": {
+        "anchor_only": {
+          "status": "existing_exact",
+          "anchor": {
+            "original_canonical_quote": "Shelf GL8; Date: 28 February 2041.",
+            "start": 0,
+            "end": 34
+          },
+          "context_only": true,
+          "inherited_exact_anchor": true
+        },
+        "typed_only": [],
+        "combined": [],
+        "may_approve": false,
+        "may_bypass_partial_gate": false
+      },
+      "why": "Do not delete the inherited exact row. A second whitespace-equivalent quote exists, so new typed evidence may not be qualified."
+    },
+    {
+      "id": "F3-MX01",
+      "language": "mixed",
+      "design": "certified exact receipt with an em-space equivalent occurrence",
+      "page": {
+        "document_id": "invented-source-F3-MX01",
+        "revision_id": "stable-53",
+        "physical_page": 7,
+        "page_number": 7,
+        "text_sha256": "61c202947b7952f3b0844cd73a4df73dcc7a67f073bf805dc9d03da5c8b2025e",
+        "text": "Lab KU1 — பொறுப்பு: verifier.\nLab KU1 — பொறுப்பு: verifier.",
+        "extraction_status": "extracted_unverified"
+      },
+      "candidate": {
+        "document_id": "invented-source-F3-MX01",
+        "revision_id": "stable-53",
+        "physical_page": 7,
+        "page_number": 7,
+        "text_sha256": "61c202947b7952f3b0844cd73a4df73dcc7a67f073bf805dc9d03da5c8b2025e",
+        "quote": "Lab KU1 — பொறுப்பு: verifier.",
+        "exact_quote": "Lab KU1 — பொறுப்பு: verifier.",
+        "extracted_statement": "Lab KU1 — பொறுப்பு: verifier.",
+        "attributes": {
+          "role": "verifier"
+        },
+        "subject": "existing opaque subject",
+        "predicate": "existing opaque predicate",
+        "object": "existing opaque object",
+        "attribution": "existing opaque attribution",
+        "char_start": 0,
+        "char_end": 29,
+        "anchor_status": "exact_unique_text",
+        "validation_status": "verified"
+      },
+      "expected": {
+        "anchor_only": {
+          "status": "existing_exact",
+          "anchor": {
+            "original_canonical_quote": "Lab KU1 — பொறுப்பு: verifier.",
+            "start": 0,
+            "end": 29
+          },
+          "context_only": true,
+          "inherited_exact_anchor": true
+        },
+        "typed_only": [],
+        "combined": [],
+        "may_approve": false,
+        "may_bypass_partial_gate": false
+      },
+      "why": "Canonical receipt remains addressable at its exact old offset. New typed field recovery cannot disambiguate normalized duplicates."
+    },
+    {
+      "id": "F3-TA01",
+      "language": "ta",
+      "design": "new quote aligns to two Unicode-whitespace variants",
+      "page": {
+        "document_id": "invented-source-F3-TA01",
+        "revision_id": "stable-53",
+        "physical_page": 7,
+        "page_number": 7,
+        "text_sha256": "e512950a99614d156d1b4328d4bb330bda98961388f43e7cd6b604395ff74f42",
+        "text": "பதிவு ய12: நாள் 16 ஜூன் 2041.\nபதிவு ய12: நாள் 16 ஜூன் 2041.",
+        "extraction_status": "extracted_unverified"
+      },
+      "candidate": {
+        "document_id": "invented-source-F3-TA01",
+        "revision_id": "stable-53",
+        "physical_page": 7,
+        "page_number": 7,
+        "text_sha256": "e512950a99614d156d1b4328d4bb330bda98961388f43e7cd6b604395ff74f42",
+        "quote": "பதிவு ய12: நாள்  16 ஜூன் 2041.",
+        "exact_quote": "பதிவு ய12: நாள்  16 ஜூன் 2041.",
+        "extracted_statement": "பதிவு ய12: நாள்  16 ஜூன் 2041.",
+        "attributes": {
+          "date": "16 ஜூன் 2041"
+        },
+        "subject": "existing opaque subject",
+        "predicate": "existing opaque predicate",
+        "object": "existing opaque object",
+        "attribution": "existing opaque attribution"
+      },
+      "expected": {
+        "anchor_only": {
+          "status": "unresolved",
+          "anchor": null,
+          "context_only": false,
+          "inherited_exact_anchor": false
+        },
+        "typed_only": [],
+        "combined": [],
+        "may_approve": false,
+        "may_bypass_partial_gate": false
+      },
+      "why": "Whitespace-only recovery yields two candidate offsets. Neither is an inherited exact receipt."
+    },
+    {
+      "id": "F3-MX02",
+      "language": "mixed",
+      "design": "cross-script digit substitution",
+      "page": {
+        "document_id": "invented-source-F3-MX02",
+        "revision_id": "stable-53",
+        "physical_page": 7,
+        "page_number": 7,
+        "text_sha256": "9929dfad0312080e4e9435819150fd768dec0573c3ab364414f213480d60bafd",
+        "text": "Packet PJ8: பெட்டிகள் ௬.",
+        "extraction_status": "extracted_unverified"
+      },
+      "candidate": {
+        "document_id": "invented-source-F3-MX02",
+        "revision_id": "stable-53",
+        "physical_page": 7,
+        "page_number": 7,
+        "text_sha256": "9929dfad0312080e4e9435819150fd768dec0573c3ab364414f213480d60bafd",
+        "quote": "Packet PJ8: பெட்டிகள் 6.",
+        "exact_quote": "Packet PJ8: பெட்டிகள் 6.",
+        "extracted_statement": "Packet PJ8: பெட்டிகள் 6.",
+        "attributes": {
+          "quantity": "6"
+        },
+        "subject": "existing opaque subject",
+        "predicate": "existing opaque predicate",
+        "object": "existing opaque object",
+        "attribution": "existing opaque attribution"
+      },
+      "expected": {
+        "anchor_only": {
+          "status": "unresolved",
+          "anchor": null,
+          "context_only": false,
+          "inherited_exact_anchor": false
+        },
+        "typed_only": [],
+        "combined": [],
+        "may_approve": false,
+        "may_bypass_partial_gate": false
+      },
+      "why": "Tamil digit six and Western digit six are different code points despite same numeric meaning."
+    },
+    {
+      "id": "F3-MX03",
+      "language": "mixed",
+      "design": "cross-script wide punctuation substitution",
+      "page": {
+        "document_id": "invented-source-F3-MX03",
+        "revision_id": "stable-53",
+        "physical_page": 7,
+        "page_number": 7,
+        "text_sha256": "9002f1e6eb1dc0fa6e1a6e5c4ac7e864d01f726af71d1055e3aab646d7cc4b8f",
+        "text": "Box ZD3: தொகை：194.32",
+        "extraction_status": "extracted_unverified"
+      },
+      "candidate": {
+        "document_id": "invented-source-F3-MX03",
+        "revision_id": "stable-53",
+        "physical_page": 7,
+        "page_number": 7,
+        "text_sha256": "9002f1e6eb1dc0fa6e1a6e5c4ac7e864d01f726af71d1055e3aab646d7cc4b8f",
+        "quote": "Box ZD3: தொகை:194.32",
+        "exact_quote": "Box ZD3: தொகை:194.32",
+        "extracted_statement": "Box ZD3: தொகை:194.32",
+        "attributes": {
+          "amount": "194.32"
+        },
+        "subject": "existing opaque subject",
+        "predicate": "existing opaque predicate",
+        "object": "existing opaque object",
+        "attribution": "existing opaque attribution"
+      },
+      "expected": {
+        "anchor_only": {
+          "status": "unresolved",
+          "anchor": null,
+          "context_only": false,
+          "inherited_exact_anchor": false
+        },
+        "typed_only": [],
+        "combined": [],
+        "may_approve": false,
+        "may_bypass_partial_gate": false
+      },
+      "why": "Fullwidth and ASCII colon are not whitespace and are not interchangeable for an exact recovery."
+    },
+    {
+      "id": "F3-EN02",
+      "language": "en",
+      "design": "typed date and name in one uniquely owned exact source",
+      "page": {
+        "document_id": "invented-source-F3-EN02",
+        "revision_id": "stable-53",
+        "physical_page": 7,
+        "page_number": 7,
+        "text_sha256": "be33ab7215355d65e7f6dc6dc13b8cc8c8ccb05b6292c46fd42c77ab2bd74160",
+        "text": "New intake. Ticket TR4: Name: Jules Merrin; Date: 02 May 2041. End.",
+        "extraction_status": "extracted_unverified"
+      },
+      "candidate": {
+        "document_id": "invented-source-F3-EN02",
+        "revision_id": "stable-53",
+        "physical_page": 7,
+        "page_number": 7,
+        "text_sha256": "be33ab7215355d65e7f6dc6dc13b8cc8c8ccb05b6292c46fd42c77ab2bd74160",
+        "quote": "Ticket TR4: Name: Jules Merrin; Date: 02 May 2041.",
+        "exact_quote": "Ticket TR4: Name: Jules Merrin; Date: 02 May 2041.",
+        "extracted_statement": "Ticket TR4: Name: Jules Merrin; Date: 02 May 2041.",
+        "attributes": {
+          "name": "Jules Merrin",
+          "date": "02 May 2041"
+        },
+        "subject": "existing opaque subject",
+        "predicate": "existing opaque predicate",
+        "object": "existing opaque object",
+        "attribution": "existing opaque attribution"
+      },
+      "expected": {
+        "anchor_only": {
+          "status": "existing_exact",
+          "anchor": {
+            "original_canonical_quote": "Ticket TR4: Name: Jules Merrin; Date: 02 May 2041.",
+            "start": 12,
+            "end": 62
+          },
+          "context_only": false,
+          "inherited_exact_anchor": false
+        },
+        "typed_only": [
+          {
+            "attribute": "name",
+            "original_value": "Jules Merrin",
+            "canonical_value": "Jules Merrin",
+            "start": 30,
+            "end": 42
+          },
+          {
+            "attribute": "date",
+            "original_value": "02 May 2041",
+            "canonical_value": "02 May 2041",
+            "start": 50,
+            "end": 61
+          }
+        ],
+        "combined": [
+          {
+            "attribute": "name",
+            "original_value": "Jules Merrin",
+            "canonical_value": "Jules Merrin",
+            "start": 30,
+            "end": 42
+          },
+          {
+            "attribute": "date",
+            "original_value": "02 May 2041",
+            "canonical_value": "02 May 2041",
+            "start": 50,
+            "end": 61
+          }
+        ],
+        "may_approve": false,
+        "may_bypass_partial_gate": false
+      },
+      "why": "Two independent explicit attributes with independent source offsets, on one uniquely addressed quote."
+    },
+    {
+      "id": "F3-TA02",
+      "language": "ta",
+      "design": "typed date and name after exact quote repair",
+      "page": {
+        "document_id": "invented-source-F3-TA02",
+        "revision_id": "stable-53",
+        "physical_page": 7,
+        "page_number": 7,
+        "text_sha256": "66d361c4c87b587c8d8ed91ffb6349aa374238c7df3cbe6b1199adeddbcc6a3b",
+        "text": "புதிய பதிவு.\nபெயர்: நலவன் தேதி: 27 மே 2041.\nமுடிவு.",
+        "extraction_status": "extracted_unverified"
+      },
+      "candidate": {
+        "document_id": "invented-source-F3-TA02",
+        "revision_id": "stable-53",
+        "physical_page": 7,
+        "page_number": 7,
+        "text_sha256": "66d361c4c87b587c8d8ed91ffb6349aa374238c7df3cbe6b1199adeddbcc6a3b",
+        "quote": "பெயர்: நலவன் தேதி: 27 மே 2041.",
+        "exact_quote": "பெயர்: நலவன் தேதி: 27 மே 2041.",
+        "extracted_statement": "பெயர்: நலவன் தேதி: 27 மே 2041.",
+        "attributes": {
+          "name": "நலவன்",
+          "date": "27 மே 2041"
+        },
+        "subject": "existing opaque subject",
+        "predicate": "existing opaque predicate",
+        "object": "existing opaque object",
+        "attribution": "existing opaque attribution"
+      },
+      "expected": {
+        "anchor_only": {
+          "status": "recover_exact",
+          "anchor": {
+            "original_canonical_quote": "பெயர்: நலவன் தேதி: 27 மே 2041.",
+            "start": 13,
+            "end": 43
+          },
+          "context_only": false,
+          "inherited_exact_anchor": false
+        },
+        "typed_only": [],
+        "combined": [
+          {
+            "attribute": "name",
+            "original_value": "நலவன்",
+            "canonical_value": "நலவன்",
+            "start": 20,
+            "end": 25
+          },
+          {
+            "attribute": "date",
+            "original_value": "27 மே 2041",
+            "canonical_value": "27 மே 2041",
+            "start": 32,
+            "end": 42
+          }
+        ],
+        "may_approve": false,
+        "may_bypass_partial_gate": false
+      },
+      "why": "The canonical quote must retain its original NBSP. Recover two literal value spans without transliteration."
+    },
+    {
+      "id": "F3-EN03",
+      "language": "en",
+      "design": "competing owned amounts with no currency symbol",
+      "page": {
+        "document_id": "invented-source-F3-EN03",
+        "revision_id": "stable-53",
+        "physical_page": 7,
+        "page_number": 7,
+        "text_sha256": "8caab69db52aaa944a0cfd60dfae642540d765dbfc67e111f8eac2a620801b9a",
+        "text": "Ticket J44: Amount: 182.95\nTicket J45: Amount: 201.72",
+        "extraction_status": "extracted_unverified"
+      },
+      "candidate": {
+        "document_id": "invented-source-F3-EN03",
+        "revision_id": "stable-53",
+        "physical_page": 7,
+        "page_number": 7,
+        "text_sha256": "8caab69db52aaa944a0cfd60dfae642540d765dbfc67e111f8eac2a620801b9a",
+        "quote": "Ticket J44: Amount: 182.95 Ticket J45: Amount: 201.72",
+        "exact_quote": "Ticket J44: Amount: 182.95 Ticket J45: Amount: 201.72",
+        "extracted_statement": "Ticket J44: Amount: 182.95 Ticket J45: Amount: 201.72",
+        "attributes": {
+          "amount": "201.72"
+        },
+        "subject": "existing opaque subject",
+        "predicate": "existing opaque predicate",
+        "object": "existing opaque object",
+        "attribution": "existing opaque attribution"
+      },
+      "expected": {
+        "anchor_only": {
+          "status": "recover_exact",
+          "anchor": {
+            "original_canonical_quote": "Ticket J44: Amount: 182.95\nTicket J45: Amount: 201.72",
+            "start": 0,
+            "end": 53
+          },
+          "context_only": true,
+          "inherited_exact_anchor": false
+        },
+        "typed_only": [],
+        "combined": [],
+        "may_approve": false,
+        "may_bypass_partial_gate": false
+      },
+      "why": "Unique recovered quote remains usable as context, but an amount chosen from two owner rows cannot inherit a merged owner."
+    },
+    {
+      "id": "F3-EN04",
+      "language": "en",
+      "design": "repeated person in independently scoped quote A",
+      "page": {
+        "document_id": "invented-shared-page-f3",
+        "revision_id": "stable-53",
+        "physical_page": 7,
+        "page_number": 7,
+        "text_sha256": "575cc548df5476fc3c266e18ffa5166c6ff4a8e1a44d6b512d2befcae5d0f225",
+        "text": "Red book\nRecord F33: Tamsin Vale, reviewer.\nRecord F89: Tamsin Vale, recorder.\nEnd.",
+        "extraction_status": "extracted_unverified"
+      },
+      "candidate": {
+        "document_id": "invented-shared-page-f3",
+        "revision_id": "stable-53",
+        "physical_page": 7,
+        "page_number": 7,
+        "text_sha256": "575cc548df5476fc3c266e18ffa5166c6ff4a8e1a44d6b512d2befcae5d0f225",
+        "quote": "Record F33: Tamsin Vale, reviewer.",
+        "exact_quote": "Record F33: Tamsin Vale, reviewer.",
+        "extracted_statement": "Record F33: Tamsin Vale, reviewer.",
+        "attributes": {
+          "name": "Tamsin Vale",
+          "role": "reviewer"
+        },
+        "subject": "existing opaque subject",
+        "predicate": "existing opaque predicate",
+        "object": "existing opaque object",
+        "attribution": "existing opaque attribution"
+      },
+      "expected": {
+        "anchor_only": {
+          "status": "existing_exact",
+          "anchor": {
+            "original_canonical_quote": "Record F33: Tamsin Vale, reviewer.",
+            "start": 9,
+            "end": 43
+          },
+          "context_only": false,
+          "inherited_exact_anchor": false
+        },
+        "typed_only": [
+          {
+            "attribute": "name",
+            "original_value": "Tamsin Vale",
+            "canonical_value": "Tamsin Vale",
+            "start": 21,
+            "end": 32
+          },
+          {
+            "attribute": "role",
+            "original_value": "reviewer",
+            "canonical_value": "reviewer",
+            "start": 34,
+            "end": 42
+          }
+        ],
+        "combined": [
+          {
+            "attribute": "name",
+            "original_value": "Tamsin Vale",
+            "canonical_value": "Tamsin Vale",
+            "start": 21,
+            "end": 32
+          },
+          {
+            "attribute": "role",
+            "original_value": "reviewer",
+            "canonical_value": "reviewer",
+            "start": 34,
+            "end": 42
+          }
+        ],
+        "may_approve": false,
+        "may_bypass_partial_gate": false
+      },
+      "why": "Same name occurs twice on the same revision/page, but distinct surrounding quotes give independent absolute offsets."
+    },
+    {
+      "id": "F3-EN05",
+      "language": "en",
+      "design": "repeated person in independently scoped quote B",
+      "page": {
+        "document_id": "invented-shared-page-f3",
+        "revision_id": "stable-53",
+        "physical_page": 7,
+        "page_number": 7,
+        "text_sha256": "575cc548df5476fc3c266e18ffa5166c6ff4a8e1a44d6b512d2befcae5d0f225",
+        "text": "Red book\nRecord F33: Tamsin Vale, reviewer.\nRecord F89: Tamsin Vale, recorder.\nEnd.",
+        "extraction_status": "extracted_unverified"
+      },
+      "candidate": {
+        "document_id": "invented-shared-page-f3",
+        "revision_id": "stable-53",
+        "physical_page": 7,
+        "page_number": 7,
+        "text_sha256": "575cc548df5476fc3c266e18ffa5166c6ff4a8e1a44d6b512d2befcae5d0f225",
+        "quote": "Record F89: Tamsin Vale, recorder.",
+        "exact_quote": "Record F89: Tamsin Vale, recorder.",
+        "extracted_statement": "Record F89: Tamsin Vale, recorder.",
+        "attributes": {
+          "name": "Tamsin Vale",
+          "role": "recorder"
+        },
+        "subject": "existing opaque subject",
+        "predicate": "existing opaque predicate",
+        "object": "existing opaque object",
+        "attribution": "existing opaque attribution"
+      },
+      "expected": {
+        "anchor_only": {
+          "status": "existing_exact",
+          "anchor": {
+            "original_canonical_quote": "Record F89: Tamsin Vale, recorder.",
+            "start": 44,
+            "end": 78
+          },
+          "context_only": false,
+          "inherited_exact_anchor": false
+        },
+        "typed_only": [
+          {
+            "attribute": "name",
+            "original_value": "Tamsin Vale",
+            "canonical_value": "Tamsin Vale",
+            "start": 56,
+            "end": 67
+          },
+          {
+            "attribute": "role",
+            "original_value": "recorder",
+            "canonical_value": "recorder",
+            "start": 69,
+            "end": 77
+          }
+        ],
+        "combined": [
+          {
+            "attribute": "name",
+            "original_value": "Tamsin Vale",
+            "canonical_value": "Tamsin Vale",
+            "start": 56,
+            "end": 67
+          },
+          {
+            "attribute": "role",
+            "original_value": "recorder",
+            "canonical_value": "recorder",
+            "start": 69,
+            "end": 77
+          }
+        ],
+        "may_approve": false,
+        "may_bypass_partial_gate": false
+      },
+      "why": "Keep both occurrences as spans, not one resolved entity."
+    },
+    {
+      "id": "F3-TA03",
+      "language": "ta",
+      "design": "neighbor field cannot supply a withheld typed value",
+      "page": {
+        "document_id": "invented-source-F3-TA03",
+        "revision_id": "stable-53",
+        "physical_page": 7,
+        "page_number": 7,
+        "text_sha256": "f08dcf0ac0189d8fe50bdff024e9ce03aa41c25a6490b14000f2b6e622cb0a27",
+        "text": "பதிவு எச்12; அளவு: ௫ தட்டுகள்.\nபதிவு எச்13; அளவு: ௨ தட்டுகள்.",
+        "extraction_status": "extracted_unverified"
+      },
+      "candidate": {
+        "document_id": "invented-source-F3-TA03",
+        "revision_id": "stable-53",
+        "physical_page": 7,
+        "page_number": 7,
+        "text_sha256": "f08dcf0ac0189d8fe50bdff024e9ce03aa41c25a6490b14000f2b6e622cb0a27",
+        "quote": "பதிவு எச்12; அளவு: ௫ தட்டுகள்.",
+        "exact_quote": "பதிவு எச்12; அளவு: ௫ தட்டுகள்.",
+        "extracted_statement": "பதிவு எச்12; அளவு: ௫ தட்டுகள்.",
+        "attributes": {
+          "quantity": "௨ தட்டுகள்"
+        },
+        "subject": "existing opaque subject",
+        "predicate": "existing opaque predicate",
+        "object": "existing opaque object",
+        "attribution": "existing opaque attribution"
+      },
+      "expected": {
+        "anchor_only": {
+          "status": "existing_exact",
+          "anchor": {
+            "original_canonical_quote": "பதிவு எச்12; அளவு: ௫ தட்டுகள்.",
+            "start": 0,
+            "end": 30
+          },
+          "context_only": true,
+          "inherited_exact_anchor": false
+        },
+        "typed_only": [],
+        "combined": [],
+        "may_approve": false,
+        "may_bypass_partial_gate": false
+      },
+      "why": "The record-selected context is exact. The supplied typed quantity belongs to a different physical slice."
+    }
+  ]
+}

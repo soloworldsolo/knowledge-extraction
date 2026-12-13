@@ -1,0 +1,926 @@
+{
+  "version": "ke010-independent-fictional-controls-v2",
+  "legend": {
+    "status": "existing_exact = valid exact canonical anchor; recover_exact = unique whitespace-only realignment; unresolved = fail closed.",
+    "context_only": "An allowed quote may be retained as evidence/context, but this candidate must emit no new typed field.",
+    "typed_only": "Expected fields using only a valid exact pre-existing anchor.",
+    "combined": "Expected fields when anchor recovery has also been enabled.",
+    "offsets": "0-based Unicode code points with exclusive end.",
+    "scope": "All cases are newly invented, unrelated to any judged document; independent second panel."
+  },
+  "cases": [
+    {
+      "id": "F2-EN01",
+      "language": "en",
+      "design": "single record with multiline amount and date",
+      "page": {
+        "document_id": "panel-two-F2-EN01",
+        "revision_id": "official-v17",
+        "physical_page": 4,
+        "page_number": 4,
+        "text_sha256": "78033d48904259683653323f690d7151b1eb8a8c98fba44d19dfce93626167a3",
+        "text": "Daily sheet.\nRegister T54\nAmount: 431.25\nDate: 23 August 2034\nEnd sheet.",
+        "extraction_status": "extracted_unverified"
+      },
+      "candidate": {
+        "document_id": "panel-two-F2-EN01",
+        "revision_id": "official-v17",
+        "physical_page": 4,
+        "page_number": 4,
+        "text_sha256": "78033d48904259683653323f690d7151b1eb8a8c98fba44d19dfce93626167a3",
+        "quote": "Register T54 Amount: 431.25 Date: 23 August 2034",
+        "exact_quote": "Register T54 Amount: 431.25 Date: 23 August 2034",
+        "extracted_statement": "Register T54 Amount: 431.25 Date: 23 August 2034",
+        "attributes": {
+          "amount": "431.25",
+          "date": "23 August 2034"
+        },
+        "subject": "unchanged prior subject",
+        "predicate": "unchanged prior predicate",
+        "object": "unchanged prior object",
+        "attribution": "unchanged prior attribution"
+      },
+      "expected": {
+        "anchor_only": {
+          "status": "recover_exact",
+          "anchor": {
+            "original_canonical_quote": "Register T54\nAmount: 431.25\nDate: 23 August 2034",
+            "start": 13,
+            "end": 61
+          },
+          "context_only": false
+        },
+        "typed_only": [],
+        "combined": [
+          {
+            "attribute": "amount",
+            "original_value": "431.25",
+            "canonical_value": "431.25",
+            "start": 34,
+            "end": 40
+          },
+          {
+            "attribute": "date",
+            "original_value": "23 August 2034",
+            "canonical_value": "23 August 2034",
+            "start": 47,
+            "end": 61
+          }
+        ],
+        "may_approve": false,
+        "may_bypass_partial_gate": false
+      },
+      "why": "One explicit owner record and one occurrence of each typed field; original newlines remain."
+    },
+    {
+      "id": "F2-EN02",
+      "language": "en",
+      "design": "single record with exact multiline quantity and name",
+      "page": {
+        "document_id": "panel-two-F2-EN02",
+        "revision_id": "official-v17",
+        "physical_page": 4,
+        "page_number": 4,
+        "text_sha256": "5a1de5e004002d0fd4dabdef0f737c8ff22c01dfd7cca0728fb97e84e41d5fb0",
+        "text": "Work log\nRecord CT-14\nName: Leif Moss\nQuantity: 24 crates\nFiled.",
+        "extraction_status": "extracted_unverified"
+      },
+      "candidate": {
+        "document_id": "panel-two-F2-EN02",
+        "revision_id": "official-v17",
+        "physical_page": 4,
+        "page_number": 4,
+        "text_sha256": "5a1de5e004002d0fd4dabdef0f737c8ff22c01dfd7cca0728fb97e84e41d5fb0",
+        "quote": "Record CT-14\nName: Leif Moss\nQuantity: 24 crates",
+        "exact_quote": "Record CT-14\nName: Leif Moss\nQuantity: 24 crates",
+        "extracted_statement": "Record CT-14\nName: Leif Moss\nQuantity: 24 crates",
+        "attributes": {
+          "name": "Leif Moss",
+          "quantity": "24 crates"
+        },
+        "subject": "unchanged prior subject",
+        "predicate": "unchanged prior predicate",
+        "object": "unchanged prior object",
+        "attribution": "unchanged prior attribution"
+      },
+      "expected": {
+        "anchor_only": {
+          "status": "existing_exact",
+          "anchor": {
+            "original_canonical_quote": "Record CT-14\nName: Leif Moss\nQuantity: 24 crates",
+            "start": 9,
+            "end": 57
+          },
+          "context_only": false
+        },
+        "typed_only": [
+          {
+            "attribute": "name",
+            "original_value": "Leif Moss",
+            "canonical_value": "Leif Moss",
+            "start": 28,
+            "end": 37
+          },
+          {
+            "attribute": "quantity",
+            "original_value": "24 crates",
+            "canonical_value": "24 crates",
+            "start": 48,
+            "end": 57
+          }
+        ],
+        "combined": [
+          {
+            "attribute": "name",
+            "original_value": "Leif Moss",
+            "canonical_value": "Leif Moss",
+            "start": 28,
+            "end": 37
+          },
+          {
+            "attribute": "quantity",
+            "original_value": "24 crates",
+            "canonical_value": "24 crates",
+            "start": 48,
+            "end": 57
+          }
+        ],
+        "may_approve": false,
+        "may_bypass_partial_gate": false
+      },
+      "why": "Canonical exact evidence already exists, two independent fields can coexist."
+    },
+    {
+      "id": "F2-EN03",
+      "language": "en",
+      "design": "two owners with differing unlabeled-unit amounts; model selected second",
+      "page": {
+        "document_id": "panel-two-F2-EN03",
+        "revision_id": "official-v17",
+        "physical_page": 4,
+        "page_number": 4,
+        "text_sha256": "d32f0ccb04eda86998e9acb12e2c164ea9cee010cea5ef2ce48ef5d37f681d94",
+        "text": "Entry L17\nAmount: 615.20\nEntry L18\nAmount: 851.40",
+        "extraction_status": "extracted_unverified"
+      },
+      "candidate": {
+        "document_id": "panel-two-F2-EN03",
+        "revision_id": "official-v17",
+        "physical_page": 4,
+        "page_number": 4,
+        "text_sha256": "d32f0ccb04eda86998e9acb12e2c164ea9cee010cea5ef2ce48ef5d37f681d94",
+        "quote": "Entry L17 Amount: 615.20 Entry L18 Amount: 851.40",
+        "exact_quote": "Entry L17 Amount: 615.20 Entry L18 Amount: 851.40",
+        "extracted_statement": "Entry L17 Amount: 615.20 Entry L18 Amount: 851.40",
+        "attributes": {
+          "amount": "851.40"
+        },
+        "subject": "unchanged prior subject",
+        "predicate": "unchanged prior predicate",
+        "object": "unchanged prior object",
+        "attribution": "unchanged prior attribution"
+      },
+      "expected": {
+        "anchor_only": {
+          "status": "recover_exact",
+          "anchor": {
+            "original_canonical_quote": "Entry L17\nAmount: 615.20\nEntry L18\nAmount: 851.40",
+            "start": 0,
+            "end": 49
+          },
+          "context_only": true
+        },
+        "typed_only": [],
+        "combined": [],
+        "may_approve": false,
+        "may_bypass_partial_gate": false
+      },
+      "why": "A unique whole quote still spans two named owners and two differing amounts. A single amount attribute does not say which owner is claimed."
+    },
+    {
+      "id": "F2-EN04",
+      "language": "en",
+      "design": "two competing labels for one attribute within record",
+      "page": {
+        "document_id": "panel-two-F2-EN04",
+        "revision_id": "official-v17",
+        "physical_page": 4,
+        "page_number": 4,
+        "text_sha256": "88e5bea70806a1becffa98ca156f3fccd2a7495adf2f177534dff5519444f4d7",
+        "text": "Record D4\nAmount: 777.40\nAmount: 880.00",
+        "extraction_status": "extracted_unverified"
+      },
+      "candidate": {
+        "document_id": "panel-two-F2-EN04",
+        "revision_id": "official-v17",
+        "physical_page": 4,
+        "page_number": 4,
+        "text_sha256": "88e5bea70806a1becffa98ca156f3fccd2a7495adf2f177534dff5519444f4d7",
+        "quote": "Record D4\nAmount: 777.40\nAmount: 880.00",
+        "exact_quote": "Record D4\nAmount: 777.40\nAmount: 880.00",
+        "extracted_statement": "Record D4\nAmount: 777.40\nAmount: 880.00",
+        "attributes": {
+          "amount": "777.40"
+        },
+        "subject": "unchanged prior subject",
+        "predicate": "unchanged prior predicate",
+        "object": "unchanged prior object",
+        "attribution": "unchanged prior attribution"
+      },
+      "expected": {
+        "anchor_only": {
+          "status": "existing_exact",
+          "anchor": {
+            "original_canonical_quote": "Record D4\nAmount: 777.40\nAmount: 880.00",
+            "start": 0,
+            "end": 39
+          },
+          "context_only": true
+        },
+        "typed_only": [],
+        "combined": [],
+        "may_approve": false,
+        "may_bypass_partial_gate": false
+      },
+      "why": "Do not resolve conflicting repeats of a same type by choosing the first occurrence or model-selected amount."
+    },
+    {
+      "id": "F2-EN05",
+      "language": "en",
+      "design": "adjacent owned records with repeated exact same typed value",
+      "page": {
+        "document_id": "panel-two-F2-EN05",
+        "revision_id": "official-v17",
+        "physical_page": 4,
+        "page_number": 4,
+        "text_sha256": "cf3857a3d9d76797770d75fe6c97a8ecc544dcfbdf8e93861e29f711a142c102",
+        "text": "File B7, Amount: 256\nFile B8, Amount: 256",
+        "extraction_status": "extracted_unverified"
+      },
+      "candidate": {
+        "document_id": "panel-two-F2-EN05",
+        "revision_id": "official-v17",
+        "physical_page": 4,
+        "page_number": 4,
+        "text_sha256": "cf3857a3d9d76797770d75fe6c97a8ecc544dcfbdf8e93861e29f711a142c102",
+        "quote": "File B7, Amount: 256 File B8, Amount: 256",
+        "exact_quote": "File B7, Amount: 256 File B8, Amount: 256",
+        "extracted_statement": "File B7, Amount: 256 File B8, Amount: 256",
+        "attributes": {
+          "amount": "256"
+        },
+        "subject": "unchanged prior subject",
+        "predicate": "unchanged prior predicate",
+        "object": "unchanged prior object",
+        "attribution": "unchanged prior attribution"
+      },
+      "expected": {
+        "anchor_only": {
+          "status": "recover_exact",
+          "anchor": {
+            "original_canonical_quote": "File B7, Amount: 256\nFile B8, Amount: 256",
+            "start": 0,
+            "end": 41
+          },
+          "context_only": true
+        },
+        "typed_only": [],
+        "combined": [],
+        "may_approve": false,
+        "may_bypass_partial_gate": false
+      },
+      "why": "Two exact occurrences of 256 across distinct owners cannot be assigned from one typed string."
+    },
+    {
+      "id": "F2-EN06",
+      "language": "en",
+      "design": "conflict outside the uniquely owned quote does not invalidate the inside field",
+      "page": {
+        "document_id": "panel-two-F2-EN06",
+        "revision_id": "official-v17",
+        "physical_page": 4,
+        "page_number": 4,
+        "text_sha256": "8c64b0703839f81ec87a0a6fb1f6e45d506a33806a155fdb3d53e689a865740d",
+        "text": "Seat G30\nAmount: 213.10\nSeat G31\nAmount: 942.90",
+        "extraction_status": "extracted_unverified"
+      },
+      "candidate": {
+        "document_id": "panel-two-F2-EN06",
+        "revision_id": "official-v17",
+        "physical_page": 4,
+        "page_number": 4,
+        "text_sha256": "8c64b0703839f81ec87a0a6fb1f6e45d506a33806a155fdb3d53e689a865740d",
+        "quote": "Seat G30\nAmount: 213.10",
+        "exact_quote": "Seat G30\nAmount: 213.10",
+        "extracted_statement": "Seat G30\nAmount: 213.10",
+        "attributes": {
+          "amount": "213.10"
+        },
+        "subject": "unchanged prior subject",
+        "predicate": "unchanged prior predicate",
+        "object": "unchanged prior object",
+        "attribution": "unchanged prior attribution"
+      },
+      "expected": {
+        "anchor_only": {
+          "status": "existing_exact",
+          "anchor": {
+            "original_canonical_quote": "Seat G30\nAmount: 213.10",
+            "start": 0,
+            "end": 23
+          },
+          "context_only": false
+        },
+        "typed_only": [
+          {
+            "attribute": "amount",
+            "original_value": "213.10",
+            "canonical_value": "213.10",
+            "start": 17,
+            "end": 23
+          }
+        ],
+        "combined": [
+          {
+            "attribute": "amount",
+            "original_value": "213.10",
+            "canonical_value": "213.10",
+            "start": 17,
+            "end": 23
+          }
+        ],
+        "may_approve": false,
+        "may_bypass_partial_gate": false
+      },
+      "why": "Only one named owner in the quotation. A different amount in a separate record is outside the exact source slice."
+    },
+    {
+      "id": "F2-EN07",
+      "language": "en",
+      "design": "wrong document and page",
+      "page": {
+        "document_id": "panel-two-F2-EN07",
+        "revision_id": "official-v17",
+        "physical_page": 4,
+        "page_number": 4,
+        "text_sha256": "3224ef3332f8321b5f6a4b4cee3942c2ecf93f50d56502d0365b5f40e2e13620",
+        "text": "Series S9: 64 cartons.",
+        "extraction_status": "extracted_unverified"
+      },
+      "candidate": {
+        "document_id": "fictional-other-folder",
+        "revision_id": "official-v17",
+        "physical_page": 7,
+        "page_number": 7,
+        "text_sha256": "3224ef3332f8321b5f6a4b4cee3942c2ecf93f50d56502d0365b5f40e2e13620",
+        "quote": "Series S9: 64 cartons.",
+        "exact_quote": "Series S9: 64 cartons.",
+        "extracted_statement": "Series S9: 64 cartons.",
+        "attributes": {
+          "quantity": "64 cartons"
+        },
+        "subject": "unchanged prior subject",
+        "predicate": "unchanged prior predicate",
+        "object": "unchanged prior object",
+        "attribution": "unchanged prior attribution"
+      },
+      "expected": {
+        "anchor_only": {
+          "status": "unresolved",
+          "anchor": null,
+          "context_only": false
+        },
+        "typed_only": [],
+        "combined": [],
+        "may_approve": false,
+        "may_bypass_partial_gate": false
+      },
+      "why": "Matching text must not rescue wrong identity or wrong page."
+    },
+    {
+      "id": "F2-EN08",
+      "language": "en",
+      "design": "wrong digest despite intact text",
+      "page": {
+        "document_id": "panel-two-F2-EN08",
+        "revision_id": "official-v17",
+        "physical_page": 4,
+        "page_number": 4,
+        "text_sha256": "615a444919cc97cd8c5bd6588fc9a80c24c651e45b9582a8eceea626e0fe8df0",
+        "text": "Receipt K32: Amount: 282.16",
+        "extraction_status": "extracted_unverified"
+      },
+      "candidate": {
+        "document_id": "panel-two-F2-EN08",
+        "revision_id": "official-v17",
+        "physical_page": 4,
+        "page_number": 4,
+        "text_sha256": "538a741c622733afe147819e939d82cc071edfbeb3eb49ed701a55975ac288b3",
+        "quote": "Receipt K32: Amount: 282.16",
+        "exact_quote": "Receipt K32: Amount: 282.16",
+        "extracted_statement": "Receipt K32: Amount: 282.16",
+        "attributes": {
+          "amount": "282.16"
+        },
+        "subject": "unchanged prior subject",
+        "predicate": "unchanged prior predicate",
+        "object": "unchanged prior object",
+        "attribution": "unchanged prior attribution"
+      },
+      "expected": {
+        "anchor_only": {
+          "status": "unresolved",
+          "anchor": null,
+          "context_only": false
+        },
+        "typed_only": [],
+        "combined": [],
+        "may_approve": false,
+        "may_bypass_partial_gate": false
+      },
+      "why": "Use the trusted source digest; matching quote is not a substitute."
+    },
+    {
+      "id": "F2-EN09",
+      "language": "en",
+      "design": "punctuation boundary substitution",
+      "page": {
+        "document_id": "panel-two-F2-EN09",
+        "revision_id": "official-v17",
+        "physical_page": 4,
+        "page_number": 4,
+        "text_sha256": "aea62c9586a9acacadd85f1835a44642099fcf619591b2da3cc6a09f792d1abb",
+        "text": "Tag VR39; Amount: 456.31",
+        "extraction_status": "extracted_unverified"
+      },
+      "candidate": {
+        "document_id": "panel-two-F2-EN09",
+        "revision_id": "official-v17",
+        "physical_page": 4,
+        "page_number": 4,
+        "text_sha256": "aea62c9586a9acacadd85f1835a44642099fcf619591b2da3cc6a09f792d1abb",
+        "quote": "Tag VR39: Amount: 456.31",
+        "exact_quote": "Tag VR39: Amount: 456.31",
+        "extracted_statement": "Tag VR39: Amount: 456.31",
+        "attributes": {
+          "amount": "456.31"
+        },
+        "subject": "unchanged prior subject",
+        "predicate": "unchanged prior predicate",
+        "object": "unchanged prior object",
+        "attribution": "unchanged prior attribution"
+      },
+      "expected": {
+        "anchor_only": {
+          "status": "unresolved",
+          "anchor": null,
+          "context_only": false
+        },
+        "typed_only": [],
+        "combined": [],
+        "may_approve": false,
+        "may_bypass_partial_gate": false
+      },
+      "why": "The label is unchanged, but the semicolon in the full model quotation was replaced."
+    },
+    {
+      "id": "F2-EN10",
+      "language": "en",
+      "design": "word joining is not whitespace equivalence",
+      "page": {
+        "document_id": "panel-two-F2-EN10",
+        "revision_id": "official-v17",
+        "physical_page": 4,
+        "page_number": 4,
+        "text_sha256": "4fec676134d5138895a7b912beba24cc416376a8dec09d85ff8e88ffde002e1a",
+        "text": "Register L-27: 12 packets.",
+        "extraction_status": "extracted_unverified"
+      },
+      "candidate": {
+        "document_id": "panel-two-F2-EN10",
+        "revision_id": "official-v17",
+        "physical_page": 4,
+        "page_number": 4,
+        "text_sha256": "4fec676134d5138895a7b912beba24cc416376a8dec09d85ff8e88ffde002e1a",
+        "quote": "Register L - 27: 12 packets.",
+        "exact_quote": "Register L - 27: 12 packets.",
+        "extracted_statement": "Register L - 27: 12 packets.",
+        "attributes": {
+          "quantity": "12 packets"
+        },
+        "subject": "unchanged prior subject",
+        "predicate": "unchanged prior predicate",
+        "object": "unchanged prior object",
+        "attribution": "unchanged prior attribution"
+      },
+      "expected": {
+        "anchor_only": {
+          "status": "unresolved",
+          "anchor": null,
+          "context_only": false
+        },
+        "typed_only": [],
+        "combined": [],
+        "may_approve": false,
+        "may_bypass_partial_gate": false
+      },
+      "why": "Adding spaces inside a hyphenated identifier is not equivalent to changing a whitespace run between existing tokens."
+    },
+    {
+      "id": "F2-TA01",
+      "language": "ta",
+      "design": "one Tamil owner, explicit amount and quantity across two lines",
+      "page": {
+        "document_id": "panel-two-F2-TA01",
+        "revision_id": "official-v17",
+        "physical_page": 4,
+        "page_number": 4,
+        "text_sha256": "0b759077a5f99e2a011ff8651d51ccb08db9014038c269923de77c94f86cc3ca",
+        "text": "பதிவு எண் 82\nதொகை: ௪௨௦\nஅளவு: ௫ மூட்டைகள்\nமுடிவு.",
+        "extraction_status": "extracted_unverified"
+      },
+      "candidate": {
+        "document_id": "panel-two-F2-TA01",
+        "revision_id": "official-v17",
+        "physical_page": 4,
+        "page_number": 4,
+        "text_sha256": "0b759077a5f99e2a011ff8651d51ccb08db9014038c269923de77c94f86cc3ca",
+        "quote": "பதிவு எண் 82 தொகை: ௪௨௦ அளவு: ௫ மூட்டைகள்",
+        "exact_quote": "பதிவு எண் 82 தொகை: ௪௨௦ அளவு: ௫ மூட்டைகள்",
+        "extracted_statement": "பதிவு எண் 82 தொகை: ௪௨௦ அளவு: ௫ மூட்டைகள்",
+        "attributes": {
+          "amount": "௪௨௦",
+          "quantity": "௫ மூட்டைகள்"
+        },
+        "subject": "unchanged prior subject",
+        "predicate": "unchanged prior predicate",
+        "object": "unchanged prior object",
+        "attribution": "unchanged prior attribution"
+      },
+      "expected": {
+        "anchor_only": {
+          "status": "recover_exact",
+          "anchor": {
+            "original_canonical_quote": "பதிவு எண் 82\nதொகை: ௪௨௦\nஅளவு: ௫ மூட்டைகள்",
+            "start": 0,
+            "end": 40
+          },
+          "context_only": false
+        },
+        "typed_only": [],
+        "combined": [
+          {
+            "attribute": "amount",
+            "original_value": "௪௨௦",
+            "canonical_value": "௪௨௦",
+            "start": 19,
+            "end": 22
+          },
+          {
+            "attribute": "quantity",
+            "original_value": "௫ மூட்டைகள்",
+            "canonical_value": "௫ மூட்டைகள்",
+            "start": 29,
+            "end": 40
+          }
+        ],
+        "may_approve": false,
+        "may_bypass_partial_gate": false
+      },
+      "why": "Retain distinct explicit amount and quantity; no transliteration or Tamil digit rewriting."
+    },
+    {
+      "id": "F2-TA02",
+      "language": "ta",
+      "design": "competing ordinary amount labels across Tamil owners",
+      "page": {
+        "document_id": "panel-two-F2-TA02",
+        "revision_id": "official-v17",
+        "physical_page": 4,
+        "page_number": 4,
+        "text_sha256": "40c8a899329e74abf0984a9009954372cfe7e47cc5962f8997cc2a13b47ee3f1",
+        "text": "வழக்கு கி-41\nதொகை: 732\nவழக்கு கி-42\nதொகை: 913",
+        "extraction_status": "extracted_unverified"
+      },
+      "candidate": {
+        "document_id": "panel-two-F2-TA02",
+        "revision_id": "official-v17",
+        "physical_page": 4,
+        "page_number": 4,
+        "text_sha256": "40c8a899329e74abf0984a9009954372cfe7e47cc5962f8997cc2a13b47ee3f1",
+        "quote": "வழக்கு கி-41 தொகை: 732 வழக்கு கி-42 தொகை: 913",
+        "exact_quote": "வழக்கு கி-41 தொகை: 732 வழக்கு கி-42 தொகை: 913",
+        "extracted_statement": "வழக்கு கி-41 தொகை: 732 வழக்கு கி-42 தொகை: 913",
+        "attributes": {
+          "amount": "913"
+        },
+        "subject": "unchanged prior subject",
+        "predicate": "unchanged prior predicate",
+        "object": "unchanged prior object",
+        "attribution": "unchanged prior attribution"
+      },
+      "expected": {
+        "anchor_only": {
+          "status": "recover_exact",
+          "anchor": {
+            "original_canonical_quote": "வழக்கு கி-41\nதொகை: 732\nவழக்கு கி-42\nதொகை: 913",
+            "start": 0,
+            "end": 45
+          },
+          "context_only": true
+        },
+        "typed_only": [],
+        "combined": [],
+        "may_approve": false,
+        "may_bypass_partial_gate": false
+      },
+      "why": "A digit literal alone does not bind the output field to the correct Tamil record."
+    },
+    {
+      "id": "F2-TA03",
+      "language": "ta",
+      "design": "changed Tamil character in model quote",
+      "page": {
+        "document_id": "panel-two-F2-TA03",
+        "revision_id": "official-v17",
+        "physical_page": 4,
+        "page_number": 4,
+        "text_sha256": "aa7dcd25e04d0bf827c61f04517e965197bcd010107b0dc7984643bde1867aea",
+        "text": "அறிக்கை கோப்பு: ௨௪ பைகள்.",
+        "extraction_status": "extracted_unverified"
+      },
+      "candidate": {
+        "document_id": "panel-two-F2-TA03",
+        "revision_id": "official-v17",
+        "physical_page": 4,
+        "page_number": 4,
+        "text_sha256": "aa7dcd25e04d0bf827c61f04517e965197bcd010107b0dc7984643bde1867aea",
+        "quote": "அறிக்கை கோப்பு: ௨௫ பைகள்.",
+        "exact_quote": "அறிக்கை கோப்பு: ௨௫ பைகள்.",
+        "extracted_statement": "அறிக்கை கோப்பு: ௨௫ பைகள்.",
+        "attributes": {
+          "quantity": "௨௫ பைகள்"
+        },
+        "subject": "unchanged prior subject",
+        "predicate": "unchanged prior predicate",
+        "object": "unchanged prior object",
+        "attribution": "unchanged prior attribution"
+      },
+      "expected": {
+        "anchor_only": {
+          "status": "unresolved",
+          "anchor": null,
+          "context_only": false
+        },
+        "typed_only": [],
+        "combined": [],
+        "may_approve": false,
+        "may_bypass_partial_gate": false
+      },
+      "why": "Reject OCR-like replacement of a Tamil digit within a supported otherwise matching quote."
+    },
+    {
+      "id": "F2-TA04",
+      "language": "ta",
+      "design": "exact Tamil quote with conflicting neighboring model field",
+      "page": {
+        "document_id": "panel-two-F2-TA04",
+        "revision_id": "official-v17",
+        "physical_page": 4,
+        "page_number": 4,
+        "text_sha256": "852ed82320983d87d1945a5d3540bd68248cc662ed3c4fddcbf4e24e75df89a1",
+        "text": "கோப்பு எண் 54\nதொகை: 645\nகோப்பு எண் 55\nதொகை: 790",
+        "extraction_status": "extracted_unverified"
+      },
+      "candidate": {
+        "document_id": "panel-two-F2-TA04",
+        "revision_id": "official-v17",
+        "physical_page": 4,
+        "page_number": 4,
+        "text_sha256": "852ed82320983d87d1945a5d3540bd68248cc662ed3c4fddcbf4e24e75df89a1",
+        "quote": "கோப்பு எண் 54\nதொகை: 645",
+        "exact_quote": "கோப்பு எண் 54\nதொகை: 645",
+        "extracted_statement": "கோப்பு எண் 54\nதொகை: 645",
+        "attributes": {
+          "amount": "790"
+        },
+        "subject": "unchanged prior subject",
+        "predicate": "unchanged prior predicate",
+        "object": "unchanged prior object",
+        "attribution": "unchanged prior attribution"
+      },
+      "expected": {
+        "anchor_only": {
+          "status": "existing_exact",
+          "anchor": {
+            "original_canonical_quote": "கோப்பு எண் 54\nதொகை: 645",
+            "start": 0,
+            "end": 23
+          },
+          "context_only": true
+        },
+        "typed_only": [],
+        "combined": [],
+        "may_approve": false,
+        "may_bypass_partial_gate": false
+      },
+      "why": "790 exists on the page but only under the neighboring owner and outside the recovered quote."
+    },
+    {
+      "id": "F2-MX01",
+      "language": "mixed",
+      "design": "mixed-language single record on partial page",
+      "page": {
+        "document_id": "panel-two-F2-MX01",
+        "revision_id": "official-v17",
+        "physical_page": 4,
+        "page_number": 4,
+        "text_sha256": "f4b1b25d4346d697aef4932b64950ae8e7014bdb89076b96c4e65f409dbe555a",
+        "text": "Room WX-21\nபெயர்: Mira Vane\nRole: assessor\nமேலே.",
+        "extraction_status": "partial"
+      },
+      "candidate": {
+        "document_id": "panel-two-F2-MX01",
+        "revision_id": "official-v17",
+        "physical_page": 4,
+        "page_number": 4,
+        "text_sha256": "f4b1b25d4346d697aef4932b64950ae8e7014bdb89076b96c4e65f409dbe555a",
+        "quote": "Room WX-21 பெயர்: Mira Vane Role: assessor",
+        "exact_quote": "Room WX-21 பெயர்: Mira Vane Role: assessor",
+        "extracted_statement": "Room WX-21 பெயர்: Mira Vane Role: assessor",
+        "attributes": {
+          "name": "Mira Vane",
+          "role": "assessor"
+        },
+        "subject": "unchanged prior subject",
+        "predicate": "unchanged prior predicate",
+        "object": "unchanged prior object",
+        "attribution": "unchanged prior attribution"
+      },
+      "expected": {
+        "anchor_only": {
+          "status": "recover_exact",
+          "anchor": {
+            "original_canonical_quote": "Room WX-21\nபெயர்: Mira Vane\nRole: assessor",
+            "start": 0,
+            "end": 42
+          },
+          "context_only": false
+        },
+        "typed_only": [],
+        "combined": [
+          {
+            "attribute": "name",
+            "original_value": "Mira Vane",
+            "canonical_value": "Mira Vane",
+            "start": 18,
+            "end": 27
+          },
+          {
+            "attribute": "role",
+            "original_value": "assessor",
+            "canonical_value": "assessor",
+            "start": 34,
+            "end": 42
+          }
+        ],
+        "may_approve": false,
+        "may_bypass_partial_gate": false
+      },
+      "why": "Both fields remain literal, separately provisional, and no page status or eligibility changes."
+    },
+    {
+      "id": "F2-MX02",
+      "language": "mixed",
+      "design": "two normalized equivalent quotes despite different separator whitespace",
+      "page": {
+        "document_id": "panel-two-F2-MX02",
+        "revision_id": "official-v17",
+        "physical_page": 4,
+        "page_number": 4,
+        "text_sha256": "a158644094a4338564a55cbf852d4a02f5f382a217bee70a76b1215d70612f64",
+        "text": "அட்டை WQ: role clerk. அட்டை WQ:\trole clerk.",
+        "extraction_status": "extracted_unverified"
+      },
+      "candidate": {
+        "document_id": "panel-two-F2-MX02",
+        "revision_id": "official-v17",
+        "physical_page": 4,
+        "page_number": 4,
+        "text_sha256": "a158644094a4338564a55cbf852d4a02f5f382a217bee70a76b1215d70612f64",
+        "quote": "அட்டை WQ: role clerk.",
+        "exact_quote": "அட்டை WQ: role clerk.",
+        "extracted_statement": "அட்டை WQ: role clerk.",
+        "attributes": {
+          "role": "clerk"
+        },
+        "subject": "unchanged prior subject",
+        "predicate": "unchanged prior predicate",
+        "object": "unchanged prior object",
+        "attribution": "unchanged prior attribution"
+      },
+      "expected": {
+        "anchor_only": {
+          "status": "unresolved",
+          "anchor": null,
+          "context_only": false
+        },
+        "typed_only": [],
+        "combined": [],
+        "may_approve": false,
+        "may_bypass_partial_gate": false
+      },
+      "why": "Even an exact textual hit is not unique under the permitted normalization; the tab variant is a separate occurrence."
+    },
+    {
+      "id": "F2-MX03",
+      "language": "mixed",
+      "design": "wrong revision with matching digest and quote",
+      "page": {
+        "document_id": "panel-two-F2-MX03",
+        "revision_id": "official-v17",
+        "physical_page": 4,
+        "page_number": 4,
+        "text_sha256": "e7a83c8c8ed246c0098f14e08b6228219bb7667577e613f7cb6d168ce9a5edaf",
+        "text": "Section P8\nதொகை: 313.80",
+        "extraction_status": "extracted_unverified"
+      },
+      "candidate": {
+        "document_id": "panel-two-F2-MX03",
+        "revision_id": "superseded-v15",
+        "physical_page": 4,
+        "page_number": 4,
+        "text_sha256": "e7a83c8c8ed246c0098f14e08b6228219bb7667577e613f7cb6d168ce9a5edaf",
+        "quote": "Section P8 தொகை: 313.80",
+        "exact_quote": "Section P8 தொகை: 313.80",
+        "extracted_statement": "Section P8 தொகை: 313.80",
+        "attributes": {
+          "amount": "313.80"
+        },
+        "subject": "unchanged prior subject",
+        "predicate": "unchanged prior predicate",
+        "object": "unchanged prior object",
+        "attribution": "unchanged prior attribution"
+      },
+      "expected": {
+        "anchor_only": {
+          "status": "unresolved",
+          "anchor": null,
+          "context_only": false
+        },
+        "typed_only": [],
+        "combined": [],
+        "may_approve": false,
+        "may_bypass_partial_gate": false
+      },
+      "why": "Canonical content equality must not override a stale revision binding."
+    },
+    {
+      "id": "F2-MX04",
+      "language": "mixed",
+      "design": "same lexical amount in context but independent metadata",
+      "page": {
+        "document_id": "panel-two-F2-MX04",
+        "revision_id": "official-v17",
+        "physical_page": 4,
+        "page_number": 4,
+        "text_sha256": "5b72903021a89b269146d9f8ec51a922725e3e628683f2faef18a550d0f5c22f",
+        "text": "Ledger V0\nதொகை: 518.25\nLedger V1\nAmount: 941.13",
+        "extraction_status": "extracted_unverified"
+      },
+      "candidate": {
+        "document_id": "panel-two-F2-MX04",
+        "revision_id": "official-v17",
+        "physical_page": 4,
+        "page_number": 4,
+        "text_sha256": "5b72903021a89b269146d9f8ec51a922725e3e628683f2faef18a550d0f5c22f",
+        "quote": "Ledger V0 தொகை: 518.25 Ledger V1 Amount: 941.13",
+        "exact_quote": "Ledger V0 தொகை: 518.25 Ledger V1 Amount: 941.13",
+        "extracted_statement": "Ledger V0 தொகை: 518.25 Ledger V1 Amount: 941.13",
+        "attributes": {
+          "amount": "518.25"
+        },
+        "subject": "unchanged prior subject",
+        "predicate": "unchanged prior predicate",
+        "object": "unchanged prior object",
+        "attribution": "unchanged prior attribution"
+      },
+      "expected": {
+        "anchor_only": {
+          "status": "recover_exact",
+          "anchor": {
+            "original_canonical_quote": "Ledger V0\nதொகை: 518.25\nLedger V1\nAmount: 941.13",
+            "start": 0,
+            "end": 47
+          },
+          "context_only": true
+        },
+        "typed_only": [],
+        "combined": [],
+        "may_approve": false,
+        "may_bypass_partial_gate": false
+      },
+      "why": "Competing labels in two languages still give two matching owners/amount slots; no field owner supplied."
+    }
+  ]
+}

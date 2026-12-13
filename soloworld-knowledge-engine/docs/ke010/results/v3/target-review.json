@@ -1,0 +1,46 @@
+{
+  "delta_by_scoring": {
+    "normalized_value": {
+      "newly_matched": 44,
+      "original_matches_lost": 0,
+      "original_matches_retained": 135
+    },
+    "strict_quote_and_value": {
+      "newly_matched": 1,
+      "original_matches_lost": 0,
+      "original_matches_retained": 31
+    },
+    "strict_value": {
+      "newly_matched": 40,
+      "original_matches_lost": 0,
+      "original_matches_retained": 115
+    }
+  },
+  "groups": {
+    "anchor": {
+      "diagnostic_recovered": 30,
+      "investigated": 48,
+      "strict_recovered": 26,
+      "unrecovered_reasons": {
+        "canonical_quote_recovered": 2,
+        "competing_record_or_actor": 16
+      }
+    },
+    "nonrecoverable_anchor": {
+      "diagnostic_recovered": 0,
+      "investigated": 2,
+      "strict_recovered": 0,
+      "unrecovered_reasons": {
+        "anchor_ambiguous_or_not_literal": 2
+      }
+    },
+    "typed": {
+      "diagnostic_recovered": 10,
+      "investigated": 13,
+      "strict_recovered": 10,
+      "unrecovered_reasons": {
+        "no_qualifying_typed_category_or_value": 3
+      }
+    }
+  }
+}

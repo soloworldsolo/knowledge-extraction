@@ -1,0 +1,73 @@
+{
+  "by_category": {
+    "action": {
+      "footer_adjacent_text_missing": 1,
+      "furniture_same_line_and_geometry": 6,
+      "list_marker_inserted_at_wrap": 1,
+      "same_alphanumeric_sequence_changed_representation": 4
+    },
+    "current_case": {
+      "furniture_native_label_confirmed": 1,
+      "furniture_same_line_and_geometry": 26
+    },
+    "date": {
+      "footer_date_missing_near_value_is_other_role": 1,
+      "furniture_same_line_and_geometry": 20
+    },
+    "exhibit_document": {
+      "same_alphanumeric_sequence_changed_representation": 1
+    },
+    "location": {
+      "same_alphanumeric_sequence_changed_representation": 1
+    },
+    "organization": {
+      "same_alphanumeric_sequence_changed_representation": 3
+    },
+    "person": {
+      "same_alphanumeric_sequence_changed_representation": 1
+    },
+    "police_station": {
+      "html_escape_representation": 1
+    },
+    "precedent": {
+      "same_alphanumeric_sequence_changed_representation": 1
+    },
+    "statement": {
+      "same_alphanumeric_sequence_changed_representation": 4
+    },
+    "time": {
+      "furniture_native_label_confirmed": 1,
+      "furniture_same_line_and_geometry": 20
+    }
+  },
+  "defect_evidence": {
+    "footer_adjacent_text_missing": 1,
+    "footer_date_missing_near_value_is_other_role": 1,
+    "furniture_native_label_confirmed": 2,
+    "furniture_same_line_and_geometry": 72,
+    "html_escape_representation": 1,
+    "list_marker_inserted_at_wrap": 1,
+    "same_alphanumeric_sequence_changed_representation": 15
+  },
+  "frozen_reference_count": 1000,
+  "missing_same_page_canonical_literal": 93,
+  "new_model_inference_calls": 0,
+  "physical_pages": 22,
+  "same_page_absence_summary": {
+    "cross_line_counterparts_with_same_alphanumeric_sequence": 2,
+    "independent_character_substitution_or_ocr_defect_confirmed": 0,
+    "near_value_only_in_distinct_role_or_nonfooter_occurrence": 3,
+    "no_faithful_same_role_counterpart": 76,
+    "retained_with_serialization_difference": 17,
+    "token_reorder_confirmed": 0
+  },
+  "source_receipts": {
+    "archived_read_only_page_replays_exact": 22,
+    "canonical_page_hashes_verified": 22,
+    "conversion_error_pages": 0,
+    "flagged_redaction_pages": 0,
+    "geometry_page_text_reconstruction_exact": 22,
+    "matched_ke009_missing_ids": 93,
+    "recorded_extractor": "Docling 2.112.0"
+  }
+}

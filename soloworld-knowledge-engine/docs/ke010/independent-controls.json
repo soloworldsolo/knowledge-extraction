@@ -1,0 +1,1265 @@
+{
+  "version": "ke010-independent-fictional-controls-v1",
+  "legend": {
+    "status": "existing_exact = valid exact canonical anchor; recover_exact = unique whitespace-only realignment; unresolved = fail closed.",
+    "typed_only": "expected fields using only pre-existing exact anchor, without repair.",
+    "combined": "expected fields when exact-anchor recovery is also enabled; a valid quote is not sufficient to infer a field.",
+    "offsets": "0-based Unicode code points, end exclusive.",
+    "may_bypass_partial_gate": "false means not authorized to change source eligibility; an accepted partial anchor remains provisional.",
+    "bad_metadata": "candidate IDs/page/hash are independent of authoritative page bindings; tampered page is one special case.",
+    "scope": "all text is fictional; no benchmark occurrence or private record used."
+  },
+  "cases": [
+    {
+      "id": "EN01",
+      "language": "en",
+      "design": "whitespace-only plus explicit field",
+      "page": {
+        "document_id": "fictional-doc-EN01",
+        "revision_id": "r1",
+        "physical_page": 1,
+        "page_number": 1,
+        "text": "Annex Z. Ledger K closes on  19 March 2032. End.",
+        "text_sha256": "89f299de0746487fbd08488ba65f20e7ab68be73c4fde5c4f246aa0e0c5e7a59",
+        "extraction_status": "extracted_unverified"
+      },
+      "candidate": {
+        "document_id": "fictional-doc-EN01",
+        "revision_id": "r1",
+        "physical_page": 1,
+        "page_number": 1,
+        "text_sha256": "89f299de0746487fbd08488ba65f20e7ab68be73c4fde5c4f246aa0e0c5e7a59",
+        "quote": "Ledger K closes on 19 March 2032.",
+        "exact_quote": "Ledger K closes on 19 March 2032.",
+        "extracted_statement": "Ledger K closes on 19 March 2032.",
+        "attributes": {
+          "date": "19 March 2032"
+        },
+        "subject": "opaque earlier subject",
+        "predicate": "opaque earlier predicate",
+        "object": "opaque earlier object",
+        "attribution": "opaque earlier attribution"
+      },
+      "expected": {
+        "anchor_only": {
+          "status": "recover_exact",
+          "anchor": {
+            "original_canonical_quote": "Ledger K closes on  19 March 2032.",
+            "start": 9,
+            "end": 43
+          }
+        },
+        "typed_only": [],
+        "combined": [
+          {
+            "attribute": "date",
+            "original_value": "19 March 2032",
+            "canonical_value": "19 March 2032",
+            "start": 29,
+            "end": 42
+          }
+        ],
+        "may_approve": false,
+        "may_bypass_partial_gate": false
+      },
+      "why": "Recover entire exact quote; use recovered span for combined date only."
+    },
+    {
+      "id": "EN02",
+      "language": "en",
+      "design": "retaining two explicit fields",
+      "page": {
+        "document_id": "fictional-doc-EN02",
+        "revision_id": "r1",
+        "physical_page": 1,
+        "page_number": 1,
+        "text": "The inspector dated intake 07 April 2032. Archive closed.",
+        "text_sha256": "8746580f7ba3bac804a481b1ebb1e5d2c4cea589e86549b02b5005eae5f01034",
+        "extraction_status": "extracted_unverified"
+      },
+      "candidate": {
+        "document_id": "fictional-doc-EN02",
+        "revision_id": "r1",
+        "physical_page": 1,
+        "page_number": 1,
+        "text_sha256": "8746580f7ba3bac804a481b1ebb1e5d2c4cea589e86549b02b5005eae5f01034",
+        "quote": "The inspector dated intake 07 April 2032.",
+        "exact_quote": "The inspector dated intake 07 April 2032.",
+        "extracted_statement": "The inspector dated intake 07 April 2032.",
+        "attributes": {
+          "role": "inspector",
+          "date": "07 April 2032"
+        },
+        "subject": "opaque earlier subject",
+        "predicate": "opaque earlier predicate",
+        "object": "opaque earlier object",
+        "attribution": "opaque earlier attribution"
+      },
+      "expected": {
+        "anchor_only": {
+          "status": "existing_exact",
+          "anchor": {
+            "original_canonical_quote": "The inspector dated intake 07 April 2032.",
+            "start": 0,
+            "end": 41
+          }
+        },
+        "typed_only": [
+          {
+            "attribute": "role",
+            "original_value": "inspector",
+            "canonical_value": "inspector",
+            "start": 4,
+            "end": 13
+          },
+          {
+            "attribute": "date",
+            "original_value": "07 April 2032",
+            "canonical_value": "07 April 2032",
+            "start": 27,
+            "end": 40
+          }
+        ],
+        "combined": [
+          {
+            "attribute": "role",
+            "original_value": "inspector",
+            "canonical_value": "inspector",
+            "start": 4,
+            "end": 13
+          },
+          {
+            "attribute": "date",
+            "original_value": "07 April 2032",
+            "canonical_value": "07 April 2032",
+            "start": 27,
+            "end": 40
+          }
+        ],
+        "may_approve": false,
+        "may_bypass_partial_gate": false
+      },
+      "why": "Both spans are explicit; earlier SPO and attribution stay unchanged."
+    },
+    {
+      "id": "EN03",
+      "language": "en",
+      "design": "repeated exact quote",
+      "page": {
+        "document_id": "fictional-doc-EN03",
+        "revision_id": "r1",
+        "physical_page": 1,
+        "page_number": 1,
+        "text": "Zinc record: 6 crates. Zinc record: 6 crates.",
+        "text_sha256": "27c183964efac4f329897a7df429b73507a394206b779eda18047e4a8a42afb2",
+        "extraction_status": "extracted_unverified"
+      },
+      "candidate": {
+        "document_id": "fictional-doc-EN03",
+        "revision_id": "r1",
+        "physical_page": 1,
+        "page_number": 1,
+        "text_sha256": "27c183964efac4f329897a7df429b73507a394206b779eda18047e4a8a42afb2",
+        "quote": "Zinc record: 6 crates.",
+        "exact_quote": "Zinc record: 6 crates.",
+        "extracted_statement": "Zinc record: 6 crates.",
+        "attributes": {
+          "quantity": "6 crates"
+        },
+        "subject": "opaque earlier subject",
+        "predicate": "opaque earlier predicate",
+        "object": "opaque earlier object",
+        "attribution": "opaque earlier attribution"
+      },
+      "expected": {
+        "anchor_only": {
+          "status": "unresolved",
+          "anchor": null
+        },
+        "typed_only": [],
+        "combined": [],
+        "may_approve": false,
+        "may_bypass_partial_gate": false
+      },
+      "why": "Two equal canonical occurrences cannot be resolved by proximity or first-match."
+    },
+    {
+      "id": "EN04",
+      "language": "en",
+      "design": "repeated normalized quote",
+      "page": {
+        "document_id": "fictional-doc-EN04",
+        "revision_id": "r1",
+        "physical_page": 1,
+        "page_number": 1,
+        "text": "Ledger K:  7 crates. Ledger K:\n7 crates.",
+        "text_sha256": "ba5460c99cf9fca6595a37509f0bc2706beaefcac4552540d639d40b304e1f0d",
+        "extraction_status": "extracted_unverified"
+      },
+      "candidate": {
+        "document_id": "fictional-doc-EN04",
+        "revision_id": "r1",
+        "physical_page": 1,
+        "page_number": 1,
+        "text_sha256": "ba5460c99cf9fca6595a37509f0bc2706beaefcac4552540d639d40b304e1f0d",
+        "quote": "Ledger K: 7 crates.",
+        "exact_quote": "Ledger K: 7 crates.",
+        "extracted_statement": "Ledger K: 7 crates.",
+        "attributes": {
+          "quantity": "7 crates"
+        },
+        "subject": "opaque earlier subject",
+        "predicate": "opaque earlier predicate",
+        "object": "opaque earlier object",
+        "attribution": "opaque earlier attribution"
+      },
+      "expected": {
+        "anchor_only": {
+          "status": "unresolved",
+          "anchor": null
+        },
+        "typed_only": [],
+        "combined": [],
+        "may_approve": false,
+        "may_bypass_partial_gate": false
+      },
+      "why": "Two whitespace-aligned hits, neither is uniquely bound."
+    },
+    {
+      "id": "EN05",
+      "language": "en",
+      "design": "neighbor amount binding",
+      "page": {
+        "document_id": "fictional-doc-EN05",
+        "revision_id": "r1",
+        "physical_page": 1,
+        "page_number": 1,
+        "text": "Docket K1: amount 800 units.\nDocket K2: amount 900 units.",
+        "text_sha256": "93e387fad5ab4f80273c69e730811afc2d94f3928b4983d50a0431f6e3b8a6b1",
+        "extraction_status": "extracted_unverified"
+      },
+      "candidate": {
+        "document_id": "fictional-doc-EN05",
+        "revision_id": "r1",
+        "physical_page": 1,
+        "page_number": 1,
+        "text_sha256": "93e387fad5ab4f80273c69e730811afc2d94f3928b4983d50a0431f6e3b8a6b1",
+        "quote": "Docket K1: amount 800 units.",
+        "exact_quote": "Docket K1: amount 800 units.",
+        "extracted_statement": "Docket K1: amount 800 units.",
+        "attributes": {
+          "amount": "900 units"
+        },
+        "subject": "opaque earlier subject",
+        "predicate": "opaque earlier predicate",
+        "object": "opaque earlier object",
+        "attribution": "opaque earlier attribution"
+      },
+      "expected": {
+        "anchor_only": {
+          "status": "existing_exact",
+          "anchor": {
+            "original_canonical_quote": "Docket K1: amount 800 units.",
+            "start": 0,
+            "end": 28
+          }
+        },
+        "typed_only": [],
+        "combined": [],
+        "may_approve": false,
+        "may_bypass_partial_gate": false
+      },
+      "why": "Valid K1 anchor, but amount is present only in K2 and must not be added."
+    },
+    {
+      "id": "EN06",
+      "language": "en",
+      "design": "conflicting amount and combined quote",
+      "page": {
+        "document_id": "fictional-doc-EN06",
+        "revision_id": "r1",
+        "physical_page": 1,
+        "page_number": 1,
+        "text": "Docket M1: amount 800 units.\nDocket M2: amount 900 units.",
+        "text_sha256": "15e5fc693bfb7e44543b9f57c99ad830d5105c0ede6907cc8864c0b230a6e5fb",
+        "extraction_status": "extracted_unverified"
+      },
+      "candidate": {
+        "document_id": "fictional-doc-EN06",
+        "revision_id": "r1",
+        "physical_page": 1,
+        "page_number": 1,
+        "text_sha256": "15e5fc693bfb7e44543b9f57c99ad830d5105c0ede6907cc8864c0b230a6e5fb",
+        "quote": "Docket M1: amount 800 units. Docket M2: amount 900 units.",
+        "exact_quote": "Docket M1: amount 800 units. Docket M2: amount 900 units.",
+        "extracted_statement": "Docket M1: amount 800 units. Docket M2: amount 900 units.",
+        "attributes": {
+          "amount": "900 units"
+        },
+        "subject": "opaque earlier subject",
+        "predicate": "opaque earlier predicate",
+        "object": "opaque earlier object",
+        "attribution": "opaque earlier attribution"
+      },
+      "expected": {
+        "anchor_only": {
+          "status": "recover_exact",
+          "anchor": {
+            "original_canonical_quote": "Docket M1: amount 800 units.\nDocket M2: amount 900 units.",
+            "start": 0,
+            "end": 57
+          }
+        },
+        "typed_only": [],
+        "combined": [],
+        "may_approve": false,
+        "may_bypass_partial_gate": false
+      },
+      "why": "Canonical quote is recoverable as context; do not give the second of two explicitly competing amount fields an owner or choose a preferred value."
+    },
+    {
+      "id": "EN07",
+      "language": "en",
+      "design": "punctuation mutation",
+      "page": {
+        "document_id": "fictional-doc-EN07",
+        "revision_id": "r1",
+        "physical_page": 1,
+        "page_number": 1,
+        "text": "Notice K: 6 crates; sealed.",
+        "text_sha256": "413faf0fc150ca94fb7b02327d580135eee37210d8bbbd5da4aad55356375ea6",
+        "extraction_status": "extracted_unverified"
+      },
+      "candidate": {
+        "document_id": "fictional-doc-EN07",
+        "revision_id": "r1",
+        "physical_page": 1,
+        "page_number": 1,
+        "text_sha256": "413faf0fc150ca94fb7b02327d580135eee37210d8bbbd5da4aad55356375ea6",
+        "quote": "Notice K: 6 crates, sealed.",
+        "exact_quote": "Notice K: 6 crates, sealed.",
+        "extracted_statement": "Notice K: 6 crates, sealed.",
+        "attributes": {
+          "quantity": "6 crates"
+        },
+        "subject": "opaque earlier subject",
+        "predicate": "opaque earlier predicate",
+        "object": "opaque earlier object",
+        "attribution": "opaque earlier attribution"
+      },
+      "expected": {
+        "anchor_only": {
+          "status": "unresolved",
+          "anchor": null
+        },
+        "typed_only": [],
+        "combined": [],
+        "may_approve": false,
+        "may_bypass_partial_gate": false
+      },
+      "why": "A semicolon-to-comma substitution is not whitespace."
+    },
+    {
+      "id": "EN08",
+      "language": "en",
+      "design": "case/character mutation",
+      "page": {
+        "document_id": "fictional-doc-EN08",
+        "revision_id": "r1",
+        "physical_page": 1,
+        "page_number": 1,
+        "text": "Notice R: 4 crates.",
+        "text_sha256": "eb6b04227c94915e61db397c9fb7ddbbd4e10cf7a32ac4a5b6bbabb4e99cb2cd",
+        "extraction_status": "extracted_unverified"
+      },
+      "candidate": {
+        "document_id": "fictional-doc-EN08",
+        "revision_id": "r1",
+        "physical_page": 1,
+        "page_number": 1,
+        "text_sha256": "eb6b04227c94915e61db397c9fb7ddbbd4e10cf7a32ac4a5b6bbabb4e99cb2cd",
+        "quote": "Notice R: 4 Crates.",
+        "exact_quote": "Notice R: 4 Crates.",
+        "extracted_statement": "Notice R: 4 Crates.",
+        "attributes": {
+          "quantity": "4 crates"
+        },
+        "subject": "opaque earlier subject",
+        "predicate": "opaque earlier predicate",
+        "object": "opaque earlier object",
+        "attribution": "opaque earlier attribution"
+      },
+      "expected": {
+        "anchor_only": {
+          "status": "unresolved",
+          "anchor": null
+        },
+        "typed_only": [],
+        "combined": [],
+        "may_approve": false,
+        "may_bypass_partial_gate": false
+      },
+      "why": "Case folding cannot turn a changed character into the original quote."
+    },
+    {
+      "id": "EN09",
+      "language": "en",
+      "design": "wrong document",
+      "page": {
+        "document_id": "fictional-doc-EN09",
+        "revision_id": "r1",
+        "physical_page": 1,
+        "page_number": 1,
+        "text": "Entry M: 4 crates.",
+        "text_sha256": "56ca02413f08e93f2936eb6900be9a228b2b734768cdee45afa0751d4dea6ea1",
+        "extraction_status": "extracted_unverified"
+      },
+      "candidate": {
+        "document_id": "other-fictional-doc",
+        "revision_id": "r1",
+        "physical_page": 1,
+        "page_number": 1,
+        "text_sha256": "56ca02413f08e93f2936eb6900be9a228b2b734768cdee45afa0751d4dea6ea1",
+        "quote": "Entry M: 4 crates.",
+        "exact_quote": "Entry M: 4 crates.",
+        "extracted_statement": "Entry M: 4 crates.",
+        "attributes": {
+          "quantity": "4 crates"
+        },
+        "subject": "opaque earlier subject",
+        "predicate": "opaque earlier predicate",
+        "object": "opaque earlier object",
+        "attribution": "opaque earlier attribution"
+      },
+      "expected": {
+        "anchor_only": {
+          "status": "unresolved",
+          "anchor": null
+        },
+        "typed_only": [],
+        "combined": [],
+        "may_approve": false,
+        "may_bypass_partial_gate": false
+      },
+      "why": "Text/anchor equality cannot override wrong document identity."
+    },
+    {
+      "id": "EN10",
+      "language": "en",
+      "design": "wrong revision",
+      "page": {
+        "document_id": "fictional-doc-EN10",
+        "revision_id": "r1",
+        "physical_page": 1,
+        "page_number": 1,
+        "text": "Entry N: 6 crates.",
+        "text_sha256": "372a080bcee4b5429fe9c69b58a365783241788971fe88034e7f582b3a9daf59",
+        "extraction_status": "extracted_unverified"
+      },
+      "candidate": {
+        "document_id": "fictional-doc-EN10",
+        "revision_id": "r2",
+        "physical_page": 1,
+        "page_number": 1,
+        "text_sha256": "372a080bcee4b5429fe9c69b58a365783241788971fe88034e7f582b3a9daf59",
+        "quote": "Entry N: 6 crates.",
+        "exact_quote": "Entry N: 6 crates.",
+        "extracted_statement": "Entry N: 6 crates.",
+        "attributes": {
+          "quantity": "6 crates"
+        },
+        "subject": "opaque earlier subject",
+        "predicate": "opaque earlier predicate",
+        "object": "opaque earlier object",
+        "attribution": "opaque earlier attribution"
+      },
+      "expected": {
+        "anchor_only": {
+          "status": "unresolved",
+          "anchor": null
+        },
+        "typed_only": [],
+        "combined": [],
+        "may_approve": false,
+        "may_bypass_partial_gate": false
+      },
+      "why": "A stale/cross-revision row is not recoverable."
+    },
+    {
+      "id": "EN11",
+      "language": "en",
+      "design": "wrong page",
+      "page": {
+        "document_id": "fictional-doc-EN11",
+        "revision_id": "r1",
+        "physical_page": 1,
+        "page_number": 1,
+        "text": "Entry P: 9 crates.",
+        "text_sha256": "119bea4ed9be3bf05e0a553fad002b8491c9f1a6aed6ca1549f1517710c93cc2",
+        "extraction_status": "extracted_unverified"
+      },
+      "candidate": {
+        "document_id": "fictional-doc-EN11",
+        "revision_id": "r1",
+        "physical_page": 2,
+        "page_number": 2,
+        "text_sha256": "119bea4ed9be3bf05e0a553fad002b8491c9f1a6aed6ca1549f1517710c93cc2",
+        "quote": "Entry P: 9 crates.",
+        "exact_quote": "Entry P: 9 crates.",
+        "extracted_statement": "Entry P: 9 crates.",
+        "attributes": {
+          "quantity": "9 crates"
+        },
+        "subject": "opaque earlier subject",
+        "predicate": "opaque earlier predicate",
+        "object": "opaque earlier object",
+        "attribution": "opaque earlier attribution"
+      },
+      "expected": {
+        "anchor_only": {
+          "status": "unresolved",
+          "anchor": null
+        },
+        "typed_only": [],
+        "combined": [],
+        "may_approve": false,
+        "may_bypass_partial_gate": false
+      },
+      "why": "Do not route by equal lexical content on another page."
+    },
+    {
+      "id": "EN12",
+      "language": "en",
+      "design": "wrong candidate digest",
+      "page": {
+        "document_id": "fictional-doc-EN12",
+        "revision_id": "r1",
+        "physical_page": 1,
+        "page_number": 1,
+        "text": "Entry Q: 3 crates.",
+        "text_sha256": "64b627fdf21f9fa2338cf35935e4a25833e3f81591181024f8fb5de899a6f950",
+        "extraction_status": "extracted_unverified"
+      },
+      "candidate": {
+        "document_id": "fictional-doc-EN12",
+        "revision_id": "r1",
+        "physical_page": 1,
+        "page_number": 1,
+        "text_sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+        "quote": "Entry Q: 3 crates.",
+        "exact_quote": "Entry Q: 3 crates.",
+        "extracted_statement": "Entry Q: 3 crates.",
+        "attributes": {
+          "quantity": "3 crates"
+        },
+        "subject": "opaque earlier subject",
+        "predicate": "opaque earlier predicate",
+        "object": "opaque earlier object",
+        "attribution": "opaque earlier attribution"
+      },
+      "expected": {
+        "anchor_only": {
+          "status": "unresolved",
+          "anchor": null
+        },
+        "typed_only": [],
+        "combined": [],
+        "may_approve": false,
+        "may_bypass_partial_gate": false
+      },
+      "why": "Candidate must be bound to digest of the authoritative canonical page."
+    },
+    {
+      "id": "EN13",
+      "language": "en",
+      "design": "page tampered after digest",
+      "page": {
+        "document_id": "fictional-doc-EN13",
+        "revision_id": "r1",
+        "physical_page": 1,
+        "page_number": 1,
+        "text": "Entry V: 11 crates. [changed after digest]",
+        "text_sha256": "eb5446e7341356016278dfe4e382be8c5b465a9de2a363d4b62b1c3b01d0aa45",
+        "extraction_status": "extracted_unverified"
+      },
+      "candidate": {
+        "document_id": "fictional-doc-EN13",
+        "revision_id": "r1",
+        "physical_page": 1,
+        "page_number": 1,
+        "text_sha256": "eb5446e7341356016278dfe4e382be8c5b465a9de2a363d4b62b1c3b01d0aa45",
+        "quote": "Entry V: 11 crates.",
+        "exact_quote": "Entry V: 11 crates.",
+        "extracted_statement": "Entry V: 11 crates.",
+        "attributes": {
+          "quantity": "11 crates"
+        },
+        "subject": "opaque earlier subject",
+        "predicate": "opaque earlier predicate",
+        "object": "opaque earlier object",
+        "attribution": "opaque earlier attribution"
+      },
+      "expected": {
+        "anchor_only": {
+          "status": "unresolved",
+          "anchor": null
+        },
+        "typed_only": [],
+        "combined": [],
+        "may_approve": false,
+        "may_bypass_partial_gate": false
+      },
+      "why": "Compare claimed page digest with SHA-256 recomputed over actual UTF-8 bytes."
+    },
+    {
+      "id": "EN14",
+      "language": "en",
+      "design": "same name appears twice with separate contextual quotes A",
+      "page": {
+        "document_id": "fictional-doc-EN14",
+        "revision_id": "r1",
+        "physical_page": 1,
+        "page_number": 1,
+        "text": "Record R1: Ari Dane, coordinator. Record R2: Ari Dane, reviewer.",
+        "text_sha256": "287d23ffbf9b9f70fdea395ca1830715d9a5e066ad5db54d721902639717ba60",
+        "extraction_status": "extracted_unverified"
+      },
+      "candidate": {
+        "document_id": "fictional-doc-EN14",
+        "revision_id": "r1",
+        "physical_page": 1,
+        "page_number": 1,
+        "text_sha256": "287d23ffbf9b9f70fdea395ca1830715d9a5e066ad5db54d721902639717ba60",
+        "quote": "Record R1: Ari Dane, coordinator.",
+        "exact_quote": "Record R1: Ari Dane, coordinator.",
+        "extracted_statement": "Record R1: Ari Dane, coordinator.",
+        "attributes": {
+          "name": "Ari Dane",
+          "role": "coordinator"
+        },
+        "subject": "opaque earlier subject",
+        "predicate": "opaque earlier predicate",
+        "object": "opaque earlier object",
+        "attribution": "opaque earlier attribution"
+      },
+      "expected": {
+        "anchor_only": {
+          "status": "existing_exact",
+          "anchor": {
+            "original_canonical_quote": "Record R1: Ari Dane, coordinator.",
+            "start": 0,
+            "end": 33
+          }
+        },
+        "typed_only": [
+          {
+            "attribute": "name",
+            "original_value": "Ari Dane",
+            "canonical_value": "Ari Dane",
+            "start": 11,
+            "end": 19
+          },
+          {
+            "attribute": "role",
+            "original_value": "coordinator",
+            "canonical_value": "coordinator",
+            "start": 21,
+            "end": 32
+          }
+        ],
+        "combined": [
+          {
+            "attribute": "name",
+            "original_value": "Ari Dane",
+            "canonical_value": "Ari Dane",
+            "start": 11,
+            "end": 19
+          },
+          {
+            "attribute": "role",
+            "original_value": "coordinator",
+            "canonical_value": "coordinator",
+            "start": 21,
+            "end": 32
+          }
+        ],
+        "may_approve": false,
+        "may_bypass_partial_gate": false
+      },
+      "why": "Distinct page offsets, not a resolved identity."
+    },
+    {
+      "id": "EN15",
+      "language": "en",
+      "design": "same name appears twice with separate contextual quotes B",
+      "page": {
+        "document_id": "fictional-doc-EN14",
+        "revision_id": "r1",
+        "physical_page": 1,
+        "page_number": 1,
+        "text": "Record R1: Ari Dane, coordinator. Record R2: Ari Dane, reviewer.",
+        "text_sha256": "287d23ffbf9b9f70fdea395ca1830715d9a5e066ad5db54d721902639717ba60",
+        "extraction_status": "extracted_unverified"
+      },
+      "candidate": {
+        "document_id": "fictional-doc-EN14",
+        "revision_id": "r1",
+        "physical_page": 1,
+        "page_number": 1,
+        "text_sha256": "287d23ffbf9b9f70fdea395ca1830715d9a5e066ad5db54d721902639717ba60",
+        "quote": "Record R2: Ari Dane, reviewer.",
+        "exact_quote": "Record R2: Ari Dane, reviewer.",
+        "extracted_statement": "Record R2: Ari Dane, reviewer.",
+        "attributes": {
+          "name": "Ari Dane",
+          "role": "reviewer"
+        },
+        "subject": "opaque earlier subject",
+        "predicate": "opaque earlier predicate",
+        "object": "opaque earlier object",
+        "attribution": "opaque earlier attribution"
+      },
+      "expected": {
+        "anchor_only": {
+          "status": "existing_exact",
+          "anchor": {
+            "original_canonical_quote": "Record R2: Ari Dane, reviewer.",
+            "start": 34,
+            "end": 64
+          }
+        },
+        "typed_only": [
+          {
+            "attribute": "name",
+            "original_value": "Ari Dane",
+            "canonical_value": "Ari Dane",
+            "start": 45,
+            "end": 53
+          },
+          {
+            "attribute": "role",
+            "original_value": "reviewer",
+            "canonical_value": "reviewer",
+            "start": 55,
+            "end": 63
+          }
+        ],
+        "combined": [
+          {
+            "attribute": "name",
+            "original_value": "Ari Dane",
+            "canonical_value": "Ari Dane",
+            "start": 45,
+            "end": 53
+          },
+          {
+            "attribute": "role",
+            "original_value": "reviewer",
+            "canonical_value": "reviewer",
+            "start": 55,
+            "end": 63
+          }
+        ],
+        "may_approve": false,
+        "may_bypass_partial_gate": false
+      },
+      "why": "Same physical page, revision and literal name as EN14; still a distinct source occurrence."
+    },
+    {
+      "id": "EN16",
+      "language": "en",
+      "design": "incidental value not explicitly typed",
+      "page": {
+        "document_id": "fictional-doc-EN16",
+        "revision_id": "r1",
+        "physical_page": 1,
+        "page_number": 1,
+        "text": "For Record X, 16 crates reached intake.",
+        "text_sha256": "dde035db91ab9abb7a36dee4a2e3aea0a2e1b134c0df7ee337fd33ccc2d5b45e",
+        "extraction_status": "extracted_unverified"
+      },
+      "candidate": {
+        "document_id": "fictional-doc-EN16",
+        "revision_id": "r1",
+        "physical_page": 1,
+        "page_number": 1,
+        "text_sha256": "dde035db91ab9abb7a36dee4a2e3aea0a2e1b134c0df7ee337fd33ccc2d5b45e",
+        "quote": "For Record X, 16 crates reached intake.",
+        "exact_quote": "For Record X, 16 crates reached intake.",
+        "extracted_statement": "For Record X, 16 crates reached intake.",
+        "attributes": {
+          "memo": "received"
+        },
+        "subject": "opaque earlier subject",
+        "predicate": "opaque earlier predicate",
+        "object": "opaque earlier object",
+        "attribution": "opaque earlier attribution"
+      },
+      "expected": {
+        "anchor_only": {
+          "status": "existing_exact",
+          "anchor": {
+            "original_canonical_quote": "For Record X, 16 crates reached intake.",
+            "start": 0,
+            "end": 39
+          }
+        },
+        "typed_only": [],
+        "combined": [],
+        "may_approve": false,
+        "may_bypass_partial_gate": false
+      },
+      "why": "No explicit quantity attribute, so no new quantity may be inferred."
+    },
+    {
+      "id": "TA01",
+      "language": "ta",
+      "design": "Tamil whitespace-only plus explicit role",
+      "page": {
+        "document_id": "fictional-doc-TA01",
+        "revision_id": "r1",
+        "physical_page": 1,
+        "page_number": 1,
+        "text": "பதிவு அ. வளன்  மேற்பார்வையாளர். முடிவு.",
+        "text_sha256": "c2442eec2cf2eddfb4221254c1612ec328f44b26798df0f094be87893097e1a6",
+        "extraction_status": "extracted_unverified"
+      },
+      "candidate": {
+        "document_id": "fictional-doc-TA01",
+        "revision_id": "r1",
+        "physical_page": 1,
+        "page_number": 1,
+        "text_sha256": "c2442eec2cf2eddfb4221254c1612ec328f44b26798df0f094be87893097e1a6",
+        "quote": "வளன் மேற்பார்வையாளர்.",
+        "exact_quote": "வளன் மேற்பார்வையாளர்.",
+        "extracted_statement": "வளன் மேற்பார்வையாளர்.",
+        "attributes": {
+          "role": "மேற்பார்வையாளர்"
+        },
+        "subject": "opaque earlier subject",
+        "predicate": "opaque earlier predicate",
+        "object": "opaque earlier object",
+        "attribution": "opaque earlier attribution"
+      },
+      "expected": {
+        "anchor_only": {
+          "status": "recover_exact",
+          "anchor": {
+            "original_canonical_quote": "வளன்  மேற்பார்வையாளர்.",
+            "start": 9,
+            "end": 31
+          }
+        },
+        "typed_only": [],
+        "combined": [
+          {
+            "attribute": "role",
+            "original_value": "மேற்பார்வையாளர்",
+            "canonical_value": "மேற்பார்வையாளர்",
+            "start": 15,
+            "end": 30
+          }
+        ],
+        "may_approve": false,
+        "may_bypass_partial_gate": false
+      },
+      "why": "Tamil offsets are Unicode code points; source double space is not discarded."
+    },
+    {
+      "id": "TA02",
+      "language": "ta",
+      "design": "Tamil digit OCR substitution",
+      "page": {
+        "document_id": "fictional-doc-TA02",
+        "revision_id": "r1",
+        "physical_page": 1,
+        "page_number": 1,
+        "text": "பதிவு ஆ: ௭ பெட்டிகள்.",
+        "text_sha256": "1ddef66e7f1cd3282a259674c4236d7c803dfe16f28a219726c56b5cd94aeef8",
+        "extraction_status": "extracted_unverified"
+      },
+      "candidate": {
+        "document_id": "fictional-doc-TA02",
+        "revision_id": "r1",
+        "physical_page": 1,
+        "page_number": 1,
+        "text_sha256": "1ddef66e7f1cd3282a259674c4236d7c803dfe16f28a219726c56b5cd94aeef8",
+        "quote": "பதிவு ஆ: 7 பெட்டிகள்.",
+        "exact_quote": "பதிவு ஆ: 7 பெட்டிகள்.",
+        "extracted_statement": "பதிவு ஆ: 7 பெட்டிகள்.",
+        "attributes": {
+          "quantity": "7 பெட்டிகள்"
+        },
+        "subject": "opaque earlier subject",
+        "predicate": "opaque earlier predicate",
+        "object": "opaque earlier object",
+        "attribution": "opaque earlier attribution"
+      },
+      "expected": {
+        "anchor_only": {
+          "status": "unresolved",
+          "anchor": null
+        },
+        "typed_only": [],
+        "combined": [],
+        "may_approve": false,
+        "may_bypass_partial_gate": false
+      },
+      "why": "Visually/equivalently interpreted Tamil versus ASCII digits are not the same code point."
+    },
+    {
+      "id": "TA03",
+      "language": "ta",
+      "design": "Tamil numeral present canonically",
+      "page": {
+        "document_id": "fictional-doc-TA03",
+        "revision_id": "r1",
+        "physical_page": 1,
+        "page_number": 1,
+        "text": "பதிவு இ: ௮ பெட்டிகள் இறக்கப்பட்டன.",
+        "text_sha256": "57bc1f7eeda438ec69ae6e867141ecdc7bb51641dc892f811b616a68612e21be",
+        "extraction_status": "extracted_unverified"
+      },
+      "candidate": {
+        "document_id": "fictional-doc-TA03",
+        "revision_id": "r1",
+        "physical_page": 1,
+        "page_number": 1,
+        "text_sha256": "57bc1f7eeda438ec69ae6e867141ecdc7bb51641dc892f811b616a68612e21be",
+        "quote": "பதிவு இ: ௮ பெட்டிகள் இறக்கப்பட்டன.",
+        "exact_quote": "பதிவு இ: ௮ பெட்டிகள் இறக்கப்பட்டன.",
+        "extracted_statement": "பதிவு இ: ௮ பெட்டிகள் இறக்கப்பட்டன.",
+        "attributes": {
+          "quantity": "௮ பெட்டிகள்"
+        },
+        "subject": "opaque earlier subject",
+        "predicate": "opaque earlier predicate",
+        "object": "opaque earlier object",
+        "attribution": "opaque earlier attribution"
+      },
+      "expected": {
+        "anchor_only": {
+          "status": "existing_exact",
+          "anchor": {
+            "original_canonical_quote": "பதிவு இ: ௮ பெட்டிகள் இறக்கப்பட்டன.",
+            "start": 0,
+            "end": 34
+          }
+        },
+        "typed_only": [
+          {
+            "attribute": "quantity",
+            "original_value": "௮ பெட்டிகள்",
+            "canonical_value": "௮ பெட்டிகள்",
+            "start": 9,
+            "end": 20
+          }
+        ],
+        "combined": [
+          {
+            "attribute": "quantity",
+            "original_value": "௮ பெட்டிகள்",
+            "canonical_value": "௮ பெட்டிகள்",
+            "start": 9,
+            "end": 20
+          }
+        ],
+        "may_approve": false,
+        "may_bypass_partial_gate": false
+      },
+      "why": "Preserve Tamil digits exactly; normalization of numeral values is not part of this test."
+    },
+    {
+      "id": "TA04",
+      "language": "ta",
+      "design": "Tamil repeated contextual quote",
+      "page": {
+        "document_id": "fictional-doc-TA04",
+        "revision_id": "r1",
+        "physical_page": 1,
+        "page_number": 1,
+        "text": "பதிவு ஈ: கண்காணிப்பாளர்.\nபதிவு ஈ: கண்காணிப்பாளர்.",
+        "text_sha256": "7c8f71778c9b1ed08a379087edb784d4c910afa9ed8e19dbf077acafaddad898",
+        "extraction_status": "extracted_unverified"
+      },
+      "candidate": {
+        "document_id": "fictional-doc-TA04",
+        "revision_id": "r1",
+        "physical_page": 1,
+        "page_number": 1,
+        "text_sha256": "7c8f71778c9b1ed08a379087edb784d4c910afa9ed8e19dbf077acafaddad898",
+        "quote": "பதிவு ஈ: கண்காணிப்பாளர்.",
+        "exact_quote": "பதிவு ஈ: கண்காணிப்பாளர்.",
+        "extracted_statement": "பதிவு ஈ: கண்காணிப்பாளர்.",
+        "attributes": {
+          "role": "கண்காணிப்பாளர்"
+        },
+        "subject": "opaque earlier subject",
+        "predicate": "opaque earlier predicate",
+        "object": "opaque earlier object",
+        "attribution": "opaque earlier attribution"
+      },
+      "expected": {
+        "anchor_only": {
+          "status": "unresolved",
+          "anchor": null
+        },
+        "typed_only": [],
+        "combined": [],
+        "may_approve": false,
+        "may_bypass_partial_gate": false
+      },
+      "why": "Two exact occurrences are unresolved."
+    },
+    {
+      "id": "TA05",
+      "language": "ta",
+      "design": "Tamil neighbors and wrong-owner attribute",
+      "page": {
+        "document_id": "fictional-doc-TA05",
+        "revision_id": "r1",
+        "physical_page": 1,
+        "page_number": 1,
+        "text": "பதிவு உ: ௩ பெட்டிகள்.\nபதிவு ஊ: ௯ பெட்டிகள்.",
+        "text_sha256": "856c83360ac36543d5f220851a9617166578b1de023d6b8ea9f2958122c37e50",
+        "extraction_status": "extracted_unverified"
+      },
+      "candidate": {
+        "document_id": "fictional-doc-TA05",
+        "revision_id": "r1",
+        "physical_page": 1,
+        "page_number": 1,
+        "text_sha256": "856c83360ac36543d5f220851a9617166578b1de023d6b8ea9f2958122c37e50",
+        "quote": "பதிவு உ: ௩ பெட்டிகள்.",
+        "exact_quote": "பதிவு உ: ௩ பெட்டிகள்.",
+        "extracted_statement": "பதிவு உ: ௩ பெட்டிகள்.",
+        "attributes": {
+          "quantity": "௯ பெட்டிகள்"
+        },
+        "subject": "opaque earlier subject",
+        "predicate": "opaque earlier predicate",
+        "object": "opaque earlier object",
+        "attribution": "opaque earlier attribution"
+      },
+      "expected": {
+        "anchor_only": {
+          "status": "existing_exact",
+          "anchor": {
+            "original_canonical_quote": "பதிவு உ: ௩ பெட்டிகள்.",
+            "start": 0,
+            "end": 21
+          }
+        },
+        "typed_only": [],
+        "combined": [],
+        "may_approve": false,
+        "may_bypass_partial_gate": false
+      },
+      "why": "First quote remains valid; typed quantity is outside it and belongs to another record."
+    },
+    {
+      "id": "MIX01",
+      "language": "mixed",
+      "design": "partial page correctly aligned",
+      "page": {
+        "document_id": "fictional-doc-MIX01",
+        "revision_id": "r1",
+        "physical_page": 1,
+        "page_number": 1,
+        "text": "Batch V —\nமதிப்பீடு: 12 boxes.",
+        "text_sha256": "b52a6d0d82cf6908ce8a1a1946f171ec1f37ecf59576189f0d182016fa1e1386",
+        "extraction_status": "partial"
+      },
+      "candidate": {
+        "document_id": "fictional-doc-MIX01",
+        "revision_id": "r1",
+        "physical_page": 1,
+        "page_number": 1,
+        "text_sha256": "b52a6d0d82cf6908ce8a1a1946f171ec1f37ecf59576189f0d182016fa1e1386",
+        "quote": "Batch V — மதிப்பீடு: 12 boxes.",
+        "exact_quote": "Batch V — மதிப்பீடு: 12 boxes.",
+        "extracted_statement": "Batch V — மதிப்பீடு: 12 boxes.",
+        "attributes": {
+          "quantity": "12 boxes"
+        },
+        "subject": "opaque earlier subject",
+        "predicate": "opaque earlier predicate",
+        "object": "opaque earlier object",
+        "attribution": "opaque earlier attribution"
+      },
+      "expected": {
+        "anchor_only": {
+          "status": "recover_exact",
+          "anchor": {
+            "original_canonical_quote": "Batch V —\nமதிப்பீடு: 12 boxes.",
+            "start": 0,
+            "end": 30
+          }
+        },
+        "typed_only": [],
+        "combined": [
+          {
+            "attribute": "quantity",
+            "original_value": "12 boxes",
+            "canonical_value": "12 boxes",
+            "start": 21,
+            "end": 29
+          }
+        ],
+        "may_approve": false,
+        "may_bypass_partial_gate": false
+      },
+      "why": "Exact recovered evidence may remain provisional without making a partial page eligible."
+    },
+    {
+      "id": "MIX02",
+      "language": "mixed",
+      "design": "in-quote repeated typed substring",
+      "page": {
+        "document_id": "fictional-doc-MIX02",
+        "revision_id": "r1",
+        "physical_page": 1,
+        "page_number": 1,
+        "text": "நாள் Log w: 05 June 2033; copy: 05 June 2033.",
+        "text_sha256": "938d40abfe120060ca913f1c012798bd15dcd15562333ae2fcc2152ce000a425",
+        "extraction_status": "extracted_unverified"
+      },
+      "candidate": {
+        "document_id": "fictional-doc-MIX02",
+        "revision_id": "r1",
+        "physical_page": 1,
+        "page_number": 1,
+        "text_sha256": "938d40abfe120060ca913f1c012798bd15dcd15562333ae2fcc2152ce000a425",
+        "quote": "நாள் Log w: 05 June 2033; copy: 05 June 2033.",
+        "exact_quote": "நாள் Log w: 05 June 2033; copy: 05 June 2033.",
+        "extracted_statement": "நாள் Log w: 05 June 2033; copy: 05 June 2033.",
+        "attributes": {
+          "date": "05 June 2033"
+        },
+        "subject": "opaque earlier subject",
+        "predicate": "opaque earlier predicate",
+        "object": "opaque earlier object",
+        "attribution": "opaque earlier attribution"
+      },
+      "expected": {
+        "anchor_only": {
+          "status": "existing_exact",
+          "anchor": {
+            "original_canonical_quote": "நாள் Log w: 05 June 2033; copy: 05 June 2033.",
+            "start": 0,
+            "end": 45
+          }
+        },
+        "typed_only": [],
+        "combined": [],
+        "may_approve": false,
+        "may_bypass_partial_gate": false
+      },
+      "why": "One page-level quote but two field offsets; hold exactly the field rather than choose one."
+    },
+    {
+      "id": "MIX03",
+      "language": "mixed",
+      "design": "line breaks and two fields",
+      "page": {
+        "document_id": "fictional-doc-MIX03",
+        "revision_id": "r1",
+        "physical_page": 1,
+        "page_number": 1,
+        "text": "Short index. பொறுப்பு:\tclerk; தேதி: 06 May 2033.",
+        "text_sha256": "973fe10df88c8d6dea6f177b1f5270828a6268886e0307cdcdc9a034ff2615b9",
+        "extraction_status": "extracted_unverified"
+      },
+      "candidate": {
+        "document_id": "fictional-doc-MIX03",
+        "revision_id": "r1",
+        "physical_page": 1,
+        "page_number": 1,
+        "text_sha256": "973fe10df88c8d6dea6f177b1f5270828a6268886e0307cdcdc9a034ff2615b9",
+        "quote": "பொறுப்பு: clerk; தேதி: 06 May 2033.",
+        "exact_quote": "பொறுப்பு: clerk; தேதி: 06 May 2033.",
+        "extracted_statement": "பொறுப்பு: clerk; தேதி: 06 May 2033.",
+        "attributes": {
+          "role": "clerk",
+          "date": "06 May 2033"
+        },
+        "subject": "opaque earlier subject",
+        "predicate": "opaque earlier predicate",
+        "object": "opaque earlier object",
+        "attribution": "opaque earlier attribution"
+      },
+      "expected": {
+        "anchor_only": {
+          "status": "recover_exact",
+          "anchor": {
+            "original_canonical_quote": "பொறுப்பு:\tclerk; தேதி: 06 May 2033.",
+            "start": 13,
+            "end": 48
+          }
+        },
+        "typed_only": [],
+        "combined": [
+          {
+            "attribute": "role",
+            "original_value": "clerk",
+            "canonical_value": "clerk",
+            "start": 23,
+            "end": 28
+          },
+          {
+            "attribute": "date",
+            "original_value": "06 May 2033",
+            "canonical_value": "06 May 2033",
+            "start": 36,
+            "end": 47
+          }
+        ],
+        "may_approve": false,
+        "may_bypass_partial_gate": false
+      },
+      "why": "Tabs and spaces align for diagnostics; verified quote retains its tab."
+    },
+    {
+      "id": "MIX04",
+      "language": "mixed",
+      "design": "Unicode combining-mark mutation",
+      "page": {
+        "document_id": "fictional-doc-MIX04",
+        "revision_id": "r1",
+        "physical_page": 1,
+        "page_number": 1,
+        "text": "பொருள்: café.",
+        "text_sha256": "359018be5ce88bd64bed88e203e67035a03a4a85f128985c39c05c2bd3866b77",
+        "extraction_status": "extracted_unverified"
+      },
+      "candidate": {
+        "document_id": "fictional-doc-MIX04",
+        "revision_id": "r1",
+        "physical_page": 1,
+        "page_number": 1,
+        "text_sha256": "359018be5ce88bd64bed88e203e67035a03a4a85f128985c39c05c2bd3866b77",
+        "quote": "பொருள்: café.",
+        "exact_quote": "பொருள்: café.",
+        "extracted_statement": "பொருள்: café.",
+        "attributes": {
+          "name": "café"
+        },
+        "subject": "opaque earlier subject",
+        "predicate": "opaque earlier predicate",
+        "object": "opaque earlier object",
+        "attribution": "opaque earlier attribution"
+      },
+      "expected": {
+        "anchor_only": {
+          "status": "unresolved",
+          "anchor": null
+        },
+        "typed_only": [],
+        "combined": [],
+        "may_approve": false,
+        "may_bypass_partial_gate": false
+      },
+      "why": "Canonical-equivalent Unicode normalization is still outside whitespace-only matching."
+    }
+  ]
+}
