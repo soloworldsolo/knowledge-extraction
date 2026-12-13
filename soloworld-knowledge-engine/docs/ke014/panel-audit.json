@@ -1,0 +1,117 @@
+{
+  "all": {
+    "ambiguous": 6,
+    "contradictory": 8,
+    "literal_correct": 77,
+    "literal_predicted": 81,
+    "literal_truth": 155,
+    "pages": 30,
+    "same_page_positive": 66,
+    "same_page_with_both_endpoints": 21,
+    "same_page_with_both_endpoints_in_record": 21,
+    "supported": 66,
+    "unsupported": 34
+  },
+  "documents": 15,
+  "fixture_sha256": "6ae60df28248b4629a6be5364d6bf8ea914bf53e05a48243576033c75d889270",
+  "groups": {
+    "domain:government_order": {
+      "ambiguous": 2,
+      "contradictory": 1,
+      "literal_correct": 16,
+      "literal_predicted": 16,
+      "literal_truth": 32,
+      "pages": 6,
+      "same_page_positive": 14,
+      "same_page_with_both_endpoints": 7,
+      "same_page_with_both_endpoints_in_record": 7,
+      "supported": 14,
+      "unsupported": 6
+    },
+    "domain:judgment": {
+      "contradictory": 3,
+      "literal_correct": 13,
+      "literal_predicted": 13,
+      "literal_truth": 31,
+      "pages": 6,
+      "same_page_positive": 9,
+      "same_page_with_both_endpoints": 2,
+      "same_page_with_both_endpoints_in_record": 2,
+      "supported": 9,
+      "unsupported": 8
+    },
+    "domain:land": {
+      "ambiguous": 2,
+      "contradictory": 1,
+      "literal_correct": 13,
+      "literal_predicted": 15,
+      "literal_truth": 28,
+      "pages": 6,
+      "same_page_positive": 9,
+      "supported": 9,
+      "unsupported": 7
+    },
+    "domain:municipal": {
+      "contradictory": 2,
+      "literal_correct": 11,
+      "literal_predicted": 13,
+      "literal_truth": 33,
+      "pages": 6,
+      "same_page_positive": 19,
+      "same_page_with_both_endpoints": 2,
+      "same_page_with_both_endpoints_in_record": 2,
+      "supported": 19,
+      "unsupported": 7
+    },
+    "domain:tender": {
+      "ambiguous": 2,
+      "contradictory": 1,
+      "literal_correct": 24,
+      "literal_predicted": 24,
+      "literal_truth": 31,
+      "pages": 6,
+      "same_page_positive": 15,
+      "same_page_with_both_endpoints": 10,
+      "same_page_with_both_endpoints_in_record": 10,
+      "supported": 15,
+      "unsupported": 6
+    },
+    "language:en": {
+      "contradictory": 5,
+      "literal_correct": 27,
+      "literal_predicted": 27,
+      "literal_truth": 58,
+      "pages": 10,
+      "same_page_positive": 26,
+      "same_page_with_both_endpoints": 7,
+      "same_page_with_both_endpoints_in_record": 7,
+      "supported": 26,
+      "unsupported": 11
+    },
+    "language:mixed": {
+      "ambiguous": 6,
+      "contradictory": 1,
+      "literal_correct": 24,
+      "literal_predicted": 26,
+      "literal_truth": 46,
+      "pages": 10,
+      "same_page_positive": 15,
+      "same_page_with_both_endpoints": 5,
+      "same_page_with_both_endpoints_in_record": 5,
+      "supported": 15,
+      "unsupported": 11
+    },
+    "language:ta": {
+      "contradictory": 2,
+      "literal_correct": 26,
+      "literal_predicted": 28,
+      "literal_truth": 51,
+      "pages": 10,
+      "same_page_positive": 25,
+      "same_page_with_both_endpoints": 9,
+      "same_page_with_both_endpoints_in_record": 9,
+      "supported": 25,
+      "unsupported": 12
+    }
+  }
+}
