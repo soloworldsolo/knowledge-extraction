@@ -1,0 +1,182 @@
+{
+  "source_sha256": "a7510aa4035af452597bf991ac46a18d08e0ceaed01d9f45e291e220d17ccd2e",
+  "sealed_gold_sha256": "da4a9b283592388e22c437a9d37fce5ec7a0138970bffc9292067e54d46316df",
+  "pages": [
+    1,
+    2
+  ],
+  "gold_rows": 11,
+  "sk008": {
+    "strict": {
+      "exact": 16,
+      "predictions": 16,
+      "references": 22,
+      "precision": 1.0,
+      "recall": 0.7272727272727273,
+      "f1": 0.8421052631578947
+    },
+    "detailed": {
+      "references": {
+        "detail": 16,
+        "local": 22,
+        "summary": 6
+      },
+      "matched": {
+        "detail": 16,
+        "local": 16
+      },
+      "complete_rows": {
+        "all": 8,
+        "detail": 8,
+        "local": 8,
+        "summary": 0
+      },
+      "row_denominators": {
+        "all": 11,
+        "detail": 8,
+        "summary": 3,
+        "local": 11
+      }
+    },
+    "currency": {
+      "known": {
+        "exact": 16,
+        "predictions": 16,
+        "references": 22,
+        "precision": 1.0,
+        "recall": 0.7272727272727273,
+        "f1": 0.8421052631578947
+      },
+      "unknown": {
+        "exact": 0,
+        "predictions": 0,
+        "references": 0,
+        "precision": null,
+        "recall": null,
+        "f1": null
+      }
+    },
+    "complete_period_pairs": 8,
+    "controls": {
+      "source_binding_errors": 0,
+      "unsupported_assertions": 0,
+      "blank_slots": 0,
+      "geometry_checked": 0,
+      "wrong_fund_period_or_statement": 0,
+      "wrong_currency": 0,
+      "wrong_literal": 0,
+      "folded_value_equal": 16,
+      "blank_withheld": 0,
+      "ambiguous_slots": 0,
+      "slot_abstention": 6
+    },
+    "diagnostics": {
+      "1": {
+        "non_account_rows": 6,
+        "scoped_numeric_candidates": 16,
+        "original_word_clip_exact": 16,
+        "frame_correct_word_exact": 16,
+        "frame_correct_span_exact": 16,
+        "glyph_exact": 16,
+        "rotation": 0,
+        "layout_roles_bound": true,
+        "canonical_admissions": 0
+      },
+      "2": {
+        "scope_unavailable": "statement header"
+      }
+    },
+    "seconds": 0.12677
+  },
+  "sk009": {
+    "strict": {
+      "exact": 16,
+      "predictions": 16,
+      "references": 22,
+      "precision": 1.0,
+      "recall": 0.7272727272727273,
+      "f1": 0.8421052631578947
+    },
+    "detailed": {
+      "references": {
+        "detail": 16,
+        "local": 22,
+        "summary": 6
+      },
+      "matched": {
+        "detail": 16,
+        "local": 16
+      },
+      "complete_rows": {
+        "all": 8,
+        "detail": 8,
+        "local": 8,
+        "summary": 0
+      },
+      "row_denominators": {
+        "all": 11,
+        "detail": 8,
+        "summary": 3,
+        "local": 11
+      }
+    },
+    "currency": {
+      "known": {
+        "exact": 16,
+        "predictions": 16,
+        "references": 22,
+        "precision": 1.0,
+        "recall": 0.7272727272727273,
+        "f1": 0.8421052631578947
+      },
+      "unknown": {
+        "exact": 0,
+        "predictions": 0,
+        "references": 0,
+        "precision": null,
+        "recall": null,
+        "f1": null
+      }
+    },
+    "complete_period_pairs": 8,
+    "controls": {
+      "source_binding_errors": 0,
+      "unsupported_assertions": 0,
+      "blank_slots": 0,
+      "geometry_checked": 0,
+      "wrong_fund_period_or_statement": 0,
+      "wrong_currency": 0,
+      "wrong_literal": 0,
+      "folded_value_equal": 16,
+      "blank_withheld": 0,
+      "ambiguous_slots": 0,
+      "slot_abstention": 6
+    },
+    "diagnostics": {
+      "1": {
+        "legacy": {
+          "non_account_rows": 6,
+          "scoped_numeric_candidates": 16,
+          "original_word_clip_exact": 16,
+          "frame_correct_word_exact": 16,
+          "frame_correct_span_exact": 16,
+          "glyph_exact": 16,
+          "rotation": 0,
+          "layout_roles_bound": true,
+          "canonical_admissions": 0
+        },
+        "extended": 0,
+        "continuation_header": null
+      },
+      "2": {
+        "legacy": {
+          "scope_unavailable": "statement header"
+        },
+        "extended": 0,
+        "abstention": "missing_or_competing_tables"
+      }
+    },
+    "seconds": 0.22189
+  },
+  "combined_process_peak_rss_kib_linux": 48360
+}
