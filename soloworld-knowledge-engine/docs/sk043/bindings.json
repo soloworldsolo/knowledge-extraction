@@ -1,0 +1,167 @@
+{
+  "fresh": {
+    "correct": 4,
+    "predicted": 6,
+    "reference": 12,
+    "unmatched": 2,
+    "missed": 8,
+    "precision": 0.6666666666666666,
+    "recall": 0.3333333333333333,
+    "f1": 0.4444444444444444,
+    "excerpts": 14,
+    "positive_excerpts": 9,
+    "exact_positive_excerpts": 2,
+    "negative_holds": 4,
+    "negative_excerpts": 5,
+    "categories": {
+      "event": {
+        "correct": 0,
+        "predicted": 2,
+        "reference": 1,
+        "unmatched": 2,
+        "missed": 1,
+        "precision": 0.0,
+        "recall": 0.0,
+        "f1": 0.0
+      },
+      "registration_authority": {
+        "correct": 0,
+        "predicted": 0,
+        "reference": 1,
+        "unmatched": 0,
+        "missed": 1,
+        "precision": null,
+        "recall": 0.0,
+        "f1": 0.0
+      },
+      "appealed_as": {
+        "correct": 1,
+        "predicted": 1,
+        "reference": 2,
+        "unmatched": 0,
+        "missed": 1,
+        "precision": 1.0,
+        "recall": 0.5,
+        "f1": 0.6666666666666666
+      },
+      "proceeding_role": {
+        "correct": 0,
+        "predicted": 0,
+        "reference": 1,
+        "unmatched": 0,
+        "missed": 1,
+        "precision": null,
+        "recall": 0.0,
+        "f1": 0.0
+      },
+      "cnr_owner": {
+        "correct": 0,
+        "predicted": 0,
+        "reference": 1,
+        "unmatched": 0,
+        "missed": 1,
+        "precision": null,
+        "recall": 0.0,
+        "f1": 0.0
+      },
+      "disposition": {
+        "correct": 1,
+        "predicted": 1,
+        "reference": 1,
+        "unmatched": 0,
+        "missed": 0,
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0
+      },
+      "pronouncement": {
+        "correct": 2,
+        "predicted": 2,
+        "reference": 2,
+        "unmatched": 0,
+        "missed": 0,
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0
+      },
+      "reported_statement": {
+        "correct": 0,
+        "predicted": 0,
+        "reference": 2,
+        "unmatched": 0,
+        "missed": 2,
+        "precision": null,
+        "recall": 0.0,
+        "f1": 0.0
+      },
+      "reserved_date": {
+        "correct": 0,
+        "predicted": 0,
+        "reference": 1,
+        "unmatched": 0,
+        "missed": 1,
+        "precision": null,
+        "recall": 0.0,
+        "f1": 0.0
+      }
+    },
+    "unmatched_kinds": {
+      "event": 2
+    },
+    "missed_kinds": {
+      "registration_authority": 1,
+      "appealed_as": 1,
+      "proceeding_role": 1,
+      "cnr_owner": 1,
+      "event": 1,
+      "reported_statement": 2,
+      "reserved_date": 1
+    },
+    "frozen_graph_field_queries": {
+      "required": 8,
+      "emitted": 3,
+      "correct": 3
+    }
+  },
+  "disclosed": {
+    "original": {
+      "correct": 0,
+      "predicted": 0,
+      "reference": 6,
+      "unmatched": 0,
+      "missed": 6,
+      "precision": null,
+      "recall": 0.0,
+      "f1": 0.0,
+      "negative_holds": 3,
+      "complete_paths": 0,
+      "proof_lengths": []
+    },
+    "candidate": {
+      "correct": 2,
+      "predicted": 2,
+      "reference": 6,
+      "unmatched": 0,
+      "missed": 4,
+      "precision": 1.0,
+      "recall": 0.3333333333333333,
+      "f1": 0.5,
+      "negative_holds": 3,
+      "complete_paths": 2,
+      "proof_lengths": [
+        2,
+        5
+      ]
+    }
+  },
+  "grammar_spans_checked": {
+    "actor": 18,
+    "date": 6,
+    "object": 29,
+    "speaker": 3
+  },
+  "grammar_exact_binding_corrob": {},
+  "peak_rss": 13107200,
+  "swapouts_start": 0,
+  "swapouts_end": 0
+}
