@@ -1,0 +1,28 @@
+{
+  "page": 9,
+  "supported_grids": 1,
+  "identified_roles_in_column_order": [
+    [
+      "serial",
+      "survey_before",
+      "survey_after",
+      "total_extent",
+      "acquisition_extent",
+      "land_class",
+      "structures",
+      "trees",
+      "combined_party_literal"
+    ]
+  ],
+  "candidate_data_rows": 5,
+  "candidate_cells": 45,
+  "anchored_shape_and_source_cells": 45,
+  "held_cells": 0,
+  "canonical_offsets_verified": 0,
+  "legal_ownership_assertions": 0,
+  "cells_with_geographic_scope": 0,
+  "form_requires_external_geographic_attestation": true,
+  "native_engine": "1.26.6",
+  "wall_seconds": 0.179,
+  "peak_rss_kib": 47224
+}
