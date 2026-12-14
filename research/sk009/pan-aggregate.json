@@ -1,0 +1,183 @@
+{
+  "source_sha256": "45ba75a6c7928eac6a996621166f49716f2d90e96aef9989fb48d14683f38a49",
+  "sealed_gold_sha256": "16dbdd926a82e46578bb07e9ab6904571f9c087c7087101a59ec9de7bf31dc48",
+  "pages": [
+    1,
+    2,
+    3
+  ],
+  "gold_rows": 38,
+  "sk008": {
+    "strict": {
+      "exact": 0,
+      "predictions": 0,
+      "references": 76,
+      "precision": null,
+      "recall": 0.0,
+      "f1": 0.0
+    },
+    "detailed": {
+      "references": {
+        "detail": 66,
+        "local": 68,
+        "summary": 10,
+        "continuation": 8
+      },
+      "matched": {},
+      "complete_rows": {
+        "all": 0,
+        "detail": 0,
+        "local": 0,
+        "summary": 0,
+        "continuation": 0
+      },
+      "row_denominators": {
+        "all": 38,
+        "detail": 33,
+        "summary": 5,
+        "local": 34,
+        "continuation": 4
+      }
+    },
+    "currency": {
+      "known": {
+        "exact": 0,
+        "predictions": 0,
+        "references": 76,
+        "precision": null,
+        "recall": 0.0,
+        "f1": 0.0
+      },
+      "unknown": {
+        "exact": 0,
+        "predictions": 0,
+        "references": 0,
+        "precision": null,
+        "recall": null,
+        "f1": null
+      }
+    },
+    "complete_period_pairs": 0,
+    "controls": {
+      "blank_slots": 0,
+      "blank_withheld": 0,
+      "ambiguous_slots": 0,
+      "slot_abstention": 76
+    },
+    "diagnostics": {
+      "1": {
+        "non_account_rows": 3,
+        "account_row_unbound": 15,
+        "glyph_exact": 0,
+        "rotation": 0,
+        "layout_roles_bound": true,
+        "canonical_admissions": 0
+      },
+      "2": {
+        "scope_unavailable": "table/header ownership"
+      },
+      "3": {
+        "non_account_rows": 5,
+        "account_row_unbound": 15,
+        "glyph_exact": 0,
+        "rotation": 0,
+        "layout_roles_bound": true,
+        "canonical_admissions": 0
+      }
+    },
+    "seconds": 0.30791
+  },
+  "sk009": {
+    "strict": {
+      "exact": 0,
+      "predictions": 0,
+      "references": 76,
+      "precision": null,
+      "recall": 0.0,
+      "f1": 0.0
+    },
+    "detailed": {
+      "references": {
+        "detail": 66,
+        "local": 68,
+        "summary": 10,
+        "continuation": 8
+      },
+      "matched": {},
+      "complete_rows": {
+        "all": 0,
+        "detail": 0,
+        "local": 0,
+        "summary": 0,
+        "continuation": 0
+      },
+      "row_denominators": {
+        "all": 38,
+        "detail": 33,
+        "summary": 5,
+        "local": 34,
+        "continuation": 4
+      }
+    },
+    "currency": {
+      "known": {
+        "exact": 0,
+        "predictions": 0,
+        "references": 76,
+        "precision": null,
+        "recall": 0.0,
+        "f1": 0.0
+      },
+      "unknown": {
+        "exact": 0,
+        "predictions": 0,
+        "references": 0,
+        "precision": null,
+        "recall": null,
+        "f1": null
+      }
+    },
+    "complete_period_pairs": 0,
+    "controls": {
+      "blank_slots": 0,
+      "blank_withheld": 0,
+      "ambiguous_slots": 0,
+      "slot_abstention": 76
+    },
+    "diagnostics": {
+      "1": {
+        "legacy": {
+          "non_account_rows": 3,
+          "account_row_unbound": 15,
+          "glyph_exact": 0,
+          "rotation": 0,
+          "layout_roles_bound": true,
+          "canonical_admissions": 0
+        },
+        "extended": 0,
+        "abstention": "unbound_header"
+      },
+      "2": {
+        "legacy": {
+          "scope_unavailable": "table/header ownership"
+        },
+        "extended": 0,
+        "abstention": "missing_predecessor_witness"
+      },
+      "3": {
+        "legacy": {
+          "non_account_rows": 5,
+          "account_row_unbound": 15,
+          "glyph_exact": 0,
+          "rotation": 0,
+          "layout_roles_bound": true,
+          "canonical_admissions": 0
+        },
+        "extended": 0,
+        "abstention": "unbound_header"
+      }
+    },
+    "seconds": 0.65867
+  },
+  "combined_process_peak_rss_kib_linux": 46568
+}
