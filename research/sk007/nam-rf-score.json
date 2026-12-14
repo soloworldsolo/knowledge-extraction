@@ -1,0 +1,33 @@
+{
+  "source_sha256": "9fdd4a1fa613a1f42ab695cec48dbaf1d04d4b0cfb111307ea9df1f0740e5aaa",
+  "gold_sha256": "3528cc874329aa0ce997922d886aa23623a4ea169587814b56fefd61a56ac81a",
+  "frozen_sha256": "2186e5c1ea994e363d7e058235901df440ad2a69b87a7132bd857ed7c603a05a",
+  "physical_page": 1,
+  "expected_amount_fields": 20,
+  "matched_exact_with_scope_and_currency": 20,
+  "predictions_in_scope": 20,
+  "exact_literal_with_account_and_numeric_role": 20,
+  "precision": 1.0,
+  "recall": 1.0,
+  "f1": 1.0,
+  "complete_annotated_two_amount_rows": 10,
+  "annotated_rows": 10,
+  "other_candidate_cells_unscored": 12,
+  "wrong_currency_predictions": 0,
+  "same_scope_and_currency_predictions": 20,
+  "repeated_predictions": 0,
+  "source_gate": {
+    "non_account_rows": 1,
+    "scoped_numeric_candidates": 32,
+    "original_word_clip_exact": 32,
+    "frame_correct_word_exact": 32,
+    "frame_correct_span_exact": 32,
+    "account_row_unbound": 1,
+    "glyph_exact": 32,
+    "rotation": 0,
+    "layout_roles_bound": true,
+    "canonical_admissions": 0
+  },
+  "runtime_seconds": 0.2883,
+  "peak_rss_kib": 47844
+}
