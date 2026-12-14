@@ -1,0 +1,23 @@
+{
+  "source_sha256": "2ce20b4aa229682dcf892990bf396402e2add19e9eb464338982273901db262d",
+  "gold_sha256": "21d51645aaec378d282016e83986186ff4041ba226cc7b9aaf831499dc6856eb",
+  "frozen_sha256": "2186e5c1ea994e363d7e058235901df440ad2a69b87a7132bd857ed7c603a05a",
+  "physical_page": 1,
+  "expected_amount_fields": 20,
+  "matched_exact_with_scope_and_currency": 0,
+  "predictions_in_scope": 0,
+  "precision": null,
+  "recall": 0.0,
+  "f1": 0.0,
+  "complete_annotated_two_amount_rows": 0,
+  "annotated_rows": 10,
+  "other_candidate_cells_unscored": 0,
+  "wrong_currency_predictions": 0,
+  "same_scope_and_currency_predictions": 0,
+  "repeated_predictions": 0,
+  "source_gate": {
+    "scope_unavailable": "table/header ownership"
+  },
+  "runtime_seconds": 0.1153,
+  "peak_rss_kib": 45556
+}
