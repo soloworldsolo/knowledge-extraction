@@ -1,0 +1,37 @@
+# SK-009 native municipal continuation and financial summaries
+
+**Decision: not qualified.** This is an isolated research adapter, not a change to either main, canonical evidence, ingestion, indexing or eligibility. Existing 199 strict / 228 whitespace-equivalent judgment scores remain unchanged.
+
+## Design and freeze
+
+- The candidate was SHA-256 frozen before scoring separately sealed, prediction-blind visual gold. The [SK-008 adapter](https://github.com/soloworldsolo/knowledge-extraction/blob/78e6f56d5662496cf1a759634d8767943b825af1/research/sk008/native_finance.py) is the unchanged paired baseline.
+- Require same source digest, one-based physical adjacency, consecutive printed pagination within the same total, repeated issuer/title/fund/year/period and identical nonempty print timestamp, explicit prior amount headers, unambiguous grids and matching role lanes, stable physical frame, bound native glyphs and advancing seven-digit account codes in the same printed account family across the boundary. Similar x-coordinates alone are insufficient. Do not cross competing tables, missing pages or unresolved header/column ownership. Bound links may carry a printed header through a chain of up to eight preceding physical pages. Amount and header citations are distinct. Withhold conflicting currency/context; unprinted currency remains unknown.
+- Summaries have distinct subtotal, grand total, surplus, deficit, opening balance, closing balance and carried-forward roles. A generic Total needs explicit, independently established section. Preserve original signed/grouped literals and Decimal conversions, even if the subtotal does not equal the other rows. Mark new summary observations non-additive; no automatic aggregation alongside components. Opening/closing/carry/grand-total distinctions are tested only with synthetic labels here.
+- Four test methods passed: linked two-page native PDF, revision rejection, six controls (displaced geometry, different FY, fund or print timestamp, pagination gap, conflicting account family), and separate summary roles including retention of a deliberately irreconcilable printed subtotal.
+
+## Disclosed development (not independent)
+
+- Nagapattinam FY2023–24 p12: all **44/44** previously withheld literal/account/role slots now match the existing visual inventory. Amounts cited on page 12; the current/prior and currency slots point to the separately matched p11 header. P13 emitted 46 source receipts without new independent gold; p14 abstained because its next account-family boundary was unproven. Do not count 46 as scored accuracy. The original SK-008 blind scores and separate source-adjudicated sensitivity result are untouched.
+- Of ten prior withheld summaries the frozen code recovers only **2/10** (both Manapparai surplus cells). The generic Manapparai Total remains unresolved without section scope. The six Gobichettipalayam fields were emitted by a preliminary prototype before the lane-bridge changes, but not by the frozen version. Preserve historical scores and report this as an implementation limitation, not as a publication success.
+
+## Fresh independent qualification
+
+138 numeric slots / 69 two-period row slices (not whole statements) on five amount pages plus one footer-only negative page; three issuers, FY2023–24 and FY2024–25. All 138 are known-currency gold. There was no eligible equivalent independent unknown-currency or budget-vs-actual panel. Panruti gold has independent display boxes and printed date bounds; Kulithalai and Tiruvarur use independently visible account/label and period-role references, not independent box coordinates or lower/upper dates.
+
+| Specimen | SK-008 exact / predicted / gold | SK-009 exact / predicted / gold | Complete amount pairs SK-009 |
+| --- | ---: | ---: | ---: |
+| [Panruti](https://www.tnurbantree.tn.gov.in/panruti/wp-content/uploads/sites/132/2024/09/REVENUE-FUND-1.pdf), pp1–3 | 0 / 0 / 76 | 0 / 0 / 76 | 0 / 38 |
+| [Kulithalai](https://www.tnurbantree.tn.gov.in/kulithalai/wp-content/uploads/sites/98/2025/09/RF-2023-2024.pdf#page=27), pp27–28 | 0 / 0 / 40 | 0 / 0 / 40 | 0 / 20 |
+| [Tiruvarur](https://www.tnurbantree.tn.gov.in/thiruvarur/wp-content/uploads/sites/69/2025/04/ie-ws-abs-24-25.pdf), pp1–2 | 16 / 16 / 22 | 16 / 16 / 22 | 8 / 11 |
+| Combined strict | 16 / 16 / 138 | 16 / 16 / 138 | 8 / 69 |
+
+Strict precision **100%**, recall **11.59%**, F1 **20.78%**; no gain. Whitespace-equivalent keeps 16. Detail 16/118, summary/result 0/20, continuation 0/14; 122 populated slots withheld. No wrong currency/fund/year/statement/source/revision or unsupported assertion observed in admitted fields. All admissions came from the baseline and were checked by account code and role, not independent display boxes. The footer-only page emitted no fields. Just under one second total candidate scoring across the three documents; max paired-process RSS **58,600 KiB** on Linux. Per-source aggregate JSON preserves denominators and diagnostics.
+
+## Failure layer and next bounded tests
+
+1. **Panruti:** vector native text exists. The line-wrapped current-year heading occupies one table cell but multiple native spans, so the one-span header gate withheld it. Raw glyph envelopes intersect neighboring code cells: 32 of 33 observed account-code slots have at least one intersecting glyph envelope extending beyond their table box; the envelope can be from a neighboring line rather than a digit owned by the row. This is not proof the printed digit crosses the rule. Test isolated tighter native ink/trace boxes that exclude adjacent-row metrics, and an independently anchored multiline-header grouping. Do not expand cell boxes.
+2. **Kulithalai:** page-spanning raster plus invisible native texttrace, 1,211 and 395 characters on pp27–28, all type 3; no verified native grid. This is raster geometry unavailable to the native-grid arm, not 40 incorrect OCR outputs. Report **16/98 visible-native recall** separately without dropping the original 138 denominator. Hidden text did not supply gold or admitted evidence.
+3. **Tiruvarur:** all six summary amounts pass the underlying exact native glyph witness in post-score diagnosis. Frozen bridge code conflates a legitimate populated Schedule No. cell with the description lane, clears all lanes and blocks summary amounts even when local amount cells are physically valid. Same issue affects Gobichettipalayam. A future fix must prove description and Schedule No. lanes separately and isolate page-local amount headers from cross-page description mapping. Do not retune the frozen candidate to these examples; test and score a new independent panel. P2 has a footer and no table.
+4. **Budget/actual:** not tested as a supported schema. The disclosed native [Bodinayakanur budget](https://www.tnurbantree.tn.gov.in/wp-content/uploads/sites/24/2019/09/Budget-15-16.pdf#page=1) separates actual, budget, revised and subsequent estimates; this strict current/prior adapter does not score it. Require accountable budget column and unit mappings and independent gold before claiming coverage. No cross-document reconciliation or inference of ownership, settlement or wrongdoing.
+
+Run the tests with python -m unittest -v test_financial_evidence. The aggregate scorer verifies source bytes, sealed visual annotation digests and frozen code. Run python score_financial_evidence.py --help for the arguments. Only totals/diagnostics, code and synthetic controls leave local research storage. No OCR, Docling or model inference ran.
