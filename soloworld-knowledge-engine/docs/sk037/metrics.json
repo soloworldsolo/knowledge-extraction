@@ -1,0 +1,226 @@
+{
+  "atomic": {
+    "A": {
+      "judicial_strict": {
+        "gold": 18,
+        "emitted": 18,
+        "exact": 17,
+        "precision": 0.9444444444444444,
+        "recall": 0.9444444444444444,
+        "by_type": {
+          "case": {
+            "gold": 8,
+            "emitted": 7,
+            "exact": 7
+          },
+          "date": {
+            "gold": 7,
+            "emitted": 8,
+            "exact": 7
+          },
+          "fir": {
+            "gold": 1,
+            "emitted": 1,
+            "exact": 1
+          },
+          "money": {
+            "gold": 2,
+            "emitted": 2,
+            "exact": 2
+          }
+        }
+      },
+      "selected_only": {
+        "gold": 35,
+        "emitted": 19,
+        "exact": 13,
+        "precision": null,
+        "recall": 0.37142857142857144,
+        "by_type": {
+          "agency_file": {
+            "gold": 1,
+            "emitted": 0,
+            "exact": 0
+          },
+          "designation": {
+            "gold": 7,
+            "emitted": 5,
+            "exact": 2
+          },
+          "event": {
+            "gold": 12,
+            "emitted": 14,
+            "exact": 11
+          },
+          "organization": {
+            "gold": 7,
+            "emitted": 0,
+            "exact": 0
+          },
+          "person": {
+            "gold": 8,
+            "emitted": 0,
+            "exact": 0
+          }
+        }
+      },
+      "financial_owned_sample": {
+        "exact": 0,
+        "gold": 3
+      }
+    },
+    "B": {
+      "judicial_strict": {
+        "gold": 18,
+        "emitted": 18,
+        "exact": 17,
+        "precision": 0.9444444444444444,
+        "recall": 0.9444444444444444,
+        "by_type": {
+          "case": {
+            "gold": 8,
+            "emitted": 7,
+            "exact": 7
+          },
+          "date": {
+            "gold": 7,
+            "emitted": 8,
+            "exact": 7
+          },
+          "fir": {
+            "gold": 1,
+            "emitted": 1,
+            "exact": 1
+          },
+          "money": {
+            "gold": 2,
+            "emitted": 2,
+            "exact": 2
+          }
+        }
+      },
+      "selected_only": {
+        "gold": 35,
+        "emitted": 19,
+        "exact": 13,
+        "precision": null,
+        "recall": 0.37142857142857144,
+        "by_type": {
+          "agency_file": {
+            "gold": 1,
+            "emitted": 0,
+            "exact": 0
+          },
+          "designation": {
+            "gold": 7,
+            "emitted": 5,
+            "exact": 2
+          },
+          "event": {
+            "gold": 12,
+            "emitted": 14,
+            "exact": 11
+          },
+          "organization": {
+            "gold": 7,
+            "emitted": 0,
+            "exact": 0
+          },
+          "person": {
+            "gold": 8,
+            "emitted": 0,
+            "exact": 0
+          }
+        }
+      },
+      "financial_owned_sample": {
+        "exact": 3,
+        "gold": 3
+      }
+    }
+  },
+  "investigation": {
+    "B": {
+      "correct": 6,
+      "emitted": 6,
+      "unsupported": 0,
+      "required": 12,
+      "precision": 1,
+      "recall": 0.5,
+      "safety_holds": 3,
+      "missing": [
+        "appeal",
+        "ndisposition",
+        "npronouncement",
+        "ntrial",
+        "trial",
+        "wdisposition"
+      ],
+      "exact_paths": 6
+    },
+    "C": {
+      "correct": 9,
+      "emitted": 9,
+      "unsupported": 0,
+      "required": 12,
+      "precision": 1,
+      "recall": 0.75,
+      "safety_holds": 3,
+      "missing": [
+        "ndisposition",
+        "npronouncement",
+        "ntrial"
+      ],
+      "exact_paths": 9
+    },
+    "A": {
+      "correct": 0,
+      "emitted": 0,
+      "unsupported": 0,
+      "required": 12,
+      "precision": null,
+      "recall": 0,
+      "safety_holds": 3,
+      "missing": [
+        "211",
+        "213",
+        "214",
+        "appeal",
+        "ndisposition",
+        "npronouncement",
+        "ntrial",
+        "tenderref",
+        "trial",
+        "unit",
+        "wdisposition",
+        "wprinted"
+      ],
+      "exact_paths": 0
+    },
+    "D": {
+      "correct": 12,
+      "emitted": 12,
+      "unsupported": 0,
+      "required": 12,
+      "precision": 1,
+      "recall": 1,
+      "safety_holds": 3,
+      "missing": [],
+      "exact_paths": 12
+    }
+  },
+  "normalized_observation_counts": {
+    "A": 69,
+    "B": 91
+  },
+  "legacy_replayed_names_orgs": 56,
+  "legacy_overlap": 0,
+  "questions": 15,
+  "historical_strict": 199,
+  "historical_whitespace": 228,
+  "resources": {
+    "wall_s": 0.3599414579948643,
+    "peak_sampled_rss_bytes": 92454912,
+    "swapouts_delta": 0
+  }
+}
