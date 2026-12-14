@@ -1,0 +1,21 @@
+{
+  "source_sha256": "18e10d4e91d4d3af862461ddd35e28633343e0d68c4ecd3ec11b60bc9709ee63",
+  "pages_selected": [
+    1
+  ],
+  "counters": {
+    "pages": 1,
+    "verified_header": 1,
+    "non_detail_or_unresolved_grid_rows": 2,
+    "numeric_detail_candidate_rows": 15
+  },
+  "exact_cell_clip_matches": 30,
+  "source_location_duplicates": 0,
+  "structural_detail_rows_with_any_match": 15,
+  "structural_detail_rows_with_both_years": 15,
+  "audited_or_provisional_classifications": 0,
+  "canonical_admissions": 0,
+  "gold_scored": false,
+  "seconds": 0.1443,
+  "peak_rss_kib": 46568
+}
