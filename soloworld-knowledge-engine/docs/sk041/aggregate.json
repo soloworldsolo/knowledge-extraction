@@ -1,0 +1,1504 @@
+{
+  "historical_replay_scope": "Sprint 1 only; KE-015 NOT reproduced",
+  "input_sk039": 359,
+  "linux_peak_rss_bytes": 19730432,
+  "linux_swapouts_end": 0,
+  "linux_swapouts_start": 0,
+  "modes": {
+    "strict": {
+      "historical_only": 61,
+      "historical_paired": {
+        "by_category": {
+          "act_section": {
+            "correct": 11,
+            "duplicates": 0,
+            "f1": 0.3384615384615385,
+            "missed": 32,
+            "precision": 0.5,
+            "predictions": 22,
+            "recall": 0.2558139534883721,
+            "reference": 43,
+            "unmatched": 11,
+            "withheld_subset": 11
+          },
+          "action": {
+            "correct": 3,
+            "duplicates": 0,
+            "f1": 0.01948051948051948,
+            "missed": 170,
+            "precision": 0.022222222222222223,
+            "predictions": 135,
+            "recall": 0.017341040462427744,
+            "reference": 173,
+            "unmatched": 132,
+            "withheld_subset": 107
+          },
+          "address": {
+            "correct": 0,
+            "duplicates": 0,
+            "f1": 0.0,
+            "missed": 2,
+            "precision": 0.0,
+            "predictions": 1,
+            "recall": 0.0,
+            "reference": 2,
+            "unmatched": 1,
+            "withheld_subset": 1
+          },
+          "cnr": {
+            "correct": 1,
+            "duplicates": 0,
+            "f1": 0.5,
+            "missed": 1,
+            "precision": 0.5,
+            "predictions": 2,
+            "recall": 0.5,
+            "reference": 2,
+            "unmatched": 1,
+            "withheld_subset": 1
+          },
+          "current_case": {
+            "correct": 4,
+            "duplicates": 0,
+            "f1": 0.14814814814814814,
+            "missed": 43,
+            "precision": 0.5714285714285714,
+            "predictions": 7,
+            "recall": 0.0851063829787234,
+            "reference": 47,
+            "unmatched": 3,
+            "withheld_subset": 2
+          },
+          "date": {
+            "correct": 13,
+            "duplicates": 0,
+            "f1": 0.33766233766233766,
+            "missed": 40,
+            "precision": 0.5416666666666666,
+            "predictions": 24,
+            "recall": 0.24528301886792453,
+            "reference": 53,
+            "unmatched": 11,
+            "withheld_subset": 11
+          },
+          "designation": {
+            "correct": 7,
+            "duplicates": 0,
+            "f1": 0.07692307692307693,
+            "missed": 139,
+            "precision": 0.19444444444444445,
+            "predictions": 36,
+            "recall": 0.04794520547945205,
+            "reference": 146,
+            "unmatched": 29,
+            "withheld_subset": 23
+          },
+          "exhibit_document": {
+            "correct": 18,
+            "duplicates": 0,
+            "f1": 0.3564356435643564,
+            "missed": 50,
+            "precision": 0.5454545454545454,
+            "predictions": 33,
+            "recall": 0.2647058823529412,
+            "reference": 68,
+            "unmatched": 15,
+            "withheld_subset": 12
+          },
+          "fir_crime": {
+            "correct": 0,
+            "duplicates": 0,
+            "f1": 0.0,
+            "missed": 6,
+            "precision": 0.0,
+            "predictions": 3,
+            "recall": 0.0,
+            "reference": 6,
+            "unmatched": 3,
+            "withheld_subset": 3
+          },
+          "location": {
+            "correct": 2,
+            "duplicates": 0,
+            "f1": 0.07407407407407407,
+            "missed": 36,
+            "precision": 0.125,
+            "predictions": 16,
+            "recall": 0.05263157894736842,
+            "reference": 38,
+            "unmatched": 14,
+            "withheld_subset": 13
+          },
+          "misc_petition": {
+            "correct": 0,
+            "duplicates": 0,
+            "f1": 0.0,
+            "missed": 1,
+            "precision": 0.0,
+            "predictions": 2,
+            "recall": 0.0,
+            "reference": 1,
+            "unmatched": 2,
+            "withheld_subset": 0
+          },
+          "money": {
+            "correct": 1,
+            "duplicates": 0,
+            "f1": 0.25,
+            "missed": 5,
+            "precision": 0.5,
+            "predictions": 2,
+            "recall": 0.16666666666666666,
+            "reference": 6,
+            "unmatched": 1,
+            "withheld_subset": 1
+          },
+          "organization": {
+            "correct": 8,
+            "duplicates": 0,
+            "f1": 0.2077922077922078,
+            "missed": 55,
+            "precision": 0.5714285714285714,
+            "predictions": 14,
+            "recall": 0.12698412698412698,
+            "reference": 63,
+            "unmatched": 6,
+            "withheld_subset": 4
+          },
+          "person": {
+            "correct": 19,
+            "duplicates": 4,
+            "f1": 0.2087912087912088,
+            "missed": 106,
+            "precision": 0.3333333333333333,
+            "predictions": 57,
+            "recall": 0.152,
+            "reference": 125,
+            "unmatched": 34,
+            "withheld_subset": 32
+          },
+          "police_station": {
+            "correct": 0,
+            "duplicates": 0,
+            "f1": 0.0,
+            "missed": 7,
+            "precision": 0.0,
+            "predictions": 3,
+            "recall": 0.0,
+            "reference": 7,
+            "unmatched": 3,
+            "withheld_subset": 3
+          },
+          "precedent": {
+            "correct": 0,
+            "duplicates": 0,
+            "f1": 0.0,
+            "missed": 17,
+            "precision": 0.0,
+            "predictions": 8,
+            "recall": 0.0,
+            "reference": 17,
+            "unmatched": 8,
+            "withheld_subset": 7
+          },
+          "prior_case": {
+            "correct": 3,
+            "duplicates": 0,
+            "f1": 0.35294117647058826,
+            "missed": 10,
+            "precision": 0.75,
+            "predictions": 4,
+            "recall": 0.23076923076923078,
+            "reference": 13,
+            "unmatched": 1,
+            "withheld_subset": 1
+          },
+          "quantity": {
+            "correct": 16,
+            "duplicates": 0,
+            "f1": 0.3902439024390244,
+            "missed": 37,
+            "precision": 0.5517241379310345,
+            "predictions": 29,
+            "recall": 0.3018867924528302,
+            "reference": 53,
+            "unmatched": 13,
+            "withheld_subset": 8
+          },
+          "statement": {
+            "correct": 1,
+            "duplicates": 0,
+            "f1": 0.01282051282051282,
+            "missed": 72,
+            "precision": 0.012048192771084338,
+            "predictions": 83,
+            "recall": 0.0136986301369863,
+            "reference": 73,
+            "unmatched": 82,
+            "withheld_subset": 72
+          },
+          "time": {
+            "correct": 3,
+            "duplicates": 0,
+            "f1": 0.14285714285714285,
+            "missed": 31,
+            "precision": 0.375,
+            "predictions": 8,
+            "recall": 0.08823529411764706,
+            "reference": 34,
+            "unmatched": 5,
+            "withheld_subset": 5
+          },
+          "unmapped": {
+            "correct": 0,
+            "duplicates": 0,
+            "f1": 0.0,
+            "missed": 0,
+            "precision": 0.0,
+            "predictions": 40,
+            "recall": null,
+            "reference": 0,
+            "unmatched": 40,
+            "withheld_subset": 24
+          },
+          "vehicle_property": {
+            "correct": 5,
+            "duplicates": 1,
+            "f1": 0.23809523809523808,
+            "missed": 25,
+            "precision": 0.4166666666666667,
+            "predictions": 12,
+            "recall": 0.16666666666666666,
+            "reference": 30,
+            "unmatched": 6,
+            "withheld_subset": 5
+          }
+        },
+        "overall": {
+          "correct": 115,
+          "duplicates": 5,
+          "f1": 0.14925373134328357,
+          "missed": 885,
+          "precision": 0.21256931608133087,
+          "predictions": 541,
+          "recall": 0.115,
+          "reference": 1000,
+          "unmatched": 421,
+          "withheld_subset": 346
+        }
+      },
+      "historical_shared": {
+        "correct": 75,
+        "duplicates": 1,
+        "f1": 0.24509803921568626,
+        "missed": 366,
+        "precision": 0.43859649122807015,
+        "predictions": 171,
+        "recall": 0.17006802721088435,
+        "reference": 441,
+        "unmatched": 95,
+        "withheld_subset": 80
+      },
+      "legacy_overlap": 54,
+      "legacy_sprint1_replay": {
+        "by_category": {
+          "act_section": 11,
+          "action": 3,
+          "cnr": 1,
+          "current_case": 4,
+          "date": 13,
+          "designation": 7,
+          "exhibit_document": 18,
+          "location": 2,
+          "money": 1,
+          "organization": 8,
+          "person": 19,
+          "prior_case": 3,
+          "quantity": 16,
+          "statement": 1,
+          "time": 3,
+          "vehicle_property": 5
+        },
+        "duplicate_predictions": 5,
+        "f1": 0.14925373134328357,
+        "matched": 115,
+        "precision": 0.21256931608133087,
+        "predicted": 541,
+        "recall": 0.115,
+        "typed_predictions_not_matched": 0,
+        "typed_predictions_without_unique_original_pdf_span": 0,
+        "unmatched_predictions": 421
+      },
+      "overlap": 54,
+      "overlap_by_category": {
+        "act_section": {
+          "historical_only": 1,
+          "shared": 10,
+          "sk039_only": 13
+        },
+        "action": {
+          "historical_only": 3,
+          "shared": 0,
+          "sk039_only": 0
+        },
+        "address": {
+          "historical_only": 0,
+          "shared": 0,
+          "sk039_only": 0
+        },
+        "cnr": {
+          "historical_only": 0,
+          "shared": 1,
+          "sk039_only": 1
+        },
+        "current_case": {
+          "historical_only": 4,
+          "shared": 0,
+          "sk039_only": 0
+        },
+        "date": {
+          "historical_only": 0,
+          "shared": 13,
+          "sk039_only": 40
+        },
+        "designation": {
+          "historical_only": 6,
+          "shared": 1,
+          "sk039_only": 12
+        },
+        "exhibit_document": {
+          "historical_only": 4,
+          "shared": 14,
+          "sk039_only": 23
+        },
+        "fir_crime": {
+          "historical_only": 0,
+          "shared": 0,
+          "sk039_only": 4
+        },
+        "location": {
+          "historical_only": 2,
+          "shared": 0,
+          "sk039_only": 0
+        },
+        "misc_petition": {
+          "historical_only": 0,
+          "shared": 0,
+          "sk039_only": 0
+        },
+        "money": {
+          "historical_only": 0,
+          "shared": 1,
+          "sk039_only": 3
+        },
+        "organization": {
+          "historical_only": 8,
+          "shared": 0,
+          "sk039_only": 0
+        },
+        "person": {
+          "historical_only": 19,
+          "shared": 0,
+          "sk039_only": 0
+        },
+        "police_station": {
+          "historical_only": 0,
+          "shared": 0,
+          "sk039_only": 0
+        },
+        "precedent": {
+          "historical_only": 0,
+          "shared": 0,
+          "sk039_only": 0
+        },
+        "prior_case": {
+          "historical_only": 3,
+          "shared": 0,
+          "sk039_only": 0
+        },
+        "quantity": {
+          "historical_only": 4,
+          "shared": 12,
+          "sk039_only": 9
+        },
+        "statement": {
+          "historical_only": 1,
+          "shared": 0,
+          "sk039_only": 0
+        },
+        "time": {
+          "historical_only": 2,
+          "shared": 1,
+          "sk039_only": 21
+        },
+        "vehicle_property": {
+          "historical_only": 4,
+          "shared": 1,
+          "sk039_only": 5
+        }
+      },
+      "shared_categories": [
+        "act_section",
+        "cnr",
+        "date",
+        "designation",
+        "exhibit_document",
+        "fir_crime",
+        "money",
+        "quantity",
+        "time",
+        "vehicle_property"
+      ],
+      "sk039_only": 131,
+      "sk039_paired": {
+        "by_category": {
+          "act_section": {
+            "correct": 23,
+            "duplicates": 0,
+            "f1": 0.5609756097560976,
+            "missed": 20,
+            "precision": 0.5897435897435898,
+            "predictions": 39,
+            "recall": 0.5348837209302325,
+            "reference": 43,
+            "unmatched": 16,
+            "withheld_subset": 0
+          },
+          "action": {
+            "correct": 0,
+            "duplicates": 0,
+            "f1": 0.0,
+            "missed": 173,
+            "precision": null,
+            "predictions": 0,
+            "recall": 0.0,
+            "reference": 173,
+            "unmatched": 0,
+            "withheld_subset": 0
+          },
+          "address": {
+            "correct": 0,
+            "duplicates": 0,
+            "f1": 0.0,
+            "missed": 2,
+            "precision": null,
+            "predictions": 0,
+            "recall": 0.0,
+            "reference": 2,
+            "unmatched": 0,
+            "withheld_subset": 0
+          },
+          "cnr": {
+            "correct": 2,
+            "duplicates": 0,
+            "f1": 1.0,
+            "missed": 0,
+            "precision": 1.0,
+            "predictions": 2,
+            "recall": 1.0,
+            "reference": 2,
+            "unmatched": 0,
+            "withheld_subset": 0
+          },
+          "current_case": {
+            "correct": 0,
+            "duplicates": 0,
+            "f1": 0.0,
+            "missed": 47,
+            "precision": null,
+            "predictions": 0,
+            "recall": 0.0,
+            "reference": 47,
+            "unmatched": 0,
+            "withheld_subset": 0
+          },
+          "date": {
+            "correct": 53,
+            "duplicates": 0,
+            "f1": 1.0,
+            "missed": 0,
+            "precision": 1.0,
+            "predictions": 53,
+            "recall": 1.0,
+            "reference": 53,
+            "unmatched": 0,
+            "withheld_subset": 0
+          },
+          "designation": {
+            "correct": 13,
+            "duplicates": 0,
+            "f1": 0.12440191387559808,
+            "missed": 133,
+            "precision": 0.20634920634920634,
+            "predictions": 63,
+            "recall": 0.08904109589041095,
+            "reference": 146,
+            "unmatched": 50,
+            "withheld_subset": 0
+          },
+          "exhibit_document": {
+            "correct": 37,
+            "duplicates": 0,
+            "f1": 0.6666666666666666,
+            "missed": 31,
+            "precision": 0.8604651162790697,
+            "predictions": 43,
+            "recall": 0.5441176470588235,
+            "reference": 68,
+            "unmatched": 6,
+            "withheld_subset": 0
+          },
+          "fir_crime": {
+            "correct": 4,
+            "duplicates": 0,
+            "f1": 0.8,
+            "missed": 2,
+            "precision": 1.0,
+            "predictions": 4,
+            "recall": 0.6666666666666666,
+            "reference": 6,
+            "unmatched": 0,
+            "withheld_subset": 0
+          },
+          "generic_case_unresolved_role": {
+            "correct": 0,
+            "duplicates": 0,
+            "f1": 0.0,
+            "missed": 0,
+            "precision": 0.0,
+            "predictions": 36,
+            "recall": null,
+            "reference": 0,
+            "unmatched": 36,
+            "withheld_subset": 0
+          },
+          "location": {
+            "correct": 0,
+            "duplicates": 0,
+            "f1": 0.0,
+            "missed": 38,
+            "precision": null,
+            "predictions": 0,
+            "recall": 0.0,
+            "reference": 38,
+            "unmatched": 0,
+            "withheld_subset": 0
+          },
+          "misc_petition": {
+            "correct": 0,
+            "duplicates": 0,
+            "f1": 0.0,
+            "missed": 1,
+            "precision": null,
+            "predictions": 0,
+            "recall": 0.0,
+            "reference": 1,
+            "unmatched": 0,
+            "withheld_subset": 0
+          },
+          "money": {
+            "correct": 4,
+            "duplicates": 0,
+            "f1": 0.8,
+            "missed": 2,
+            "precision": 1.0,
+            "predictions": 4,
+            "recall": 0.6666666666666666,
+            "reference": 6,
+            "unmatched": 0,
+            "withheld_subset": 0
+          },
+          "organization": {
+            "correct": 0,
+            "duplicates": 0,
+            "f1": 0.0,
+            "missed": 63,
+            "precision": null,
+            "predictions": 0,
+            "recall": 0.0,
+            "reference": 63,
+            "unmatched": 0,
+            "withheld_subset": 0
+          },
+          "person": {
+            "correct": 0,
+            "duplicates": 0,
+            "f1": 0.0,
+            "missed": 125,
+            "precision": null,
+            "predictions": 0,
+            "recall": 0.0,
+            "reference": 125,
+            "unmatched": 0,
+            "withheld_subset": 0
+          },
+          "police_station": {
+            "correct": 0,
+            "duplicates": 0,
+            "f1": 0.0,
+            "missed": 7,
+            "precision": null,
+            "predictions": 0,
+            "recall": 0.0,
+            "reference": 7,
+            "unmatched": 0,
+            "withheld_subset": 0
+          },
+          "precedent": {
+            "correct": 0,
+            "duplicates": 0,
+            "f1": 0.0,
+            "missed": 17,
+            "precision": null,
+            "predictions": 0,
+            "recall": 0.0,
+            "reference": 17,
+            "unmatched": 0,
+            "withheld_subset": 0
+          },
+          "prior_case": {
+            "correct": 0,
+            "duplicates": 0,
+            "f1": 0.0,
+            "missed": 13,
+            "precision": null,
+            "predictions": 0,
+            "recall": 0.0,
+            "reference": 13,
+            "unmatched": 0,
+            "withheld_subset": 0
+          },
+          "quantity": {
+            "correct": 21,
+            "duplicates": 0,
+            "f1": 0.56,
+            "missed": 32,
+            "precision": 0.9545454545454546,
+            "predictions": 22,
+            "recall": 0.39622641509433965,
+            "reference": 53,
+            "unmatched": 1,
+            "withheld_subset": 0
+          },
+          "statement": {
+            "correct": 0,
+            "duplicates": 0,
+            "f1": 0.0,
+            "missed": 73,
+            "precision": null,
+            "predictions": 0,
+            "recall": 0.0,
+            "reference": 73,
+            "unmatched": 0,
+            "withheld_subset": 0
+          },
+          "time": {
+            "correct": 22,
+            "duplicates": 0,
+            "f1": 0.7857142857142857,
+            "missed": 12,
+            "precision": 1.0,
+            "predictions": 22,
+            "recall": 0.6470588235294118,
+            "reference": 34,
+            "unmatched": 0,
+            "withheld_subset": 0
+          },
+          "vehicle_property": {
+            "correct": 6,
+            "duplicates": 0,
+            "f1": 0.3333333333333333,
+            "missed": 24,
+            "precision": 1.0,
+            "predictions": 6,
+            "recall": 0.2,
+            "reference": 30,
+            "unmatched": 0,
+            "withheld_subset": 0
+          }
+        },
+        "overall": {
+          "correct": 185,
+          "duplicates": 0,
+          "f1": 0.28593508500772796,
+          "missed": 815,
+          "precision": 0.6292517006802721,
+          "predictions": 294,
+          "recall": 0.185,
+          "reference": 1000,
+          "unmatched": 109,
+          "withheld_subset": 0
+        }
+      },
+      "sk039_shared": {
+        "correct": 185,
+        "duplicates": 0,
+        "f1": 0.5293276108726752,
+        "missed": 256,
+        "precision": 0.7170542635658915,
+        "predictions": 258,
+        "recall": 0.41950113378684806,
+        "reference": 441,
+        "unmatched": 73,
+        "withheld_subset": 0
+      },
+      "union": 246
+    },
+    "whitespace": {
+      "historical_only": 81,
+      "historical_paired": {
+        "by_category": {
+          "act_section": {
+            "correct": 15,
+            "duplicates": 0,
+            "f1": 0.46153846153846156,
+            "missed": 28,
+            "precision": 0.6818181818181818,
+            "predictions": 22,
+            "recall": 0.3488372093023256,
+            "reference": 43,
+            "unmatched": 7,
+            "withheld_subset": 6
+          },
+          "action": {
+            "correct": 6,
+            "duplicates": 0,
+            "f1": 0.03896103896103896,
+            "missed": 167,
+            "precision": 0.044444444444444446,
+            "predictions": 135,
+            "recall": 0.03468208092485549,
+            "reference": 173,
+            "unmatched": 129,
+            "withheld_subset": 33
+          },
+          "address": {
+            "correct": 1,
+            "duplicates": 0,
+            "f1": 0.6666666666666666,
+            "missed": 1,
+            "precision": 1.0,
+            "predictions": 1,
+            "recall": 0.5,
+            "reference": 2,
+            "unmatched": 0,
+            "withheld_subset": 0
+          },
+          "cnr": {
+            "correct": 1,
+            "duplicates": 0,
+            "f1": 0.5,
+            "missed": 1,
+            "precision": 0.5,
+            "predictions": 2,
+            "recall": 0.5,
+            "reference": 2,
+            "unmatched": 1,
+            "withheld_subset": 1
+          },
+          "current_case": {
+            "correct": 4,
+            "duplicates": 0,
+            "f1": 0.14814814814814814,
+            "missed": 43,
+            "precision": 0.5714285714285714,
+            "predictions": 7,
+            "recall": 0.0851063829787234,
+            "reference": 47,
+            "unmatched": 3,
+            "withheld_subset": 2
+          },
+          "date": {
+            "correct": 13,
+            "duplicates": 0,
+            "f1": 0.33766233766233766,
+            "missed": 40,
+            "precision": 0.5416666666666666,
+            "predictions": 24,
+            "recall": 0.24528301886792453,
+            "reference": 53,
+            "unmatched": 11,
+            "withheld_subset": 11
+          },
+          "designation": {
+            "correct": 8,
+            "duplicates": 0,
+            "f1": 0.08791208791208792,
+            "missed": 138,
+            "precision": 0.2222222222222222,
+            "predictions": 36,
+            "recall": 0.0547945205479452,
+            "reference": 146,
+            "unmatched": 28,
+            "withheld_subset": 19
+          },
+          "exhibit_document": {
+            "correct": 21,
+            "duplicates": 0,
+            "f1": 0.4158415841584158,
+            "missed": 47,
+            "precision": 0.6363636363636364,
+            "predictions": 33,
+            "recall": 0.3088235294117647,
+            "reference": 68,
+            "unmatched": 12,
+            "withheld_subset": 7
+          },
+          "fir_crime": {
+            "correct": 0,
+            "duplicates": 0,
+            "f1": 0.0,
+            "missed": 6,
+            "precision": 0.0,
+            "predictions": 3,
+            "recall": 0.0,
+            "reference": 6,
+            "unmatched": 3,
+            "withheld_subset": 3
+          },
+          "location": {
+            "correct": 2,
+            "duplicates": 0,
+            "f1": 0.07407407407407407,
+            "missed": 36,
+            "precision": 0.125,
+            "predictions": 16,
+            "recall": 0.05263157894736842,
+            "reference": 38,
+            "unmatched": 14,
+            "withheld_subset": 8
+          },
+          "misc_petition": {
+            "correct": 0,
+            "duplicates": 0,
+            "f1": 0.0,
+            "missed": 1,
+            "precision": 0.0,
+            "predictions": 2,
+            "recall": 0.0,
+            "reference": 1,
+            "unmatched": 2,
+            "withheld_subset": 0
+          },
+          "money": {
+            "correct": 2,
+            "duplicates": 0,
+            "f1": 0.5,
+            "missed": 4,
+            "precision": 1.0,
+            "predictions": 2,
+            "recall": 0.3333333333333333,
+            "reference": 6,
+            "unmatched": 0,
+            "withheld_subset": 0
+          },
+          "organization": {
+            "correct": 10,
+            "duplicates": 0,
+            "f1": 0.2597402597402597,
+            "missed": 53,
+            "precision": 0.7142857142857143,
+            "predictions": 14,
+            "recall": 0.15873015873015872,
+            "reference": 63,
+            "unmatched": 4,
+            "withheld_subset": 1
+          },
+          "person": {
+            "correct": 20,
+            "duplicates": 4,
+            "f1": 0.21978021978021978,
+            "missed": 105,
+            "precision": 0.3508771929824561,
+            "predictions": 57,
+            "recall": 0.16,
+            "reference": 125,
+            "unmatched": 33,
+            "withheld_subset": 30
+          },
+          "police_station": {
+            "correct": 0,
+            "duplicates": 0,
+            "f1": 0.0,
+            "missed": 7,
+            "precision": 0.0,
+            "predictions": 3,
+            "recall": 0.0,
+            "reference": 7,
+            "unmatched": 3,
+            "withheld_subset": 2
+          },
+          "precedent": {
+            "correct": 0,
+            "duplicates": 0,
+            "f1": 0.0,
+            "missed": 17,
+            "precision": 0.0,
+            "predictions": 8,
+            "recall": 0.0,
+            "reference": 17,
+            "unmatched": 8,
+            "withheld_subset": 3
+          },
+          "prior_case": {
+            "correct": 3,
+            "duplicates": 0,
+            "f1": 0.35294117647058826,
+            "missed": 10,
+            "precision": 0.75,
+            "predictions": 4,
+            "recall": 0.23076923076923078,
+            "reference": 13,
+            "unmatched": 1,
+            "withheld_subset": 1
+          },
+          "quantity": {
+            "correct": 18,
+            "duplicates": 0,
+            "f1": 0.43902439024390244,
+            "missed": 35,
+            "precision": 0.6206896551724138,
+            "predictions": 29,
+            "recall": 0.33962264150943394,
+            "reference": 53,
+            "unmatched": 11,
+            "withheld_subset": 3
+          },
+          "statement": {
+            "correct": 1,
+            "duplicates": 0,
+            "f1": 0.01282051282051282,
+            "missed": 72,
+            "precision": 0.012048192771084338,
+            "predictions": 83,
+            "recall": 0.0136986301369863,
+            "reference": 73,
+            "unmatched": 82,
+            "withheld_subset": 31
+          },
+          "time": {
+            "correct": 4,
+            "duplicates": 0,
+            "f1": 0.19047619047619047,
+            "missed": 30,
+            "precision": 0.5,
+            "predictions": 8,
+            "recall": 0.11764705882352941,
+            "reference": 34,
+            "unmatched": 4,
+            "withheld_subset": 4
+          },
+          "unmapped": {
+            "correct": 0,
+            "duplicates": 0,
+            "f1": 0.0,
+            "missed": 0,
+            "precision": 0.0,
+            "predictions": 40,
+            "recall": null,
+            "reference": 0,
+            "unmatched": 40,
+            "withheld_subset": 16
+          },
+          "vehicle_property": {
+            "correct": 6,
+            "duplicates": 1,
+            "f1": 0.2857142857142857,
+            "missed": 24,
+            "precision": 0.5,
+            "predictions": 12,
+            "recall": 0.2,
+            "reference": 30,
+            "unmatched": 5,
+            "withheld_subset": 3
+          }
+        },
+        "overall": {
+          "correct": 135,
+          "duplicates": 5,
+          "f1": 0.1752109020116807,
+          "missed": 865,
+          "precision": 0.24953789279112754,
+          "predictions": 541,
+          "recall": 0.135,
+          "reference": 1000,
+          "unmatched": 401,
+          "withheld_subset": 184
+        }
+      },
+      "historical_shared": {
+        "correct": 88,
+        "duplicates": 1,
+        "f1": 0.2875816993464052,
+        "missed": 353,
+        "precision": 0.5146198830409356,
+        "predictions": 171,
+        "recall": 0.19954648526077098,
+        "reference": 441,
+        "unmatched": 82,
+        "withheld_subset": 57
+      },
+      "legacy_overlap": 54,
+      "legacy_sprint1_replay": {
+        "by_category": {
+          "act_section": 15,
+          "action": 6,
+          "address": 1,
+          "cnr": 1,
+          "current_case": 4,
+          "date": 13,
+          "designation": 8,
+          "exhibit_document": 21,
+          "location": 2,
+          "money": 2,
+          "organization": 10,
+          "person": 20,
+          "prior_case": 3,
+          "quantity": 18,
+          "statement": 1,
+          "time": 4,
+          "vehicle_property": 6
+        },
+        "duplicate_predictions": 5,
+        "f1": 0.1752109020116807,
+        "matched": 135,
+        "precision": 0.24953789279112754,
+        "predicted": 541,
+        "recall": 0.135,
+        "typed_predictions_not_matched": 0,
+        "typed_predictions_without_unique_original_pdf_span": 0,
+        "unmatched_predictions": 401
+      },
+      "overlap": 54,
+      "overlap_by_category": {
+        "act_section": {
+          "historical_only": 5,
+          "shared": 10,
+          "sk039_only": 13
+        },
+        "action": {
+          "historical_only": 6,
+          "shared": 0,
+          "sk039_only": 0
+        },
+        "address": {
+          "historical_only": 1,
+          "shared": 0,
+          "sk039_only": 0
+        },
+        "cnr": {
+          "historical_only": 0,
+          "shared": 1,
+          "sk039_only": 1
+        },
+        "current_case": {
+          "historical_only": 4,
+          "shared": 0,
+          "sk039_only": 0
+        },
+        "date": {
+          "historical_only": 0,
+          "shared": 13,
+          "sk039_only": 40
+        },
+        "designation": {
+          "historical_only": 7,
+          "shared": 1,
+          "sk039_only": 12
+        },
+        "exhibit_document": {
+          "historical_only": 7,
+          "shared": 14,
+          "sk039_only": 23
+        },
+        "fir_crime": {
+          "historical_only": 0,
+          "shared": 0,
+          "sk039_only": 4
+        },
+        "location": {
+          "historical_only": 2,
+          "shared": 0,
+          "sk039_only": 0
+        },
+        "misc_petition": {
+          "historical_only": 0,
+          "shared": 0,
+          "sk039_only": 0
+        },
+        "money": {
+          "historical_only": 1,
+          "shared": 1,
+          "sk039_only": 3
+        },
+        "organization": {
+          "historical_only": 10,
+          "shared": 0,
+          "sk039_only": 0
+        },
+        "person": {
+          "historical_only": 20,
+          "shared": 0,
+          "sk039_only": 0
+        },
+        "police_station": {
+          "historical_only": 0,
+          "shared": 0,
+          "sk039_only": 0
+        },
+        "precedent": {
+          "historical_only": 0,
+          "shared": 0,
+          "sk039_only": 0
+        },
+        "prior_case": {
+          "historical_only": 3,
+          "shared": 0,
+          "sk039_only": 0
+        },
+        "quantity": {
+          "historical_only": 6,
+          "shared": 12,
+          "sk039_only": 9
+        },
+        "statement": {
+          "historical_only": 1,
+          "shared": 0,
+          "sk039_only": 0
+        },
+        "time": {
+          "historical_only": 3,
+          "shared": 1,
+          "sk039_only": 21
+        },
+        "vehicle_property": {
+          "historical_only": 5,
+          "shared": 1,
+          "sk039_only": 5
+        }
+      },
+      "shared_categories": [
+        "act_section",
+        "cnr",
+        "date",
+        "designation",
+        "exhibit_document",
+        "fir_crime",
+        "money",
+        "quantity",
+        "time",
+        "vehicle_property"
+      ],
+      "sk039_only": 131,
+      "sk039_paired": {
+        "by_category": {
+          "act_section": {
+            "correct": 23,
+            "duplicates": 0,
+            "f1": 0.5609756097560976,
+            "missed": 20,
+            "precision": 0.5897435897435898,
+            "predictions": 39,
+            "recall": 0.5348837209302325,
+            "reference": 43,
+            "unmatched": 16,
+            "withheld_subset": 0
+          },
+          "action": {
+            "correct": 0,
+            "duplicates": 0,
+            "f1": 0.0,
+            "missed": 173,
+            "precision": null,
+            "predictions": 0,
+            "recall": 0.0,
+            "reference": 173,
+            "unmatched": 0,
+            "withheld_subset": 0
+          },
+          "address": {
+            "correct": 0,
+            "duplicates": 0,
+            "f1": 0.0,
+            "missed": 2,
+            "precision": null,
+            "predictions": 0,
+            "recall": 0.0,
+            "reference": 2,
+            "unmatched": 0,
+            "withheld_subset": 0
+          },
+          "cnr": {
+            "correct": 2,
+            "duplicates": 0,
+            "f1": 1.0,
+            "missed": 0,
+            "precision": 1.0,
+            "predictions": 2,
+            "recall": 1.0,
+            "reference": 2,
+            "unmatched": 0,
+            "withheld_subset": 0
+          },
+          "current_case": {
+            "correct": 0,
+            "duplicates": 0,
+            "f1": 0.0,
+            "missed": 47,
+            "precision": null,
+            "predictions": 0,
+            "recall": 0.0,
+            "reference": 47,
+            "unmatched": 0,
+            "withheld_subset": 0
+          },
+          "date": {
+            "correct": 53,
+            "duplicates": 0,
+            "f1": 1.0,
+            "missed": 0,
+            "precision": 1.0,
+            "predictions": 53,
+            "recall": 1.0,
+            "reference": 53,
+            "unmatched": 0,
+            "withheld_subset": 0
+          },
+          "designation": {
+            "correct": 13,
+            "duplicates": 0,
+            "f1": 0.12440191387559808,
+            "missed": 133,
+            "precision": 0.20634920634920634,
+            "predictions": 63,
+            "recall": 0.08904109589041095,
+            "reference": 146,
+            "unmatched": 50,
+            "withheld_subset": 0
+          },
+          "exhibit_document": {
+            "correct": 37,
+            "duplicates": 0,
+            "f1": 0.6666666666666666,
+            "missed": 31,
+            "precision": 0.8604651162790697,
+            "predictions": 43,
+            "recall": 0.5441176470588235,
+            "reference": 68,
+            "unmatched": 6,
+            "withheld_subset": 0
+          },
+          "fir_crime": {
+            "correct": 4,
+            "duplicates": 0,
+            "f1": 0.8,
+            "missed": 2,
+            "precision": 1.0,
+            "predictions": 4,
+            "recall": 0.6666666666666666,
+            "reference": 6,
+            "unmatched": 0,
+            "withheld_subset": 0
+          },
+          "generic_case_unresolved_role": {
+            "correct": 0,
+            "duplicates": 0,
+            "f1": 0.0,
+            "missed": 0,
+            "precision": 0.0,
+            "predictions": 36,
+            "recall": null,
+            "reference": 0,
+            "unmatched": 36,
+            "withheld_subset": 0
+          },
+          "location": {
+            "correct": 0,
+            "duplicates": 0,
+            "f1": 0.0,
+            "missed": 38,
+            "precision": null,
+            "predictions": 0,
+            "recall": 0.0,
+            "reference": 38,
+            "unmatched": 0,
+            "withheld_subset": 0
+          },
+          "misc_petition": {
+            "correct": 0,
+            "duplicates": 0,
+            "f1": 0.0,
+            "missed": 1,
+            "precision": null,
+            "predictions": 0,
+            "recall": 0.0,
+            "reference": 1,
+            "unmatched": 0,
+            "withheld_subset": 0
+          },
+          "money": {
+            "correct": 4,
+            "duplicates": 0,
+            "f1": 0.8,
+            "missed": 2,
+            "precision": 1.0,
+            "predictions": 4,
+            "recall": 0.6666666666666666,
+            "reference": 6,
+            "unmatched": 0,
+            "withheld_subset": 0
+          },
+          "organization": {
+            "correct": 0,
+            "duplicates": 0,
+            "f1": 0.0,
+            "missed": 63,
+            "precision": null,
+            "predictions": 0,
+            "recall": 0.0,
+            "reference": 63,
+            "unmatched": 0,
+            "withheld_subset": 0
+          },
+          "person": {
+            "correct": 0,
+            "duplicates": 0,
+            "f1": 0.0,
+            "missed": 125,
+            "precision": null,
+            "predictions": 0,
+            "recall": 0.0,
+            "reference": 125,
+            "unmatched": 0,
+            "withheld_subset": 0
+          },
+          "police_station": {
+            "correct": 0,
+            "duplicates": 0,
+            "f1": 0.0,
+            "missed": 7,
+            "precision": null,
+            "predictions": 0,
+            "recall": 0.0,
+            "reference": 7,
+            "unmatched": 0,
+            "withheld_subset": 0
+          },
+          "precedent": {
+            "correct": 0,
+            "duplicates": 0,
+            "f1": 0.0,
+            "missed": 17,
+            "precision": null,
+            "predictions": 0,
+            "recall": 0.0,
+            "reference": 17,
+            "unmatched": 0,
+            "withheld_subset": 0
+          },
+          "prior_case": {
+            "correct": 0,
+            "duplicates": 0,
+            "f1": 0.0,
+            "missed": 13,
+            "precision": null,
+            "predictions": 0,
+            "recall": 0.0,
+            "reference": 13,
+            "unmatched": 0,
+            "withheld_subset": 0
+          },
+          "quantity": {
+            "correct": 21,
+            "duplicates": 0,
+            "f1": 0.56,
+            "missed": 32,
+            "precision": 0.9545454545454546,
+            "predictions": 22,
+            "recall": 0.39622641509433965,
+            "reference": 53,
+            "unmatched": 1,
+            "withheld_subset": 0
+          },
+          "statement": {
+            "correct": 0,
+            "duplicates": 0,
+            "f1": 0.0,
+            "missed": 73,
+            "precision": null,
+            "predictions": 0,
+            "recall": 0.0,
+            "reference": 73,
+            "unmatched": 0,
+            "withheld_subset": 0
+          },
+          "time": {
+            "correct": 22,
+            "duplicates": 0,
+            "f1": 0.7857142857142857,
+            "missed": 12,
+            "precision": 1.0,
+            "predictions": 22,
+            "recall": 0.6470588235294118,
+            "reference": 34,
+            "unmatched": 0,
+            "withheld_subset": 0
+          },
+          "vehicle_property": {
+            "correct": 6,
+            "duplicates": 0,
+            "f1": 0.3333333333333333,
+            "missed": 24,
+            "precision": 1.0,
+            "predictions": 6,
+            "recall": 0.2,
+            "reference": 30,
+            "unmatched": 0,
+            "withheld_subset": 0
+          }
+        },
+        "overall": {
+          "correct": 185,
+          "duplicates": 0,
+          "f1": 0.28593508500772796,
+          "missed": 815,
+          "precision": 0.6292517006802721,
+          "predictions": 294,
+          "recall": 0.185,
+          "reference": 1000,
+          "unmatched": 109,
+          "withheld_subset": 0
+        }
+      },
+      "sk039_shared": {
+        "correct": 185,
+        "duplicates": 0,
+        "f1": 0.5293276108726752,
+        "missed": 256,
+        "precision": 0.7170542635658915,
+        "predictions": 258,
+        "recall": 0.41950113378684806,
+        "reference": 441,
+        "unmatched": 73,
+        "withheld_subset": 0
+      },
+      "union": 266
+    }
+  },
+  "native_reader": {
+    "elapsed": 0.213,
+    "fitz": "1.29.0",
+    "peak_rss_bytes": 60735488,
+    "py": "3.14.6",
+    "pymupdf": "1.28.0",
+    "swapouts_end": 0,
+    "swapouts_start": 0
+  },
+  "original_offsets_verified": 1000,
+  "original_quotes_cover_offsets": 1000,
+  "projection_digest": "431891ed091a741fd2e323a0beec454c64228a3a416b8beb5c0959e8be0dfc7a",
+  "strict_native_projection": 294,
+  "trigger_only_not_scored": 65,
+  "wall_seconds": 0.776,
+  "whitespace_native_projection": 294
+}
