@@ -1,0 +1,13 @@
+{
+  "non_account_rows": 1,
+  "scoped_numeric_candidates": 42,
+  "original_word_clip_exact": 0,
+  "frame_correct_word_exact": 42,
+  "frame_correct_span_exact": 42,
+  "glyph_exact": 42,
+  "rotation": 90,
+  "layout_roles_bound": true,
+  "canonical_admissions": 0,
+  "runtime_seconds": 0.316,
+  "peak_rss_kib": 46384
+}
