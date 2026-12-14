@@ -1,0 +1,3 @@
+# SK-009 research boundary
+
+Pinned to `78e6f56d5662496cf1a759634d8767943b825af1`. Preserve original blind and source-adjudicated SK-008 results and the frozen judgment baseline of 199 strict and 228 whitespace-equivalent. Separate native continuations, summary labels, literal numeric reads and known-currency observations. No implicit currency, period-role, account ownership, payment assertion or arithmetic overwrite. Freeze hypothesis and implementation before opening visual held-out labels. Procurement remains source-blocked; retain manual response capture. No integration, deployment, approvals or KE-016.
