@@ -16,18 +16,23 @@ def score(pdf,gold,expected_gold):
     data,stat=assess(pdf.read_bytes(),g["source_sha256"],g["physical_page"])
     p=[x for x in data if x["account_code"] in codes]
     counts=Counter((x["account_code"],x["role"]) for x in p)
-    exact={};correct_context=0;wrong_currency=0
+    exact={};literal_correct=set();correct_context=0;wrong_currency=0
+    # Normalize the gold currency notation only; no inference when absent.
+    expected_currency={"₹":"INR","INR":"INR",None:None}[g["amount_currency_printed"]]
     for x in p:
         k=x["account_code"],x["role"]
         ctx=(x["financial_year"]==g["statement_financial_year"] and x["fund"]==g["fund"]
-             and x["currency"]==g["amount_currency_printed"])
+             and tuple(x["printed_period_bounds"])==(g["from_date"],g["to_date"])
+             and x["currency"]==expected_currency)
         correct_context+=int(ctx)
-        wrong_currency+=x["currency"]!=g["amount_currency_printed"]
-        if counts[k]==1 and x["original_literal"]==refs.get(k) and ctx:exact[k]=1
+        wrong_currency+=x["currency"]!=expected_currency
+        if counts[k]==1 and x["original_literal"]==refs.get(k):
+            literal_correct.add(k)
+            if ctx:exact[k]=1
     y,n,m=len(exact),len(p),len(refs)
     return {"source_sha256":g["source_sha256"],"gold_sha256":expected_gold,"frozen_sha256":FROZEN,
             "physical_page":g["physical_page"],"expected_amount_fields":m,"matched_exact_with_scope_and_currency":y,
-            "predictions_in_scope":n,"precision":y/n if n else None,"recall":y/m if m else None,
+            "predictions_in_scope":n,"exact_literal_with_account_and_numeric_role":len(literal_correct),"precision":y/n if n else None,"recall":y/m if m else None,
             "f1":2*y/(n+m) if n+m else None,"complete_annotated_two_amount_rows":sum(
                 all((code,role) in exact for role in ("current_period","prior_period")) for code in codes),
             "annotated_rows":len(codes),"other_candidate_cells_unscored":len(data)-n,
