@@ -48,3 +48,26 @@ existing operational process. The flag affects new discovery, not candidates alr
 written; do not relabel or delete them on rollback. Older code reads the same
 workspace layout, and the optional metadata does not replace any existing field.
 Do not merge, deploy, or change evidence eligibility based on this test run.
+
+## SK-015A: canonical token boundaries
+
+The original guard only checked the chosen expression against its extracted quote.
+A unique canonical substring was insufficient: for example, `INR 42` from
+`INR 420` was published as provisional by the opt-in worker. Added controls
+reproduced 16 unsafe normalizations and one corresponding worker failure before
+the correction (17 failed, 39 passed in the focused suite).
+
+The guard now locates the discovered expression within the already validated
+quote and checks that exact span against the surrounding canonical page text.
+It withholds normalized value and currency for chopped numbers, grouping,
+decimal and percent continuations, omitted signs or accounting parentheses,
+and adjacent ambiguous currency tokens. It neither expands nor repairs
+quotations. Different physical lines are not joined. Code-like uppercase
+three-letter neighbors are conservatively ambiguous, even outside the four
+supported codes, and can cause abstention on a noncurrency label. This is
+bounded lexical validation, not general interpretation of formatting or units.
+The old quote, canonical offsets and unresolved review state are retained.
+
+Mac validation after the correction: 56 focused passed; full suite 126 passed,
+1 existing optional LangExtract skip. Standalone amounts, sentence punctuation,
+the default-off path and the existing approval/rejection checks remain covered.

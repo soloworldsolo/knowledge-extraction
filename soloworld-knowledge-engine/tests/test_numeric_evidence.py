@@ -14,8 +14,9 @@ USER = Principal("reader", "USER")
 MONETARY = "monetary_amount"
 
 
-def source(quote, obj=None, *, label=MONETARY, partial=False):
-    text = "ஆவணம்:\n" + quote + "\nEnd."
+def source(quote, obj=None, *, label=MONETARY, partial=False, text=None):
+    if text is None:
+        text = "ஆவணம்:\n" + quote + "\nEnd."
     page = {
         "page_number": 1, "physical_page": 1, "document_id": D, "revision_id": R,
         "extraction_status": "partial" if partial else "extracted_unverified",
@@ -62,6 +63,46 @@ def test_independent_numeric_controls(quote, obj, literal, decimal, currency):
     }
 
 
+@pytest.mark.parametrize("text,quote,obj", [
+    ("INR 420", "INR 42", None),
+    ("INR 42.50", "INR 42", "42"),
+    ("INR 42%", "INR 42", None),
+    ("INR 42 %", "INR 42", None),
+    ("INR 42,500", "INR 42", None),
+    ("INR 1,200,000", "INR 1,200", None),
+    ("INR 42 500.00", "INR 42", None),
+    ("-42 INR", "42 INR", None),
+    ("Minus − 42 INR", "42 INR", None),
+    ("(INR 42)", "INR 42", None),
+    ("( INR 42 )", "INR 42", None),
+    ("USD INR 42", "INR 42", None),
+    ("INR 42 USD", "INR 42", None),
+    ("INR 42 JPY", "INR 42", None),
+    ("Fee 420", "Fee 42", "42"),
+    ("Fee 42.50", "Fee 42", "42"),
+    ("Fee 42", "42", "4"),
+])
+def test_canonical_page_boundary_withholds_numeric_metadata(text, quote, obj):
+    page, candidate = source(quote, obj, text=text)
+    evidence = numeric_observation(candidate, page)
+    assert evidence == {"literal": None, "decimal": None, "currency": None, "currency_support": "unknown"}
+
+
+@pytest.mark.parametrize("text,quote,decimal,currency", [
+    ("INR 42", "INR 42", "42", "INR"),
+    ("ஆவணம்: INR 42.\nEnd.", "INR 42", "42", "INR"),
+    ("Prior 12; Fee: EUR -0.050; next 2", "EUR -0.050", "-0.050", "EUR"),
+    ("42.500 GBP\nUSD 18", "42.500 GBP", "42.500", "GBP"),
+    ("Previous: INR 10; current: USD -1,20,045.060", "USD -1,20,045.060", "-120045.060", "USD"),
+])
+def test_complete_canonical_tokens_still_supported(text, quote, decimal, currency):
+    page, candidate = source(quote, text=text)
+    evidence = numeric_observation(candidate, page)
+    assert (evidence["decimal"], evidence["currency"], evidence["currency_support"]) == (
+        decimal, currency, "explicit_canonical_text",
+    )
+
+
 @pytest.mark.parametrize("field,value", [
     ("document_id", "z" * 64), ("revision_id", "z" * 64), ("text_sha256", "z" * 64),
     ("page_number", 2), ("char_start", 2), ("char_end", 2), ("anchor_status", "unresolved_text"),
@@ -79,15 +120,17 @@ def test_nonfinancial_class_unchanged():
     assert numeric_observation(candidate, page) is None
 
 
-@pytest.mark.parametrize("quote,enabled,partial,requested_status", [
-    ("-9.600", True, False, "unresolved"),
-    ("₹ -9.600", True, False, "unresolved"),
-    ("USD -9.600", True, True, "unresolved"),
-    ("USD -9.600", True, False, "provisional"),
-    ("₹ -9.600", False, False, "provisional"),
+@pytest.mark.parametrize("quote,enabled,partial,requested_status,text", [
+    ("-9.600", True, False, "unresolved", None),
+    ("₹ -9.600", True, False, "unresolved", None),
+    ("USD -9.600", True, True, "unresolved", None),
+    ("USD -9.600", True, False, "provisional", None),
+    ("₹ -9.600", False, False, "provisional", None),
+    ("INR 42", True, False, "unresolved", "ஆவணம்: INR 420"),
+    ("INR 42", False, False, "provisional", "ஆவணம்: INR 420"),
 ])
-def test_worker_status_and_existing_approval_contract(tmp_path, quote, enabled, partial, requested_status):
-    page, candidate = source(quote, partial=partial)
+def test_worker_status_and_existing_approval_contract(tmp_path, quote, enabled, partial, requested_status, text):
+    page, candidate = source(quote, partial=partial, text=text)
     identity = {"document_id": D, "revision_id": R, "source_sha256": H, "snapshot_sha256": S,
                 "available": True, "page_count": 1, "source_name": "fixture"}
     class Evidence:

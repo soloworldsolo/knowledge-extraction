@@ -1,6 +1,7 @@
 """Narrow model-output safeguard, not a financial field extractor."""
 from decimal import Decimal
 import re
+import unicodedata
 
 from knowledge_engine.pipeline import exact_match
 
@@ -22,20 +23,36 @@ def _label(value):
     return value.lower().replace("-", "_").replace(" ", "_") if type(value) is str else ""
 
 
-def _unique_token(quote, expression):
-    where = exact_match(quote, expression)
-    if where is None:
+# Uppercase three-letter code-like neighbors are deliberately ambiguous even
+# when not in the small supported set. A code-like label may also make us hold.
+_LEFT_CODE = re.compile(r"(?<!\w)[A-Z]{3}$")
+_RIGHT_CODE = re.compile(r"^[A-Z]{3}(?!\w)")
+_HORIZONTAL = " \t\u00a0\u202f"
+
+
+def _complete_token(text, start, end):
+    """Check the existing physical page offsets without repairing the quote."""
+    before = text[start - 1] if start else ""
+    after = text[end:end + 1]
+    if (before and not before.isspace() and before not in ":;([{“\"="
+            or after and not after.isspace() and after not in ".:;,)]}”\""):
         return False
-    start, end = where
-    before = quote[start - 1] if start else ""
-    after = quote[end] if end < len(quote) else ""
-    return not (
-        before and (not before.isspace() and before not in ":;([{“\"=")
-        or after and (not after.isspace() and after not in ".:;,)]}”\"")
-        or before == "(" and after == ")"
-        or after == "." and quote[end + 1:end + 2].isdigit()
-        or after == "," and quote[end + 1:end + 2].isdigit()
-    )
+    # Bound adjacent context; a wide whitespace gap or line break does not
+    # bind a different field to this amount. Never take the next line's code.
+    left = text[max(0, start - 32):start].rstrip(_HORIZONTAL)
+    right = text[end:end + 32].lstrip(_HORIZONTAL)
+    prior, following = left[-1:], right[:1]
+    if (prior in {"+", "-", "−", "–", "—"}
+            or prior == "(" and following == ")"
+            or following in {"%", "٪", "﹪", "％"}
+            or following.isdigit()
+            or after in {".", ","} and right[1:].lstrip(_HORIZONTAL)[:1].isdigit()
+            or unicodedata.category(prior or " ") == "Sc"
+            or unicodedata.category(following or " ") == "Sc"
+            or _LEFT_CODE.search(left)
+            or _RIGHT_CODE.match(right)):
+        return False
+    return True
 
 
 def numeric_observation(raw, page):
@@ -58,7 +75,8 @@ def numeric_observation(raw, page):
         raw.get(k) != page.get(k) for k in ("document_id", "revision_id", "page_number", "text_sha256")
     ) or raw.get("anchor_status") != "exact_unique_text" or raw.get("validation_status") != "verified":
         return unresolved
-    if exact_match(page["text"], quote) != (raw.get("char_start"), raw.get("char_end")):
+    anchor = exact_match(page["text"], quote)
+    if anchor is None or anchor != (raw.get("char_start"), raw.get("char_end")):
         return unresolved
 
     # Select just the existing typed object, or a self-contained quote when no
@@ -70,7 +88,11 @@ def numeric_observation(raw, page):
     if type(expression) is not str or len(expression) > 160:
         return unresolved
     match = _AMOUNT.fullmatch(expression)
-    if match is None or not _unique_token(quote, expression):
+    local = exact_match(quote, expression)
+    if match is None or local is None:
+        return unresolved
+    start, end = (anchor[0] + offset for offset in local)
+    if not _complete_token(page["text"], start, end):
         return unresolved
 
     literal = match["literal"]
