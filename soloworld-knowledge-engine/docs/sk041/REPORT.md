@@ -1,6 +1,6 @@
 # SK-041: benchmark reconciliation and cumulative literal evaluation
 
-The Mac's installed **PyMuPDF 1.28.0 / MuPDF 1.29.0**, on Python 3.14.6, reproduced **1,000/1,000** frozen value slices and all 1,000 containing reference quotations on the original SHA-pinned PDF. This enabled a new benchmark of the saved SK-039 output. The [published KE-015 result](../ke015/README.md) remains **199 strict / 228 whitespace equivalent** and was **not** reproduced in this study. The recovered Sprint 1 baseline **was** independently reproduced: **115 strict / 135 whitespace equivalent**, including the same five duplicate matches in each mode. These are different checkpoints.
+The Mac's installed **PyMuPDF 1.28.0 / MuPDF 1.29.0**, on Python 3.14.6, reproduced **1,000/1,000** frozen value slices and all 1,000 containing reference quotations on the original SHA-pinned PDF. This enabled a new benchmark of the saved SK-039 output. The [published KE-015 result](https://github.com/soloworldsolo/knowledge-extraction/blob/898fbd065c242f41c646b8bc7ed81e9ca807d931/soloworld-knowledge-engine/docs/ke015/README.md) remains **199 strict / 228 whitespace equivalent** and was **not** reproduced in this study. The recovered Sprint 1 baseline **was** independently reproduced: **115 strict / 135 whitespace equivalent**, including the same five duplicate matches in each mode. These are different checkpoints.
 
 ## Native-text and offset contract
 
