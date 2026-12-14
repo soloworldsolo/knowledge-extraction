@@ -1,0 +1,111 @@
+--- run.py.old
++++ run.py
+@@ -2,6 +2,8 @@
+ import hashlib, json, os, pathlib, socket, subprocess, sys, threading, time, urllib.request
+ import experiment as e
+ import supervisor_dummy as w
++import exit_sample
++import raw_receipt
+ 
+ D=e.D
+ HOST='127.0.0.1'
+@@ -17,12 +19,13 @@
+ OPENER=urllib.request.build_opener(urllib.request.ProxyHandler({}))
+ def digest(p):
+     with open(p,'rb') as f: return hashlib.file_digest(f,'sha256').hexdigest()
+-def api(route,args=None,timeout=1):
++def api(route,args=None,timeout=1,audit_path=None):
+     data=None if args is None else json.dumps(args,ensure_ascii=False).encode()
+     req=urllib.request.Request(f'http://{HOST}:{PORT}/api/{route}',data=data,headers={'Content-Type':'application/json'})
+     with OPENER.open(req,timeout=timeout) as fh:
++        body=raw_receipt.capture(fh,audit_path)
+         if fh.status != 200: raise ValueError('unexpected HTTP status')
+-        return e.parse(fh.read(32769).decode())
++        return e.parse(body.decode())
+ def check_store(root):
+     if not root.is_absolute() or root != D/'isolated-models' or not root.is_dir(): raise ValueError('private SK-023 model store missing')
+     ms=list((root/'manifests-v2').glob('**/*'))
+@@ -75,7 +78,7 @@
+ def run():
+     os.umask(0o077)
+     entries=(D/'SHA256SUMS').read_text().splitlines()
+-    labels={'Modelfile','a.pdf','b.pdf','experiment.py','freeze.py','gold.json','legacy_prompts.py','panel.json','README.md','run.py','supervisor_dummy.py'}
++    labels={'Modelfile','a.pdf','b.pdf','experiment.py','freeze.py','gold.json','legacy_prompts.py','panel.json','README.md','run.py','supervisor_dummy.py','exit_sample.py','raw_receipt.py','validate_dummy.py'}
+     if len(entries)!=len(labels) or {line.split('  ',1)[1] for line in entries}!=labels:
+         raise ValueError('invalid frozen file roster')
+     for line in entries:
+@@ -90,9 +93,13 @@
+     with socket.socket() as test: test.bind((HOST,PORT))
+     began=w.monotonic(); stop=began+TOTAL-3; deadline=began+TOTAL
+     samples=[]; server=None; reason=None; cleanup=None; sent=0; cpu_resident_samples=0
+-    flight={'started':None,'result':None}
++    flight={'started':None,'result':None}; t=None; resolved=0
++    audit_dir=D/'private-http'
++    audit_dir.mkdir(mode=0o700)
+     def health():
+-        s=w.native_read(server.pid if server else None,stop);samples.append(s)
++        nonlocal resolved
++        s,confirmed=exit_sample.native_read(server.pid if server else None,stop)
++        resolved+=confirmed;samples.append(s)
+         if s.swapouts!=samples[0].swapouts or s.pressure!='normal' or s.rss_bytes>=w.RSS_CEILING:
+             raise w.TelemetryError('RSS ceiling, memory pressure or new swapouts')
+     with (D/'receipts.jsonl').open('x') as out:
+@@ -118,8 +125,9 @@
+                     prompt=e.prompt(arm,source)
+                     args={'model':MODEL,'prompt':prompt,'stream':False,'format':'json','keep_alive':0,'think':False,'options':e.CFG}
+                     flight.update(started=w.monotonic(),result=None)
+-                    def request():
+-                        try: flight['result']=('response',api('generate',args,timeout=CALL))
++                    raw_path=audit_dir/f'{sid}-{arm}.json'
++                    def request(args=args,raw_path=raw_path):
++                        try: flight['result']=('response',api('generate',args,timeout=CALL,audit_path=raw_path))
+                         except Exception as exc: flight['result']=('transport_failure',type(exc).__name__)
+                     emit(out,{'kind':'attempt','sid':sid,'arm':arm,'prompt_sha256':e.H(prompt.encode())})
+                     sent+=1
+@@ -138,25 +146,32 @@
+                     health()
+                     if elapsed>CALL or w.monotonic()>=stop: raise TimeoutError('generation timeout')
+                     kind,payload=flight['result']
+-                    emit(out,{'kind':kind,'sid':sid,'arm':arm,'seconds':elapsed,'payload':payload})
+-                    if kind!='response': raise ValueError('request failed; no retry')
++                    if kind!='response':
++                        emit(out,{'kind':kind,'sid':sid,'arm':arm,'seconds':elapsed,'payload':payload})
++                        raise ValueError('request failed; no retry')
+                     if payload.get('model')!=MODEL or not payload.get('done') or 'response' not in payload: raise ValueError('invalid response receipt')
+-                    if api('ps')['models']!=[]: raise ValueError('model did not unload after call')
++                    if api('ps',timeout=min(1,stop-w.monotonic()))['models']!=[]: raise ValueError('model did not unload after call')
++                    health()
++                    emit(out,{'kind':'response','sid':sid,'arm':arm,'seconds':elapsed,'payload':payload})
+             reason='finished_transport'
+         except (Exception,KeyboardInterrupt) as exc:
+             reason=f'{type(exc).__name__}: {exc}'
+         finally:
+             if server: cleanup=server.cleanup(deadline)
++            if t is not None and t.is_alive():
++                t.join(max(0,min(0.25,deadline-w.monotonic()-0.2)))
++            settled=t is None or not t.is_alive()
+             end_sample=None
+             try: end_sample=w.native_read(None,deadline)
+             except Exception: pass
+-            emit(out,{'kind':'final','reason':reason,'scope_calls_attempted':sent,'scope_calls_planned':MAX_CALLS,
++            emit(out,{'kind':'final','reason':reason,'scope_calls_attempted':sent,'scope_calls_planned':MAX_CALLS,'confirmed_exit_samples':resolved,
++                      'private_responses_retained':len(list(audit_dir.glob('*.json'))),'response_thread_settled':settled,
+                       'cpu_resident_samples':cpu_resident_samples,'seconds':w.monotonic()-began,'within_budget':w.monotonic()<=deadline,
+                       'peak_sample_rss':max((s.rss_bytes for s in samples),default=None),
+                       'swapouts_start':samples[0].swapouts if samples else None,
+                       'swapouts_end':end_sample.swapouts if end_sample else None,'cleanup':cleanup})
+     return 0 if (reason=='finished_transport' and cleanup and cleanup['private_group_absent'] and cleanup['worker_reaped']
+-                 and not cleanup['cleanup_errors'] and end_sample and end_sample.swapouts==samples[0].swapouts
++                 and not cleanup['cleanup_errors'] and settled and end_sample and end_sample.swapouts==samples[0].swapouts
+                  and w.monotonic()<=deadline) else 1
+ 
+ def score():
+@@ -180,7 +195,7 @@
+                          'input_tokens':p.get('prompt_eval_count'),'output_tokens':p.get('eval_count')}
+     for sid in panel:
+         for arm in e.ARMS:
+-            k=f'{sid}/{arm}';results.setdefault(k,{'status':'attempt_no_result' if k in attempts else 'unexecuted'})
++            k=f'{sid}/{arm}';results.setdefault(k,{'status':'private_http_not_scored' if (D/'private-http'/f'{sid}-{arm}.json').is_file() else 'attempt_no_result' if k in attempts else 'unexecuted'})
+     print(json.dumps({'results':results,'final':final},indent=2))
+ if __name__=='__main__':
+     if sys.argv[1:]==['--score']: score()
