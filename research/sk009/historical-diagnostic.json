@@ -1,0 +1,45 @@
+{
+  "disclosed_cases": {
+    "naga.pdf:11": {
+      "outputs": 52,
+      "source_sha256": "6e35cfe9f9dede1d1db76468b9382cd539e4ca41266213a6120a63528f34adf6",
+      "extension_count": 0,
+      "kinds": {
+        "account": 52
+      },
+      "seconds": 2.10192
+    },
+    "naga.pdf:12": {
+      "outputs": 44,
+      "source_sha256": "6e35cfe9f9dede1d1db76468b9382cd539e4ca41266213a6120a63528f34adf6",
+      "extension_count": 44,
+      "kinds": {
+        "account": 44
+      },
+      "seconds": 1.92083,
+      "exact_restored_original_blind_literal_slots": 44,
+      "gold_count": 44
+    },
+    "gobi.pdf:19": {
+      "outputs": 36,
+      "source_sha256": "c4da47013f055fe0839c566f2158d1d8e52373396fc6532e76b5f00814eb23ed",
+      "extension_count": 0,
+      "kinds": {
+        "account": 36
+      },
+      "seconds": 1.74157
+    },
+    "man-unaudit.pdf:19": {
+      "outputs": 32,
+      "source_sha256": "9ea76eacd67f5ab7640be5eb2d0035f48efa3e81b47785596d44fffdc4a0ab98",
+      "extension_count": 2,
+      "kinds": {
+        "account": 30,
+        "surplus": 2
+      },
+      "seconds": 1.55374,
+      "exact_statement_result_occurrences_confirmed": 2
+    }
+  },
+  "peak_rss_kib_linux": 55616
+}
