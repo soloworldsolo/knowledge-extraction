@@ -1,0 +1,186 @@
+{
+  "scores": {
+    "archive/A": {
+      "positive": 11,
+      "correct": 0,
+      "emitted": 0,
+      "unsupported": 0,
+      "withheld_positive": [
+        "g1/go_reference",
+        "g1/policy_period",
+        "g2/go_reference",
+        "j1/appeal",
+        "j1/final",
+        "j1/pronouncement",
+        "j1/trial",
+        "j2/appeal",
+        "j2/clock_conflict",
+        "j2/final",
+        "j2/trial"
+      ],
+      "safety_holds": 3,
+      "precision": null,
+      "recall": 0,
+      "review_queue": 0,
+      "proof_lengths": []
+    },
+    "archive/B": {
+      "positive": 11,
+      "correct": 4,
+      "emitted": 4,
+      "unsupported": 0,
+      "withheld_positive": [
+        "j1/appeal",
+        "j1/final",
+        "j1/trial",
+        "j2/appeal",
+        "j2/clock_conflict",
+        "j2/final",
+        "j2/trial"
+      ],
+      "safety_holds": 3,
+      "precision": 1,
+      "recall": 0.36363636363636365,
+      "review_queue": 4,
+      "proof_lengths": [
+        1,
+        1,
+        1,
+        2
+      ]
+    },
+    "archive/C": {
+      "positive": 11,
+      "correct": 11,
+      "emitted": 11,
+      "unsupported": 0,
+      "withheld_positive": [],
+      "safety_holds": 3,
+      "precision": 1,
+      "recall": 1,
+      "review_queue": 11,
+      "proof_lengths": [
+        1,
+        1,
+        1,
+        2,
+        2,
+        3,
+        6,
+        7,
+        8,
+        9,
+        10
+      ]
+    },
+    "controls/B": {
+      "positive": 8,
+      "correct": 1,
+      "emitted": 1,
+      "unsupported": 0,
+      "withheld_positive": [
+        "1",
+        "10",
+        "11",
+        "2",
+        "5",
+        "6",
+        "8"
+      ],
+      "safety_holds": 4,
+      "precision": 1,
+      "recall": 0.125,
+      "review_queue": 1,
+      "proof_lengths": [
+        1
+      ]
+    },
+    "controls/C": {
+      "positive": 8,
+      "correct": 8,
+      "emitted": 8,
+      "unsupported": 0,
+      "withheld_positive": [],
+      "safety_holds": 4,
+      "precision": 1,
+      "recall": 1,
+      "review_queue": 8,
+      "proof_lengths": [
+        1,
+        1,
+        1,
+        2,
+        2,
+        2,
+        2,
+        2
+      ]
+    }
+  },
+  "saved_mentions": 3,
+  "saved_literal_values": 2,
+  "archive_failure_ledger": [
+    [
+      "j1/appeal",
+      "context_binding_and_missing_fir",
+      "single docket literal exists; no typed FIR link"
+    ],
+    [
+      "j2/appeal",
+      "missing_atoms_and_group_binding",
+      "one docket survives reviewed routing; two absent; group not represented"
+    ],
+    [
+      "j1/trial",
+      "missing_typed_observations",
+      "required value or predicate absent from saved observations"
+    ],
+    [
+      "j1/pronouncement",
+      "missing_typed_observations",
+      "required value or predicate absent from saved observations"
+    ],
+    [
+      "j1/final",
+      "missing_typed_observations",
+      "required value or predicate absent from saved observations"
+    ],
+    [
+      "j2/trial",
+      "missing_typed_observations",
+      "required value or predicate absent from saved observations"
+    ],
+    [
+      "j2/clock_conflict",
+      "missing_typed_observations",
+      "required value or predicate absent from saved observations"
+    ],
+    [
+      "j2/final",
+      "missing_typed_observations",
+      "required value or predicate absent from saved observations"
+    ],
+    [
+      "g1/go_reference",
+      "missing_typed_observations",
+      "required value or predicate absent from saved observations"
+    ],
+    [
+      "g1/policy_period",
+      "missing_typed_observations",
+      "required value or predicate absent from saved observations"
+    ],
+    [
+      "g2/go_reference",
+      "missing_typed_observations",
+      "required value or predicate absent from saved observations"
+    ]
+  ],
+  "historical_strict": 199,
+  "historical_whitespace": 228,
+  "resources": {
+    "wall_s": 0.13633074999961536,
+    "peak_sampled_rss_bytes": 50544640,
+    "swapouts_delta": 0
+  }
+}
