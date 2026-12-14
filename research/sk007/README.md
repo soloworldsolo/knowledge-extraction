@@ -1,0 +1,28 @@
+# SK-007 Native Source Fidelity / qualification ledger
+
+RAGPipeline baseline b056f478199082379639e56bd8a96c095d2b38c5. Knowledge Extraction baseline 09439ff6b2fdc51990f938ee2c97d00fe078676a. Research branches only. Judgment benchmark remains 199 strict / 228 whitespace-equivalent; no historical rerun. No model, OCR, Docling conversion, install, deployment, schema activation, approval or changes to canonical eligibility.
+
+## Municipal: the primary defect was the coordinate frame
+
+Rajapalayam physical p47 was disclosed diagnostic only. PDF page rotation is 90°, the ruled-table boxes are in displayed coordinates, and the word/spans/glyph bounds returned natively by the text API are unrotated. The old test clipped an unrotated text query with rotated boxes. Instead of widening boxes, project all text geometry once through the page rotation matrix into the table's declared frame; preserve PDF and raw character sequence. The original method yielded **0/42**, frame-correct word boxes **42/42**, frame-correct spans **42/42**, and the independent projection of per-character boxes **42/42** against the table transcription. All are same-library source checks here, not independent extraction accuracy. No geometric expansion. ~0.29 s and 45.3 MiB on the cloud Linux environment. The repair does not establish glyph-level superiority over simpler frame-correct words on these values.
+
+Original numeric literals keep digits, signs, punctuation and decimal spelling. Normalization uses Decimal with explicit grammar, no substitutions for OCR or malformed forms. The evidence gate requires original glyph containment, one physical native line, forward display direction, unambiguous non-synthetic glyph ordering, exact concatenation, and account-code witness plus non-expanded row/header alignment. Checks include unique projected source locators and zero admitted overlaps with adjacent cells. Rawdict font names, character addresses, and display boxes are distinct from canonical Unicode offsets; a complete per-font CMap/encoding audit was not performed. Outputs are provisional offline candidates only; no audit status, settlement or individual payment asserted. Three focused tests cover rotated transforms, crossing/ambiguous glyphs, and decimal grammar.
+
+## Independent municipal scores
+
+Extractor frozen before gold opening at SHA-256 2186e5c1ea994e363d7e058235901df440ad2a69b87a7132bd857ed7c603a05a. A separate visual reviewer annotated first ten printed account-coded rows and two amount columns per page. Scorer normalizes the currency notation ₹ to INR only when explicitly printed, not where blank. It measures literal, account and role, period bounds, year, fund and currency jointly.
+
+| Source | Exact matching with qualifiers | Precision / recall / F1 | Fully matched two-amount slices |
+|---|---:|---|---:|
+| [Namakkal FY24–25 Revenue Fund balance sheet p1](https://www.tnurbantree.tn.gov.in/namakkal/wp-content/uploads/sites/100/2025/05/RF-Balance-Sheet-Details-1.pdf#page=1) | 20/20 | 100% / 100% / 100% | 10/10 |
+| [Namakkal FY23–24 Revenue Fund income and expenditure p1](https://www.tnurbantree.tn.gov.in/namakkal/wp-content/uploads/sites/100/2024/09/Income-and-Expenditure-RF.pdf#page=1) | 0/20, zero emitted | undefined / 0% / 0% | 0/10 |
+
+The first is a separate PDF/fund from the SK-006 Namakkal development sample, but same issuer/year. Controls include printed negatives, zero, repeated amount roles and current versus prior values. Its 12 other candidate fields were unscored, with one other account row held. The second source has native text and complete rendered fields but no printed currency on amount columns; frozen currency-required scope held the entire sample without asserting INR. Ten printed prior-period zeros were missed as intended by this rule, not classified as blank. A provisional literal-only mode with unknown currency is a distinct future hypothesis requiring a fresh holdout. Across both samples **20/20** predictions exact, **20/40** recall, **66.7%** F1 and **10/20** exact two-amount slices; no measured record-wide accuracy beyond the annotated fields. ~0.12–0.29 s and ≤47 MiB peak RSS; positive field slices contained no wrong qualifier or duplicate. No evidence supporting 95% family recall, 200 fields, alternate municipality transfer, totals/subtotals, receipts/payments or budgets. The benchmark retains both the blocked and supported cases; absence of source admission is not empty successful extraction.
+
+## Gazette, scanned statements, procurement
+
+See the [RAGPipeline SK-007 research branch](https://github.com/soloworldsolo/ragpipeline/tree/research/sk007-native-source-qualification-v1/research/sk007) for independent Gazette and scan forensics. Three fresh issues have 216 blinded field annotations across 24 nine-column records; exact P/R/F1 84.13%/49.07%/61.99%, 0/24 strict complete. Whitespace diagnostics are separate and do not rescue strict qualification. The scan audit found raster-heavy content in 263 of 267 pages without extractable native text; no OCR was run. See [procurement capture instructions](PROCUREMENT.md). No exact tender response was obtained; 0/20 scored and no JSON adapter is warranted.
+
+## Four-arm comparison and decision
+
+Frozen KE-013 is not runnable on these candidate native receipts without a new eligible canonical source. Explicit-label-only and combined arms were not measured on these layouts; do not fill in missing cells with zero accuracy. The municipal and Gazette numbers measure the offline schema-aware variants only, not improvements to deployed KE or RAG. Stop before integration, KE-016 or cross-document reconciliation. All families remain research-only.
