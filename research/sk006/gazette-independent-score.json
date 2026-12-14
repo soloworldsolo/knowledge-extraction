@@ -1,0 +1,39 @@
+{
+  "scope": "independent rendered-gold sample, first two physical data rows and only columns 1\u20136; cannot generalize to whole record",
+  "source_sha256": "226f9c5ea92ee4b70787dae9e4b9d4b575cbadab55011c7159cd658d9941b9ec",
+  "physical_page": 3,
+  "freeze_sha256": "ee48b916a3e50d154c20533dbc11aefa01a0be128ee15fccf3baf7330ab93584",
+  "gold_sha256": "e02e7db0d5c0071cbb16d38649a156642adf5b273406c7331d6e80689ae7b763",
+  "authority_schema_strict": {
+    "matched": 12,
+    "predictions": 12,
+    "annotations": 12,
+    "precision": 1.0,
+    "recall": 1.0,
+    "f1": 1.0,
+    "complete_annotated_six_field_rows": 2,
+    "annotated_rows": 2
+  },
+  "authority_schema_whitespace_diagnostic": {
+    "matched": 12,
+    "predictions": 12,
+    "annotations": 12,
+    "precision": 1.0,
+    "recall": 1.0,
+    "f1": 1.0,
+    "complete_annotated_six_field_rows": 2,
+    "annotated_rows": 2
+  },
+  "field_role_classification": {
+    "matched": 12,
+    "predictions": 12,
+    "annotations": 12,
+    "precision": 1.0,
+    "recall": 1.0,
+    "f1": 1.0,
+    "complete_annotated_six_field_rows": 2,
+    "annotated_rows": 2
+  },
+  "other_arms": "KE-013, explicit-label and combined not executed; no eligible canonical revision and only schema native contract evaluated",
+  "canonical_eligibility_changed": false
+}
