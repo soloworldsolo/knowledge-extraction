@@ -1,0 +1,322 @@
+{
+  "source_sha256": "52a0244f8e1a148822050f5fc63cf6f4aa44517934157e1b08e06f3a45bd3ac3",
+  "sealed_gold_sha256": "8ee89ab4c9c4149ea9ec76346f471b5d1b0979822d3d062064cbc9087e87fc7c",
+  "pages": [
+    1,
+    2
+  ],
+  "gold_rows": 33,
+  "sk008": {
+    "strict": {
+      "exact": 0,
+      "predictions": 28,
+      "references": 66,
+      "precision": 0.0,
+      "recall": 0.0,
+      "f1": 0.0
+    },
+    "detailed": {
+      "references": {
+        "detail": 62,
+        "local": 66,
+        "summary": 4
+      },
+      "matched": {},
+      "complete_rows": {
+        "all": 0,
+        "detail": 0,
+        "local": 0,
+        "summary": 0
+      },
+      "row_denominators": {
+        "all": 33,
+        "detail": 31,
+        "summary": 2,
+        "local": 33
+      }
+    },
+    "currency": {
+      "known": {
+        "exact": 0,
+        "predictions": 28,
+        "references": 0,
+        "precision": 0.0,
+        "recall": null,
+        "f1": 0.0
+      },
+      "unknown": {
+        "exact": 0,
+        "predictions": 0,
+        "references": 66,
+        "precision": null,
+        "recall": 0.0,
+        "f1": 0.0
+      }
+    },
+    "complete_period_pairs": 0,
+    "controls": {
+      "source_binding_errors": 0,
+      "unsupported_assertions": 0,
+      "blank_slots": 0,
+      "geometry_checked": 0,
+      "wrong_fund_period_or_statement": 0,
+      "wrong_currency": 28,
+      "wrong_literal": 0,
+      "folded_value_equal": 0,
+      "blank_withheld": 0,
+      "ambiguous_slots": 0,
+      "slot_abstention": 38
+    },
+    "diagnostics": {
+      "1": {
+        "non_account_rows": 4,
+        "scoped_numeric_candidates": 28,
+        "original_word_clip_exact": 0,
+        "frame_correct_word_exact": 28,
+        "frame_correct_span_exact": 28,
+        "glyph_exact": 28,
+        "rotation": 90,
+        "layout_roles_bound": true,
+        "canonical_admissions": 0
+      },
+      "2": {
+        "scope_unavailable": "table/header ownership"
+      }
+    },
+    "seconds": 0.25498
+  },
+  "sk009": {
+    "strict": {
+      "exact": 0,
+      "predictions": 28,
+      "references": 66,
+      "precision": 0.0,
+      "recall": 0.0,
+      "f1": 0.0
+    },
+    "detailed": {
+      "references": {
+        "detail": 62,
+        "local": 66,
+        "summary": 4
+      },
+      "matched": {},
+      "complete_rows": {
+        "all": 0,
+        "detail": 0,
+        "local": 0,
+        "summary": 0
+      },
+      "row_denominators": {
+        "all": 33,
+        "detail": 31,
+        "summary": 2,
+        "local": 33
+      }
+    },
+    "currency": {
+      "known": {
+        "exact": 0,
+        "predictions": 28,
+        "references": 0,
+        "precision": 0.0,
+        "recall": null,
+        "f1": 0.0
+      },
+      "unknown": {
+        "exact": 0,
+        "predictions": 0,
+        "references": 66,
+        "precision": null,
+        "recall": 0.0,
+        "f1": 0.0
+      }
+    },
+    "complete_period_pairs": 0,
+    "controls": {
+      "source_binding_errors": 0,
+      "unsupported_assertions": 0,
+      "blank_slots": 0,
+      "geometry_checked": 0,
+      "wrong_fund_period_or_statement": 0,
+      "wrong_currency": 28,
+      "wrong_literal": 0,
+      "folded_value_equal": 0,
+      "blank_withheld": 0,
+      "ambiguous_slots": 0,
+      "slot_abstention": 38
+    },
+    "diagnostics": {
+      "1": {
+        "legacy": {
+          "non_account_rows": 4,
+          "scoped_numeric_candidates": 28,
+          "original_word_clip_exact": 0,
+          "frame_correct_word_exact": 28,
+          "frame_correct_span_exact": 28,
+          "glyph_exact": 28,
+          "rotation": 90,
+          "layout_roles_bound": true,
+          "canonical_admissions": 0
+        },
+        "extended": 0,
+        "abstention": "statement_or_scope_ambiguous"
+      },
+      "2": {
+        "legacy": {
+          "scope_unavailable": "table/header ownership"
+        },
+        "extended": 0,
+        "abstention": "missing_predecessor_witness"
+      }
+    },
+    "seconds": 0.54984
+  },
+  "column_roles": {
+    "strict": {
+      "exact": 0,
+      "predictions": 28,
+      "references": 66,
+      "precision": 0.0,
+      "recall": 0.0,
+      "f1": 0.0
+    },
+    "detailed": {
+      "references": {
+        "detail": 62,
+        "local": 66,
+        "summary": 4
+      },
+      "matched": {},
+      "complete_rows": {
+        "all": 0,
+        "detail": 0,
+        "local": 0,
+        "summary": 0
+      },
+      "row_denominators": {
+        "all": 33,
+        "detail": 31,
+        "summary": 2,
+        "local": 33
+      }
+    },
+    "currency": {
+      "known": {
+        "exact": 0,
+        "predictions": 28,
+        "references": 0,
+        "precision": 0.0,
+        "recall": null,
+        "f1": 0.0
+      },
+      "unknown": {
+        "exact": 0,
+        "predictions": 0,
+        "references": 66,
+        "precision": null,
+        "recall": 0.0,
+        "f1": 0.0
+      }
+    },
+    "complete_period_pairs": 0,
+    "controls": {
+      "source_binding_errors": 0,
+      "unsupported_assertions": 0,
+      "blank_slots": 0,
+      "geometry_checked": 0,
+      "wrong_fund_period_or_statement": 0,
+      "wrong_currency": 28,
+      "wrong_literal": 0,
+      "folded_value_equal": 0,
+      "blank_withheld": 0,
+      "ambiguous_slots": 0,
+      "slot_abstention": 38
+    },
+    "diagnostics": {
+      "1": {
+        "mode": "unbound_report_scope",
+        "retained": 28
+      },
+      "2": {
+        "mode": "no_unique_printed_head",
+        "retained": 0
+      }
+    },
+    "seconds": 0.70389
+  },
+  "column_roles_and_summaries": {
+    "strict": {
+      "exact": 0,
+      "predictions": 28,
+      "references": 66,
+      "precision": 0.0,
+      "recall": 0.0,
+      "f1": 0.0
+    },
+    "detailed": {
+      "references": {
+        "detail": 62,
+        "local": 66,
+        "summary": 4
+      },
+      "matched": {},
+      "complete_rows": {
+        "all": 0,
+        "detail": 0,
+        "local": 0,
+        "summary": 0
+      },
+      "row_denominators": {
+        "all": 33,
+        "detail": 31,
+        "summary": 2,
+        "local": 33
+      }
+    },
+    "currency": {
+      "known": {
+        "exact": 0,
+        "predictions": 28,
+        "references": 0,
+        "precision": 0.0,
+        "recall": null,
+        "f1": 0.0
+      },
+      "unknown": {
+        "exact": 0,
+        "predictions": 0,
+        "references": 66,
+        "precision": null,
+        "recall": 0.0,
+        "f1": 0.0
+      }
+    },
+    "complete_period_pairs": 0,
+    "controls": {
+      "source_binding_errors": 0,
+      "unsupported_assertions": 0,
+      "blank_slots": 0,
+      "geometry_checked": 0,
+      "wrong_fund_period_or_statement": 0,
+      "wrong_currency": 28,
+      "wrong_literal": 0,
+      "folded_value_equal": 0,
+      "blank_withheld": 0,
+      "ambiguous_slots": 0,
+      "slot_abstention": 38
+    },
+    "diagnostics": {
+      "1": {
+        "mode": "unbound_report_scope",
+        "retained": 28
+      },
+      "2": {
+        "mode": "no_unique_printed_head",
+        "retained": 0
+      }
+    },
+    "seconds": 0.69484
+  },
+  "combined_process_peak_rss_kib_linux": 49104
+}
