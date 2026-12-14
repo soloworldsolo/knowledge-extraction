@@ -1,0 +1,259 @@
+{
+  "source_sha256": "07eab7e8c9534f570adc9165f831beededd51e017e0c54d8abb8e65a00018011",
+  "sealed_gold_sha256": "1f138a552f5b63198913c412d372dbabbe8e815a58b4717833f2276b384dc569",
+  "pages": [
+    20
+  ],
+  "gold_rows": 21,
+  "sk008": {
+    "strict": {
+      "exact": 0,
+      "predictions": 0,
+      "references": 42,
+      "precision": null,
+      "recall": 0.0,
+      "f1": 0.0
+    },
+    "detailed": {
+      "references": {
+        "detail": 36,
+        "local": 42,
+        "summary": 6
+      },
+      "matched": {},
+      "complete_rows": {
+        "all": 0,
+        "detail": 0,
+        "local": 0,
+        "summary": 0
+      },
+      "row_denominators": {
+        "all": 21,
+        "detail": 18,
+        "summary": 3,
+        "local": 21
+      }
+    },
+    "currency": {
+      "known": {
+        "exact": 0,
+        "predictions": 0,
+        "references": 0,
+        "precision": null,
+        "recall": null,
+        "f1": null
+      },
+      "unknown": {
+        "exact": 0,
+        "predictions": 0,
+        "references": 42,
+        "precision": null,
+        "recall": 0.0,
+        "f1": 0.0
+      }
+    },
+    "complete_period_pairs": 0,
+    "controls": {
+      "blank_slots": 0,
+      "blank_withheld": 0,
+      "ambiguous_slots": 0,
+      "slot_abstention": 42
+    },
+    "diagnostics": {
+      "20": {
+        "scope_unavailable": "statement header"
+      }
+    },
+    "seconds": 0.01099
+  },
+  "sk009": {
+    "strict": {
+      "exact": 0,
+      "predictions": 0,
+      "references": 42,
+      "precision": null,
+      "recall": 0.0,
+      "f1": 0.0
+    },
+    "detailed": {
+      "references": {
+        "detail": 36,
+        "local": 42,
+        "summary": 6
+      },
+      "matched": {},
+      "complete_rows": {
+        "all": 0,
+        "detail": 0,
+        "local": 0,
+        "summary": 0
+      },
+      "row_denominators": {
+        "all": 21,
+        "detail": 18,
+        "summary": 3,
+        "local": 21
+      }
+    },
+    "currency": {
+      "known": {
+        "exact": 0,
+        "predictions": 0,
+        "references": 0,
+        "precision": null,
+        "recall": null,
+        "f1": null
+      },
+      "unknown": {
+        "exact": 0,
+        "predictions": 0,
+        "references": 42,
+        "precision": null,
+        "recall": 0.0,
+        "f1": 0.0
+      }
+    },
+    "complete_period_pairs": 0,
+    "controls": {
+      "blank_slots": 0,
+      "blank_withheld": 0,
+      "ambiguous_slots": 0,
+      "slot_abstention": 42
+    },
+    "diagnostics": {
+      "20": {
+        "legacy": {
+          "scope_unavailable": "statement header"
+        },
+        "extended": 0,
+        "abstention": "missing_or_competing_tables"
+      }
+    },
+    "seconds": 0.01266
+  },
+  "column_roles": {
+    "strict": {
+      "exact": 0,
+      "predictions": 0,
+      "references": 42,
+      "precision": null,
+      "recall": 0.0,
+      "f1": 0.0
+    },
+    "detailed": {
+      "references": {
+        "detail": 36,
+        "local": 42,
+        "summary": 6
+      },
+      "matched": {},
+      "complete_rows": {
+        "all": 0,
+        "detail": 0,
+        "local": 0,
+        "summary": 0
+      },
+      "row_denominators": {
+        "all": 21,
+        "detail": 18,
+        "summary": 3,
+        "local": 21
+      }
+    },
+    "currency": {
+      "known": {
+        "exact": 0,
+        "predictions": 0,
+        "references": 0,
+        "precision": null,
+        "recall": null,
+        "f1": null
+      },
+      "unknown": {
+        "exact": 0,
+        "predictions": 0,
+        "references": 42,
+        "precision": null,
+        "recall": 0.0,
+        "f1": 0.0
+      }
+    },
+    "complete_period_pairs": 0,
+    "controls": {
+      "blank_slots": 0,
+      "blank_withheld": 0,
+      "ambiguous_slots": 0,
+      "slot_abstention": 42
+    },
+    "diagnostics": {
+      "20": {
+        "mode": "missing_or_ambiguous_grid",
+        "retained": 0
+      }
+    },
+    "seconds": 0.01965
+  },
+  "column_roles_and_summaries": {
+    "strict": {
+      "exact": 0,
+      "predictions": 0,
+      "references": 42,
+      "precision": null,
+      "recall": 0.0,
+      "f1": 0.0
+    },
+    "detailed": {
+      "references": {
+        "detail": 36,
+        "local": 42,
+        "summary": 6
+      },
+      "matched": {},
+      "complete_rows": {
+        "all": 0,
+        "detail": 0,
+        "local": 0,
+        "summary": 0
+      },
+      "row_denominators": {
+        "all": 21,
+        "detail": 18,
+        "summary": 3,
+        "local": 21
+      }
+    },
+    "currency": {
+      "known": {
+        "exact": 0,
+        "predictions": 0,
+        "references": 0,
+        "precision": null,
+        "recall": null,
+        "f1": null
+      },
+      "unknown": {
+        "exact": 0,
+        "predictions": 0,
+        "references": 42,
+        "precision": null,
+        "recall": 0.0,
+        "f1": 0.0
+      }
+    },
+    "complete_period_pairs": 0,
+    "controls": {
+      "blank_slots": 0,
+      "blank_withheld": 0,
+      "ambiguous_slots": 0,
+      "slot_abstention": 42
+    },
+    "diagnostics": {
+      "20": {
+        "mode": "missing_or_ambiguous_grid",
+        "retained": 0
+      }
+    },
+    "seconds": 0.02568
+  },
+  "combined_process_peak_rss_kib_linux": 51152
+}
