@@ -1,0 +1,186 @@
+{
+  "arms": {
+    "GLiNER": {
+      "complete": 0,
+      "planned": 26
+    },
+    "OpenNyAI": {
+      "complete": 22,
+      "planned": 22
+    },
+    "dependency": {
+      "complete": 0,
+      "planned": 18
+    }
+  },
+  "coalesced": {
+    "across_arms": 13,
+    "collapsed": 13,
+    "conflicting_spans": 6,
+    "unsupported_location_rows_kept": 184
+  },
+  "graph": {
+    "additional_safe_bindings": 0,
+    "automatic_supported_of_six": 0,
+    "edges": 0,
+    "negative_holds": 3,
+    "nodes": 2,
+    "open_person_graph_projection": 48,
+    "reviewed_supported_of_six": 6,
+    "same": true
+  },
+  "native_labels": {
+    "CASE_NUMBER": 38,
+    "COURT": 19,
+    "DATE": 44,
+    "GPE": 1,
+    "LAWYER": 5,
+    "ORG": 9,
+    "OTHER_PERSON": 40,
+    "PETITIONER": 12,
+    "PRECEDENT": 11,
+    "PROVISION": 35,
+    "RESPONDENT": 6,
+    "STATUTE": 43,
+    "WITNESS": 3
+  },
+  "projection_sha": "4609041153a7b4259d112a909ef715ae28e9feb1d638b4b5c59561926ca642f6",
+  "receipt": {
+    "cleanup": [
+      {
+        "phase": "OpenNyAI",
+        "private_group_absent": true,
+        "worker_reaped": true
+      },
+      {
+        "cleanup_errors": [
+          "SIGTERM: PermissionError: errno=1"
+        ],
+        "escalation": "skipped_no_live_members",
+        "exit_code": 1,
+        "kill_sent": false,
+        "phase": "GLiNER",
+        "private_group_absent": true,
+        "term_sent": false,
+        "worker_reaped": true
+      }
+    ],
+    "counts": {
+      "OpenNyAI": 22
+    },
+    "elapsed": 9.248845417001576,
+    "failure": "TelemetryError: worker custody or liveness not observed",
+    "finished": [
+      "OpenNyAI"
+    ],
+    "rss_peak": 1797947392,
+    "swapouts_after": 0,
+    "swapouts_before": 0
+  },
+  "score": {
+    "strict": {
+      "added": 22,
+      "open_person_only": {
+        "correct": 35,
+        "duplicates": 0,
+        "f1": 0.4046242774566474,
+        "missed": 90,
+        "precision": 0.7291666666666666,
+        "predictions": 48,
+        "recall": 0.28,
+        "reference": 125,
+        "unmatched": 13,
+        "withheld_subset": 0
+      },
+      "overlap_with_existing": 13,
+      "partial_union": {
+        "correct": 268,
+        "duplicates": 0,
+        "f1": 0.2974472807991121,
+        "missed": 732,
+        "precision": 0.3341645885286783,
+        "predictions": 802,
+        "recall": 0.268,
+        "reference": 1000,
+        "unmatched": 534,
+        "withheld_subset": 345
+      },
+      "partial_union_person": {
+        "correct": 41,
+        "duplicates": 0,
+        "f1": 0.38497652582159625,
+        "missed": 84,
+        "precision": 0.4659090909090909,
+        "predictions": 88,
+        "recall": 0.328,
+        "reference": 125,
+        "unmatched": 47,
+        "withheld_subset": 32
+      },
+      "sprint_union": {
+        "correct": 246,
+        "duplicates": 0,
+        "f1": 0.27843803056027167,
+        "missed": 754,
+        "precision": 0.32073011734028684,
+        "predictions": 767,
+        "recall": 0.246,
+        "reference": 1000,
+        "unmatched": 521,
+        "withheld_subset": 345
+      }
+    },
+    "whitespace": {
+      "added": 22,
+      "open_person_only": {
+        "correct": 35,
+        "duplicates": 0,
+        "f1": 0.4046242774566474,
+        "missed": 90,
+        "precision": 0.7291666666666666,
+        "predictions": 48,
+        "recall": 0.28,
+        "reference": 125,
+        "unmatched": 13,
+        "withheld_subset": 0
+      },
+      "overlap_with_existing": 13,
+      "partial_union": {
+        "correct": 288,
+        "duplicates": 0,
+        "f1": 0.3196448390677026,
+        "missed": 712,
+        "precision": 0.35910224438902744,
+        "predictions": 802,
+        "recall": 0.288,
+        "reference": 1000,
+        "unmatched": 514,
+        "withheld_subset": 184
+      },
+      "partial_union_person": {
+        "correct": 42,
+        "duplicates": 0,
+        "f1": 0.39436619718309857,
+        "missed": 83,
+        "precision": 0.4772727272727273,
+        "predictions": 88,
+        "recall": 0.336,
+        "reference": 125,
+        "unmatched": 46,
+        "withheld_subset": 30
+      },
+      "sprint_union": {
+        "correct": 266,
+        "duplicates": 0,
+        "f1": 0.3010752688172043,
+        "missed": 734,
+        "precision": 0.3468057366362451,
+        "predictions": 767,
+        "recall": 0.266,
+        "reference": 1000,
+        "unmatched": 501,
+        "withheld_subset": 184
+      }
+    }
+  }
+}
