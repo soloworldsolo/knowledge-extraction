@@ -1,0 +1,176 @@
+{
+  "inventory": {
+    "organization": 40,
+    "case": 8,
+    "person": 73,
+    "date": 14,
+    "citation": 11,
+    "fir_literal": 1,
+    "designation": 20,
+    "event_trigger": 43,
+    "event_actor": 13,
+    "event_object": 30,
+    "event_speaker": 1,
+    "event_reporting_verb": 3,
+    "event_proposition": 3,
+    "event_date": 4
+  },
+  "graph_atoms": {
+    "actual_B": 15,
+    "actual_C": 19,
+    "fictional": 28
+  },
+  "A": {
+    "queries": 12,
+    "required": 6,
+    "correct": 0,
+    "emitted": 0,
+    "unsupported": 0,
+    "precision": null,
+    "recall": 0,
+    "miss": {
+      "missing_atoms": 6
+    },
+    "unsupported_types": {},
+    "path_lengths": [],
+    "review_queue": 0
+  },
+  "B_bare": {
+    "queries": 12,
+    "required": 6,
+    "correct": 3,
+    "emitted": 3,
+    "unsupported": 0,
+    "precision": 1,
+    "recall": 0.5,
+    "miss": {
+      "missing_atoms": 3
+    },
+    "unsupported_types": {},
+    "path_lengths": [
+      3,
+      2,
+      3
+    ],
+    "review_queue": 3
+  },
+  "B_scoped": {
+    "queries": 12,
+    "required": 6,
+    "correct": 3,
+    "emitted": 3,
+    "unsupported": 0,
+    "precision": 1,
+    "recall": 0.5,
+    "miss": {
+      "missing_atoms": 3
+    },
+    "unsupported_types": {},
+    "path_lengths": [
+      3,
+      2,
+      3
+    ],
+    "review_queue": 3
+  },
+  "C_bare": {
+    "queries": 12,
+    "required": 6,
+    "correct": 6,
+    "emitted": 7,
+    "unsupported": 1,
+    "precision": 0.8571428571428571,
+    "recall": 1,
+    "miss": {},
+    "unsupported_types": {
+      "identity": 1
+    },
+    "path_lengths": [
+      3,
+      3,
+      3,
+      5,
+      2,
+      3
+    ],
+    "review_queue": 7
+  },
+  "C_scoped": {
+    "queries": 12,
+    "required": 6,
+    "correct": 6,
+    "emitted": 6,
+    "unsupported": 0,
+    "precision": 1,
+    "recall": 1,
+    "miss": {},
+    "unsupported_types": {},
+    "path_lengths": [
+      3,
+      3,
+      3,
+      5,
+      2,
+      3
+    ],
+    "review_queue": 6
+  },
+  "controls_bare": {
+    "queries": 23,
+    "required": 9,
+    "correct": 9,
+    "emitted": 16,
+    "unsupported": 7,
+    "precision": 0.5625,
+    "recall": 1,
+    "miss": {},
+    "unsupported_types": {
+      "identity": 7
+    },
+    "path_lengths": [
+      2,
+      2,
+      2,
+      2,
+      3,
+      2,
+      2,
+      2,
+      2
+    ],
+    "review_queue": 16
+  },
+  "controls_scoped": {
+    "queries": 23,
+    "required": 9,
+    "correct": 9,
+    "emitted": 9,
+    "unsupported": 0,
+    "precision": 1,
+    "recall": 1,
+    "miss": {},
+    "unsupported_types": {},
+    "path_lengths": [
+      2,
+      2,
+      2,
+      2,
+      3,
+      2,
+      2,
+      2,
+      2
+    ],
+    "review_queue": 9
+  },
+  "reasoning_ms": 0.3752919947146438,
+  "historical": {
+    "strict": 199,
+    "whitespace": 228
+  },
+  "resources": {
+    "wall_s": 0.13253749999421416,
+    "peak_sampled_rss_bytes": 53952512,
+    "swapouts_delta": 0
+  }
+}
