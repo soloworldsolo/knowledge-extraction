@@ -128,6 +128,8 @@ def test_nonfinancial_class_unchanged():
     ("₹ -9.600", False, False, "provisional", None),
     ("INR 42", True, False, "unresolved", "ஆவணம்: INR 420"),
     ("INR 42", False, False, "provisional", "ஆவணம்: INR 420"),
+    ("INR 42", True, False, "unresolved", "Revenue: INR 42 lakh."),
+    ("INR 42", False, False, "provisional", "Revenue: INR 42 lakh."),
 ])
 def test_worker_status_and_existing_approval_contract(tmp_path, quote, enabled, partial, requested_status, text):
     page, candidate = source(quote, partial=partial, text=text)
@@ -165,3 +167,50 @@ def test_worker_status_and_existing_approval_contract(tmp_path, quote, enabled, 
     else:
         result = ws.review(ADMIN, D, R, candidate["candidate_id"], "approve", 1, "reviewed")
         assert result["status"] == "approved"
+
+
+@pytest.mark.parametrize("text,quote,obj", [
+    ("Revenue: INR 42 lakh.", "INR 42", None),
+    ("Revenue: INR 42 lakhs.", "INR 42", "42"),
+    ("Revenue: INR 42 lac.", "INR 42", None),
+    ("Revenue: INR 42 crore.", "INR 42", None),
+    ("Revenue: INR 42 Crores.", "INR 42", None),
+    ("Revenue: INR 42 million.", "INR 42", None),
+    ("Revenue: INR 42 billion.", "INR 42", None),
+    ("Revenue: INR 42 thousand.", "INR 42", None),
+    ("Revenue: INR 42 cr.", "INR 42", None),
+    ("Revenue: INR 42 L.", "INR 42", None),
+    ("Revenue: INR 42 m.", "INR 42", None),
+    ("Revenue: INR 42 mln.", "INR 42", None),
+    ("Revenue: INR 42 bn.", "INR 42", None),
+    ("Revenue: INR 42 bln.", "INR 42", None),
+    ("Revenue: INR 42 k.", "INR 42", None),
+    ("Revenue: INR 42\u00a0lakh.", "INR 42", None),
+    ("Revenue: INR 42\u202flakh.", "INR 42", None),
+    ("Revenue: INR 42 - lakh.", "INR 42", None),
+    ("Revenue: INR 42\nlakh.", "INR 42", None),
+    ("Revenue: INR 42\r\ncrore.", "INR 42", None),
+    ("வருவாய்: INR 42 லட்சம்.", "INR 42", None),
+    ("வருவாய்: INR 42 இலட்சம்.", "INR 42", None),
+    ("வருவாய்: INR 42 கோடி.", "INR 42", None),
+    ("Revenue: INR 42 million was noted.", "INR 42 million was noted", "INR 42"),
+    ("Revenue: INR 42 million", "INR 42 million", None),
+    ("Revenue: INR 42lakh.", "INR 42", None),
+])
+def test_abbreviated_and_written_scales_are_not_normalized(text, quote, obj):
+    page, candidate = source(quote, obj, text=text)
+    original = dict(candidate)
+    assert numeric_observation(candidate, page) == {
+        "literal": None, "decimal": None, "currency": None, "currency_support": "unknown",
+    }
+    assert candidate == original
+
+
+@pytest.mark.parametrize("text", [
+    "Revenue: INR 42.", "Revenue: INR 42 was approved.", "Revenue: INR 42; lakhs are exempt.",
+    "Revenue: INR 42 mentioned above.", "Revenue: INR 42 marked below.", "Cost: INR 42\n\nMillion is another heading.",
+])
+def test_standalone_amount_does_not_match_scale_prefix(text):
+    page, candidate = source("INR 42", text=text)
+    result = numeric_observation(candidate, page)
+    assert result["decimal"] == "42" and result["currency"] == "INR"
