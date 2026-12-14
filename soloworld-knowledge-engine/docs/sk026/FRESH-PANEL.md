@@ -1,0 +1,15 @@
+# SK-026 follow-through: independent qualification panel starter (unrun)
+
+The disclosed comparison demonstrated complementary coverage but failed the name precision bar and emitted no designations. There is no integration recommendation. Two independent reviewers who did not see the SK-026 predictions selected and annotated five new passages from four separate judicial documents. The exact text, PDFs, and labels were verified at source coordinates and frozen before any predictions. No model inference on this material was authorized or executed.
+
+| Document family and source | Physical pages | People | Organizations | Standalone designations |
+|---|---|---:|---:|---:|
+| [Supreme Court tribunal appointments](https://api.sci.gov.in/supremecourt/2023/45299/45299_2023_7_1501_61892_Judgement_21-May-2025.pdf) | 66 | 0 | 18 | 12 |
+| [Supreme Court rehabilitation](https://api.sci.gov.in/supremecourt/2025/5163/5163_2025_7_1501_66539_Judgement_02-Dec-2025.pdf) | 1 | 1 | 3 | 2 |
+| [Madras High Court detention petition, court-issued mirror](https://www.livelaw.in/pdf_upload/2026/11/06/ramesh-kumar-v-union-of-india-710301.pdf) | 6, 9 | 10 | 7 | 4 |
+| [Madras High Court criminal appeal, court-issued mirror](https://www.livelaw.in/pdf_upload/2026/06/16/udayakumar-v-the-state-680173.pdf) | 1 | 6 | 4 | 6 |
+| **Total** | **5 passages** | **17** | **32** | **24** |
+
+Includes a zero-person passage, authorities that could look like names, unnamed offices, captions and body text, repeated people and organizations, and titles wrapped across lines. Retain invalidating negatives. The documents are fresh to the experiment, not proven absent from pretraining; at least one name string also appears in an earlier document, so report previously seen name strings separately if later scored. Role and human identity are not inferred from neighboring names. The actual gold, excerpt bytes and physical offsets stay private. Local frozen packet SHA-256 `681e7875807c8e181ddadc55b44b5335bddcb6d6e1fd3dfec59993cd91c5864e`. Anchors are native PDF text only, not authenticated RAG revisions or evidence eligible for application admission.
+
+This is a starter, not enough by itself to qualify a deployment. Expand independent judgment coverage before a qualification run, especially names in varied narrative, organization negatives and named versus unnamed designations. Keep the original model/labels/0.5 and the exact-span benchmark untouched for the first fresh comparison. If proposing a different precision filter or shorter label, pre-register it as its own experiment and use a separate holdout. Retain the earlier 95% name precision, 90% recall, zero incorrect bindings and zero new swapouts requirements; report abstentions and uncertainty by category. The exact union and each component are independent arms; no role merging, canonical admission or application integration. Fresh-panel inference requires separate owner approval.
