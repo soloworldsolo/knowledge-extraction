@@ -401,7 +401,7 @@ class Workspace:
 
 
 def engine_discovery(evidence, model, model_url, *, page_limit=64, text_limit=2*1024*1024, timeout=120,
-                     numeric_fidelity=False, canonical_anchor_recovery=False):
+                     numeric_fidelity=False, canonical_anchor_recovery=False, extraction_completeness=False):
     """Existing guarded revision/anchor handling, with reviewed startup runtime only."""
     from knowledge_engine.pipeline import validated_model_url
     model_url = validated_model_url(model_url)
@@ -431,7 +431,8 @@ def engine_discovery(evidence, model, model_url, *, page_limit=64, text_limit=2*
         durations["evidence_input"] = round((perf_counter()-stage)*1000,3)
         stats = []
         stage = perf_counter()
-        a = run_pass_a(pages, path, model, model_url=model_url, timeout=timeout, stats=stats)
+        a = run_pass_a(pages, path, model, model_url=model_url, timeout=timeout, stats=stats,
+                       **({"completeness": True} if extraction_completeness else {}))
         durations["pass_a"] = round((perf_counter()-stage)*1000,3)
         stage = perf_counter()
         b = run_pass_b(pages, a, path, model, model_url=model_url, timeout=timeout, stats=stats)
@@ -449,7 +450,9 @@ def engine_discovery(evidence, model, model_url, *, page_limit=64, text_limit=2*
                     indexes[number] = prepare_page(physical_pages.get(number))
                 index = indexes[number]
                 witness = index.recover(candidate) if index is not None else None
-                if witness is not None:
+                scope = candidate.get("_pass_a_chunk")
+                if (witness is not None and (scope is None or scope[0] <= witness["canonical_quote_start"]
+                                             < witness["canonical_quote_end"] <= scope[1])):
                     candidate["canonical_anchor_recovery"] = witness
         if numeric_fidelity:
             for candidate in a + b:

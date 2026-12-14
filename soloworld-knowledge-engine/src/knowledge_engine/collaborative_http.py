@@ -220,7 +220,8 @@ def main():
         workspace = Workspace(Path(env["KE_WORKSPACE"]), evidence,
             engine_discovery(evidence,env["KE_LOCAL_MODEL"],env["KE_LOCAL_MODEL_URL"],
                              numeric_fidelity=env.get("KE_NUMERIC_EVIDENCE_FIDELITY") == "1",
-                             canonical_anchor_recovery=env.get("KE_CANONICAL_ANCHOR_RECOVERY") == "1"))
+                             canonical_anchor_recovery=env.get("KE_CANONICAL_ANCHOR_RECOVERY") == "1",
+                             extraction_completeness=env.get("KE_EXTRACTION_COMPLETENESS") == "1"))
         port = int(env["KE_COLLABORATIVE_PORT"])
         if not 1024 <= port <= 65535:
             raise ValueError("Set an explicit nonprivileged collaborative port")

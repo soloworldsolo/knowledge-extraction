@@ -47,7 +47,10 @@ def write_outputs(output: Path, manifest: dict, pages: list[dict], candidates: l
         for stage in ("A", "B")
     }
     statuses = {p["page_number"]: p.get("extraction_status") for p in (pages[:1] if smoke else pages)}
+    completeness = Counter(e["completeness"] for e in stats if "completeness" in e)
+    pass_b_unclassified = bool(completeness and pass_counts["B"]["attempted"])
     incomplete = (pass_counts["A"]["succeeded"] == 0
+                  or pass_b_unclassified
                   or any(phase["failed"] for phase in pass_counts.values())
                   or "partial" in statuses.values()
                   or bool(quarantined))
@@ -101,6 +104,9 @@ def write_outputs(output: Path, manifest: dict, pages: list[dict], candidates: l
         "knowledge_type_counts": dict(type_counts),
         "primary_bottleneck": "Local model inference latency" if not smoke else "To be measured on complete run",
     }
+    if completeness:
+        benchmark["pass_a_completeness"] = dict(completeness)
+        benchmark["pass_b_completeness_unclassified"] = pass_b_unclassified
     write_json(output / "benchmark_report.json", benchmark)
 
     lines = [

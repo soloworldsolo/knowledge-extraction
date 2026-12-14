@@ -222,44 +222,66 @@ def _record_attempt(stats, stage, page, status):
 
 def run_pass_a(pages: list[dict], output_dir: Path, model: str = "qwen3.5:latest",
                smoke: bool = False, timeout: int = 300, *,
-               model_url: str | None = DEFAULT_MODEL_URL, stats: list | None = None) -> list[dict]:
+               model_url: str | None = DEFAULT_MODEL_URL, stats: list | None = None,
+               completeness: bool = False) -> list[dict]:
     model_url = validated_model_url(model_url)
     import langextract as lx
+    from knowledge_engine.extraction_completeness import GOOD, blank_receipt, provider_request, run_page
 
     raw_path = output_dir / "raw_extractions.jsonl"
     candidates: list[dict] = []
     selected = pages[:1] if smoke else pages
     examples = synthetic_examples()
+    receipts = []
 
     with raw_path.open("w", encoding="utf-8") as handle:
         for page in selected:
-            if page.get("extraction_status") == "empty" or not page["text"].strip():
+            if not completeness and (page.get("extraction_status") == "empty" or not page["text"].strip()):
                 _record_attempt(stats, "A", page, "empty")
                 continue
             _record_attempt(stats, "A", page, "attempted")
             started = time.monotonic()
             failure = None
+            page_receipt = None
             failed = False
             initial_count = len(candidates)
             try:
-                result = lx.extract(
-                    text_or_documents=page["text"],
-                    prompt_description=DISCOVERY_PROMPT,
-                    examples=examples,
-                    model_id=model,
-                    model_url=model_url,
-                    language_model_params={"timeout": timeout, "num_ctx": 2048, "think": False},
-                    temperature=0.0,
-                    max_char_buffer=600,
-                    extraction_passes=1,
-                    batch_length=1,
-                    max_workers=1,
-                    show_progress=False,
-                )
-                for extraction in getattr(result, "extractions", []) or []:
+                if completeness:
+                    rows, page_receipt = run_page(
+                        page, request=provider_request(model, model_url, timeout, examples),
+                        description=DISCOVERY_PROMPT, examples=examples,
+                    )
+                    failed = page_receipt["outcome"] not in GOOD
+                    chunk_receipts = {(c["char_start"], c["char_end"]): c for c in page_receipt["chunks"]}
+                    for chunk_receipt in chunk_receipts.values():
+                        chunk_receipt["retained_count"] = 0
+                        chunk_receipt["duplicate_count"] = 0
+                    page_receipt["retained_count"] = 0
+                    ids = set()
+                    if failed:
+                        failure = "Incomplete Pass A source scope"
+                else:
+                    result = lx.extract(
+                        text_or_documents=page["text"],
+                        prompt_description=DISCOVERY_PROMPT,
+                        examples=examples,
+                        model_id=model,
+                        model_url=model_url,
+                        language_model_params={"timeout": timeout, "num_ctx": 2048, "think": False},
+                        temperature=0.0,
+                        max_char_buffer=600,
+                        extraction_passes=1,
+                        batch_length=1,
+                        max_workers=1,
+                        show_progress=False,
+                    )
+                    rows = ((extraction, None) for extraction in getattr(result, "extractions", []) or [])
+                for extraction, scope in rows:
                     interval = getattr(extraction, "char_interval", None)
                     quote = extraction.extraction_text
                     match = exact_match(page["text"], quote)
+                    if scope is not None and match is not None and not scope[0] <= match[0] < match[1] <= scope[1]:
+                        match = None
                     evidence_status = "verified" if match is not None else "quarantined"
                     if interval is not None and not match:
                         failure = "LangExtract quotation has no unique exact source-page anchor"
@@ -286,7 +308,16 @@ def run_pass_a(pages: list[dict], output_dir: Path, model: str = "qwen3.5:latest
                         "supporting_candidate_references": [],
                     }
                     candidate["candidate_id"] = "cand-" + hashlib.sha256(json.dumps(candidate, sort_keys=True).encode()).hexdigest()[:16]
-                    candidates.append(candidate)
+                    if scope is None:
+                        candidates.append(candidate)
+                    elif candidate["candidate_id"] in ids:
+                        chunk_receipts[scope]["duplicate_count"] += 1
+                    else:
+                        ids.add(candidate["candidate_id"])
+                        candidate["_pass_a_chunk"] = scope
+                        candidates.append(candidate)
+                        chunk_receipts[scope]["retained_count"] += 1
+                        page_receipt["retained_count"] += 1
                     handle.write(json.dumps({
                         "page_number": page["page_number"],
                         "knowledge_type": extraction.extraction_class,
@@ -297,8 +328,18 @@ def run_pass_a(pages: list[dict], output_dir: Path, model: str = "qwen3.5:latest
             except Exception as exc:
                 failed = True
                 del candidates[initial_count:]
-                failure = f"{type(exc).__name__}: {exc}"
+                failure = f"{type(exc).__name__}: {exc}" if not completeness else "Pass A processing failed"
+                if completeness:
+                    if page_receipt is None:
+                        page_receipt = blank_receipt(page, "failed")
+                    page_receipt.update(outcome="failed", retained_count=0)
+                    for chunk in page_receipt["chunks"]:
+                        chunk.update(retained_count=0)
             _record_attempt(stats, "A", page, "failed" if failed else "succeeded")
+            if completeness:
+                receipts.append(page_receipt)
+                if stats is not None:
+                    stats[-1]["completeness"] = page_receipt["outcome"]
 
             elapsed = time.monotonic() - started
             handle.write(json.dumps({
@@ -308,6 +349,14 @@ def run_pass_a(pages: list[dict], output_dir: Path, model: str = "qwen3.5:latest
                 "failure": failure,
                 "discovered_count": len([c for c in candidates if c["page_number"] == page["page_number"]]),
             }, ensure_ascii=False) + "\n")
+    if completeness:
+        for page in pages[len(selected):]:
+            receipts.append(blank_receipt(page, "unprocessed"))
+            _record_attempt(stats, "A", page, "failed")
+            if stats is not None:
+                stats[-1]["completeness"] = "unprocessed"
+        _write_atomic(output_dir / "extraction_completeness.json",
+                      json.dumps({"stage": "A", "pages": receipts}, ensure_ascii=False))
     return candidates
 
 
