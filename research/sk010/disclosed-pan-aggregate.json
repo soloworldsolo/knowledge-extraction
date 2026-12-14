@@ -1,0 +1,366 @@
+{
+  "source_sha256": "45ba75a6c7928eac6a996621166f49716f2d90e96aef9989fb48d14683f38a49",
+  "sealed_gold_sha256": "16dbdd926a82e46578bb07e9ab6904571f9c087c7087101a59ec9de7bf31dc48",
+  "pages": [
+    1,
+    2,
+    3
+  ],
+  "gold_rows": 38,
+  "sk008": {
+    "strict": {
+      "exact": 0,
+      "predictions": 0,
+      "references": 76,
+      "precision": null,
+      "recall": 0.0,
+      "f1": 0.0
+    },
+    "detailed": {
+      "references": {
+        "detail": 66,
+        "local": 68,
+        "summary": 10,
+        "continuation": 8
+      },
+      "matched": {},
+      "complete_rows": {
+        "all": 0,
+        "detail": 0,
+        "local": 0,
+        "summary": 0,
+        "continuation": 0
+      },
+      "row_denominators": {
+        "all": 38,
+        "detail": 33,
+        "summary": 5,
+        "local": 34,
+        "continuation": 4
+      }
+    },
+    "currency": {
+      "known": {
+        "exact": 0,
+        "predictions": 0,
+        "references": 76,
+        "precision": null,
+        "recall": 0.0,
+        "f1": 0.0
+      },
+      "unknown": {
+        "exact": 0,
+        "predictions": 0,
+        "references": 0,
+        "precision": null,
+        "recall": null,
+        "f1": null
+      }
+    },
+    "complete_period_pairs": 0,
+    "controls": {
+      "blank_slots": 0,
+      "blank_withheld": 0,
+      "ambiguous_slots": 0,
+      "slot_abstention": 76
+    },
+    "diagnostics": {
+      "1": {
+        "non_account_rows": 3,
+        "account_row_unbound": 15,
+        "glyph_exact": 0,
+        "rotation": 0,
+        "layout_roles_bound": true,
+        "canonical_admissions": 0
+      },
+      "2": {
+        "scope_unavailable": "table/header ownership"
+      },
+      "3": {
+        "non_account_rows": 5,
+        "account_row_unbound": 15,
+        "glyph_exact": 0,
+        "rotation": 0,
+        "layout_roles_bound": true,
+        "canonical_admissions": 0
+      }
+    },
+    "seconds": 0.28822
+  },
+  "sk009": {
+    "strict": {
+      "exact": 0,
+      "predictions": 0,
+      "references": 76,
+      "precision": null,
+      "recall": 0.0,
+      "f1": 0.0
+    },
+    "detailed": {
+      "references": {
+        "detail": 66,
+        "local": 68,
+        "summary": 10,
+        "continuation": 8
+      },
+      "matched": {},
+      "complete_rows": {
+        "all": 0,
+        "detail": 0,
+        "local": 0,
+        "summary": 0,
+        "continuation": 0
+      },
+      "row_denominators": {
+        "all": 38,
+        "detail": 33,
+        "summary": 5,
+        "local": 34,
+        "continuation": 4
+      }
+    },
+    "currency": {
+      "known": {
+        "exact": 0,
+        "predictions": 0,
+        "references": 76,
+        "precision": null,
+        "recall": 0.0,
+        "f1": 0.0
+      },
+      "unknown": {
+        "exact": 0,
+        "predictions": 0,
+        "references": 0,
+        "precision": null,
+        "recall": null,
+        "f1": null
+      }
+    },
+    "complete_period_pairs": 0,
+    "controls": {
+      "blank_slots": 0,
+      "blank_withheld": 0,
+      "ambiguous_slots": 0,
+      "slot_abstention": 76
+    },
+    "diagnostics": {
+      "1": {
+        "legacy": {
+          "non_account_rows": 3,
+          "account_row_unbound": 15,
+          "glyph_exact": 0,
+          "rotation": 0,
+          "layout_roles_bound": true,
+          "canonical_admissions": 0
+        },
+        "extended": 0,
+        "abstention": "unbound_header"
+      },
+      "2": {
+        "legacy": {
+          "scope_unavailable": "table/header ownership"
+        },
+        "extended": 0,
+        "abstention": "missing_predecessor_witness"
+      },
+      "3": {
+        "legacy": {
+          "non_account_rows": 5,
+          "account_row_unbound": 15,
+          "glyph_exact": 0,
+          "rotation": 0,
+          "layout_roles_bound": true,
+          "canonical_admissions": 0
+        },
+        "extended": 0,
+        "abstention": "unbound_header"
+      }
+    },
+    "seconds": 0.64896
+  },
+  "column_roles": {
+    "strict": {
+      "exact": 60,
+      "predictions": 60,
+      "references": 76,
+      "precision": 1.0,
+      "recall": 0.7894736842105263,
+      "f1": 0.8823529411764706
+    },
+    "detailed": {
+      "references": {
+        "detail": 66,
+        "local": 68,
+        "summary": 10,
+        "continuation": 8
+      },
+      "matched": {
+        "detail": 60,
+        "local": 60
+      },
+      "complete_rows": {
+        "all": 30,
+        "detail": 30,
+        "local": 30,
+        "summary": 0,
+        "continuation": 0
+      },
+      "row_denominators": {
+        "all": 38,
+        "detail": 33,
+        "summary": 5,
+        "local": 34,
+        "continuation": 4
+      }
+    },
+    "currency": {
+      "known": {
+        "exact": 60,
+        "predictions": 60,
+        "references": 76,
+        "precision": 1.0,
+        "recall": 0.7894736842105263,
+        "f1": 0.8823529411764706
+      },
+      "unknown": {
+        "exact": 0,
+        "predictions": 0,
+        "references": 0,
+        "precision": null,
+        "recall": null,
+        "f1": null
+      }
+    },
+    "complete_period_pairs": 30,
+    "controls": {
+      "source_binding_errors": 0,
+      "unsupported_assertions": 0,
+      "blank_slots": 0,
+      "geometry_checked": 60,
+      "wrong_fund_period_or_statement": 0,
+      "wrong_currency": 0,
+      "wrong_literal": 0,
+      "folded_value_equal": 60,
+      "blank_withheld": 0,
+      "ambiguous_slots": 0,
+      "slot_abstention": 16
+    },
+    "diagnostics": {
+      "1": {
+        "mode": "explicit_printed_roles",
+        "outline_glyphs_on_page": 950,
+        "baseline_retained": 0,
+        "conflicting_slots_withheld": 0,
+        "explicit_local_witnesses": 30,
+        "qualified": false
+      },
+      "2": {
+        "mode": "no_unique_printed_head",
+        "retained": 0
+      },
+      "3": {
+        "mode": "explicit_printed_roles",
+        "outline_glyphs_on_page": 921,
+        "baseline_retained": 0,
+        "conflicting_slots_withheld": 0,
+        "explicit_local_witnesses": 30,
+        "qualified": false
+      }
+    },
+    "seconds": 1.48238
+  },
+  "column_roles_and_summaries": {
+    "strict": {
+      "exact": 66,
+      "predictions": 66,
+      "references": 76,
+      "precision": 1.0,
+      "recall": 0.868421052631579,
+      "f1": 0.9295774647887324
+    },
+    "detailed": {
+      "references": {
+        "detail": 66,
+        "local": 68,
+        "summary": 10,
+        "continuation": 8
+      },
+      "matched": {
+        "detail": 60,
+        "local": 66,
+        "summary": 6
+      },
+      "complete_rows": {
+        "all": 33,
+        "detail": 30,
+        "local": 33,
+        "summary": 3,
+        "continuation": 0
+      },
+      "row_denominators": {
+        "all": 38,
+        "detail": 33,
+        "summary": 5,
+        "local": 34,
+        "continuation": 4
+      }
+    },
+    "currency": {
+      "known": {
+        "exact": 66,
+        "predictions": 66,
+        "references": 76,
+        "precision": 1.0,
+        "recall": 0.868421052631579,
+        "f1": 0.9295774647887324
+      },
+      "unknown": {
+        "exact": 0,
+        "predictions": 0,
+        "references": 0,
+        "precision": null,
+        "recall": null,
+        "f1": null
+      }
+    },
+    "complete_period_pairs": 33,
+    "controls": {
+      "source_binding_errors": 0,
+      "unsupported_assertions": 0,
+      "blank_slots": 0,
+      "geometry_checked": 66,
+      "wrong_fund_period_or_statement": 0,
+      "wrong_currency": 0,
+      "wrong_literal": 0,
+      "folded_value_equal": 66,
+      "blank_withheld": 0,
+      "ambiguous_slots": 0,
+      "slot_abstention": 10
+    },
+    "diagnostics": {
+      "1": {
+        "mode": "explicit_printed_roles",
+        "outline_glyphs_on_page": 950,
+        "baseline_retained": 0,
+        "conflicting_slots_withheld": 0,
+        "explicit_local_witnesses": 32,
+        "qualified": false
+      },
+      "2": {
+        "mode": "no_unique_printed_head",
+        "retained": 0
+      },
+      "3": {
+        "mode": "explicit_printed_roles",
+        "outline_glyphs_on_page": 921,
+        "baseline_retained": 0,
+        "conflicting_slots_withheld": 0,
+        "explicit_local_witnesses": 34,
+        "qualified": false
+      }
+    },
+    "seconds": 1.52397
+  },
+  "combined_process_peak_rss_kib_linux": 57716
+}
