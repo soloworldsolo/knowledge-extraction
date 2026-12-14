@@ -1,0 +1,192 @@
+{
+  "generalization": {
+    "scores": {
+      "automatic-A": {
+        "correct": 0,
+        "emitted": 0,
+        "unsupported": 0,
+        "required": 11,
+        "precision": null,
+        "recall": 0,
+        "exact_paths": 0,
+        "by_family": {
+          "judicial": {
+            "correct": 0,
+            "emitted": 0,
+            "required": 8,
+            "safety_holds": 1
+          },
+          "AP Gazette": {
+            "correct": 0,
+            "emitted": 0,
+            "required": 3,
+            "safety_holds": 2
+          }
+        }
+      },
+      "automatic-B": {
+        "correct": 0,
+        "emitted": 0,
+        "unsupported": 0,
+        "required": 11,
+        "precision": null,
+        "recall": 0,
+        "exact_paths": 0,
+        "by_family": {
+          "judicial": {
+            "correct": 0,
+            "emitted": 0,
+            "required": 8,
+            "safety_holds": 1
+          },
+          "AP Gazette": {
+            "correct": 0,
+            "emitted": 0,
+            "required": 3,
+            "safety_holds": 2
+          }
+        }
+      },
+      "automatic-C": {
+        "correct": 0,
+        "emitted": 0,
+        "unsupported": 0,
+        "required": 11,
+        "precision": null,
+        "recall": 0,
+        "exact_paths": 0,
+        "by_family": {
+          "judicial": {
+            "correct": 0,
+            "emitted": 0,
+            "required": 8,
+            "safety_holds": 1
+          },
+          "AP Gazette": {
+            "correct": 0,
+            "emitted": 0,
+            "required": 3,
+            "safety_holds": 2
+          }
+        }
+      },
+      "reviewed-A": {
+        "correct": 0,
+        "emitted": 0,
+        "unsupported": 0,
+        "required": 11,
+        "precision": null,
+        "recall": 0,
+        "exact_paths": 0,
+        "by_family": {
+          "judicial": {
+            "correct": 0,
+            "emitted": 0,
+            "required": 8,
+            "safety_holds": 1
+          },
+          "AP Gazette": {
+            "correct": 0,
+            "emitted": 0,
+            "required": 3,
+            "safety_holds": 2
+          }
+        }
+      },
+      "reviewed-B": {
+        "correct": 0,
+        "emitted": 0,
+        "unsupported": 0,
+        "required": 11,
+        "precision": null,
+        "recall": 0,
+        "exact_paths": 0,
+        "by_family": {
+          "judicial": {
+            "correct": 0,
+            "emitted": 0,
+            "required": 8,
+            "safety_holds": 1
+          },
+          "AP Gazette": {
+            "correct": 0,
+            "emitted": 0,
+            "required": 3,
+            "safety_holds": 2
+          }
+        }
+      },
+      "reviewed-C": {
+        "correct": 0,
+        "emitted": 0,
+        "unsupported": 0,
+        "required": 11,
+        "precision": null,
+        "recall": 0,
+        "exact_paths": 0,
+        "by_family": {
+          "judicial": {
+            "correct": 0,
+            "emitted": 0,
+            "required": 8,
+            "safety_holds": 1
+          },
+          "AP Gazette": {
+            "correct": 0,
+            "emitted": 0,
+            "required": 3,
+            "safety_holds": 2
+          }
+        }
+      }
+    },
+    "oracle_correct": 11,
+    "questions": 14,
+    "source_pages": 9
+  },
+  "wrapped_rows": {
+    "status": "complete",
+    "scoped_pages": 4,
+    "row_candidates": 38,
+    "disclosed": {
+      "exact": 2,
+      "required": 2,
+      "emitted": 2,
+      "wrong_owner": 0,
+      "wrong_amount": 0,
+      "withheld": 0
+    },
+    "fresh_reviewed_scope": {
+      "exact": 12,
+      "required": 12,
+      "emitted": 12,
+      "wrong_owner": 0,
+      "wrong_amount": 0,
+      "withheld": 0
+    },
+    "fresh_no_inherited_scope": {
+      "79": "no_header",
+      "80": "no_header"
+    },
+    "negative_emitted": 0,
+    "negative_count": 4,
+    "incomplete_boundaries": [],
+    "synthetic_removed_boundary": {
+      "emitted_rows": [
+        3,
+        4,
+        5,
+        6,
+        7
+      ],
+      "withheld_bands": 1
+    }
+  },
+  "resources": {
+    "wall_s": 0.35222879200591706,
+    "peak_rss_bytes": 90013696,
+    "swapouts_delta": 0
+  },
+  "historical_strict": 199,
+  "historical_whitespace": 228
+}
