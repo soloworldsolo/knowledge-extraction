@@ -218,7 +218,8 @@ def main():
         verify = IntrospectionVerifier(env["KE_OIDC_INTROSPECTION_URL"], env["KE_OIDC_ISSUER"],
             env["KE_OIDC_AUDIENCE"], env["KE_OIDC_CLIENT_ID"], env["KE_OIDC_CLIENT_SECRET"])
         workspace = Workspace(Path(env["KE_WORKSPACE"]), evidence,
-            engine_discovery(evidence,env["KE_LOCAL_MODEL"],env["KE_LOCAL_MODEL_URL"]))
+            engine_discovery(evidence,env["KE_LOCAL_MODEL"],env["KE_LOCAL_MODEL_URL"],
+                             numeric_fidelity=env.get("KE_NUMERIC_EVIDENCE_FIDELITY") == "1"))
         port = int(env["KE_COLLABORATIVE_PORT"])
         if not 1024 <= port <= 65535:
             raise ValueError("Set an explicit nonprivileged collaborative port")

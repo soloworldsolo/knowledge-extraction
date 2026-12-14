@@ -6,6 +6,8 @@ import re
 from collections import Counter
 from pathlib import Path
 
+from knowledge_engine.numeric_evidence import currency_unresolved
+
 
 def write_json(path: Path, value) -> None:
     path.write_text(json.dumps(value, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
@@ -35,7 +37,8 @@ def write_outputs(output: Path, manifest: dict, pages: list[dict], candidates: l
     all_candidates = candidates + relationships
     verified = [c for c in all_candidates if c["validation_status"] == "verified"]
     eligible = [c for c in verified if c.get("anchor_status") == "exact_unique_text"
-                and c.get("page_extraction_status") == "extracted_unverified"]
+                and c.get("page_extraction_status") == "extracted_unverified"
+                and not currency_unresolved(c)]
     quarantined = [c for c in all_candidates if c not in eligible]
     consolidated = deduplicate(eligible)
     pass_counts = {

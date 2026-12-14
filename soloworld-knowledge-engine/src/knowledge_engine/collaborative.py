@@ -17,6 +17,7 @@ from time import perf_counter, time
 from knowledge_engine.collaborative_auth import ADMINISTRATOR, USER, Principal
 from knowledge_engine.evidence_client import EvidenceError, _unique_keys, _reject_constant
 from knowledge_engine.outputs import write_outputs
+from knowledge_engine.numeric_evidence import currency_unresolved, numeric_observation
 from knowledge_engine.pipeline import _private_output, _private_read, ingest_revision, load_pages, run_pass_a, run_pass_b
 
 _HASH = re.compile(r"[a-f0-9]{64}")
@@ -24,7 +25,7 @@ _CANDIDATE = re.compile(r"cand-[a-f0-9]{16}")
 _EDIT = frozenset({"display_title", "review_note"})
 _PUBLIC = frozenset({"knowledge_type", "extracted_statement", "subject", "predicate", "object", "attribution"}) | frozenset({"candidate_id", "document_id", "revision_id", "text_sha256", "page_number",
                             "char_start", "char_end", "exact_quote", "anchor_status", "page_extraction_status",
-                            "fact_validation_status", "pass", "evidence_class"})
+                            "fact_validation_status", "pass", "evidence_class", "numeric_observation"})
 _MAX_STATE = 32 * 1024 * 1024
 _MAX_REVISION_CANDIDATES = 10000
 
@@ -377,7 +378,8 @@ class Workspace:
                 eligible = (
                     raw.get("anchor_status") == "exact_unique_text"
                     and raw.get("page_extraction_status") == "extracted_unverified"
-                    and raw.get("validation_status") == "verified")
+                    and raw.get("validation_status") == "verified"
+                    and not currency_unresolved(raw))
                 record = {k: raw[k] for k in _PUBLIC if k in raw}
                 record["fact_validation_status"] = "not_verified"
                 results[cid] = {"candidate_id": cid, "version": 1, "status": "provisional" if eligible else "unresolved",
@@ -396,7 +398,8 @@ class Workspace:
         return status
 
 
-def engine_discovery(evidence, model, model_url, *, page_limit=64, text_limit=2*1024*1024, timeout=120):
+def engine_discovery(evidence, model, model_url, *, page_limit=64, text_limit=2*1024*1024, timeout=120,
+                     numeric_fidelity=False):
     """Existing guarded revision/anchor handling, with reviewed startup runtime only."""
     from knowledge_engine.pipeline import validated_model_url
     model_url = validated_model_url(model_url)
@@ -432,6 +435,12 @@ def engine_discovery(evidence, model, model_url, *, page_limit=64, text_limit=2*
         b = run_pass_b(pages, a, path, model, model_url=model_url, timeout=timeout, stats=stats)
         durations["pass_b"] = round((perf_counter()-stage)*1000,3)
         stage = perf_counter()
+        if numeric_fidelity:
+            physical_pages = {page["page_number"]: page for page in pages}
+            for candidate in a + b:
+                observation = numeric_observation(candidate, physical_pages.get(candidate["page_number"]))
+                if observation is not None:
+                    candidate["numeric_observation"] = observation
         report = write_outputs(path, manifest, pages, a, b, stats=stats)
         durations["report"] = round((perf_counter()-stage)*1000,3)
         return {"status": report["status"], "candidates": a+b, "engine_durations_ms": durations}
