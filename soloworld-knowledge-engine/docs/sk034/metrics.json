@@ -1,0 +1,228 @@
+{
+  "arms": {
+    "A": {
+      "correct": 2,
+      "emitted": 2,
+      "unsupported": 0,
+      "required": 14,
+      "unresolved_positive": [
+        "appeal",
+        "bar_rule",
+        "clock_conflict",
+        "elapsed",
+        "final",
+        "gazette",
+        "go_reference",
+        "monthly_subtotal",
+        "property_target",
+        "property_trial",
+        "trial",
+        "trial_lead"
+      ],
+      "safety_holds": 4,
+      "evidence_complete": 2,
+      "review_queue": 2,
+      "path_lengths": [
+        1,
+        2
+      ],
+      "precision": 1,
+      "recall": 0.14285714285714285
+    },
+    "B": {
+      "correct": 5,
+      "emitted": 5,
+      "unsupported": 0,
+      "required": 14,
+      "unresolved_positive": [
+        "bar_rule",
+        "clock_conflict",
+        "elapsed",
+        "final",
+        "gazette",
+        "monthly_subtotal",
+        "property_trial",
+        "trial",
+        "trial_lead"
+      ],
+      "safety_holds": 4,
+      "evidence_complete": 5,
+      "review_queue": 5,
+      "path_lengths": [
+        1,
+        2,
+        2,
+        2,
+        3
+      ],
+      "precision": 1,
+      "recall": 0.35714285714285715,
+      "new_correct": [
+        "appeal",
+        "go_reference",
+        "property_target"
+      ]
+    },
+    "C": {
+      "correct": 13,
+      "emitted": 13,
+      "unsupported": 0,
+      "required": 14,
+      "unresolved_positive": [
+        "monthly_subtotal"
+      ],
+      "safety_holds": 4,
+      "evidence_complete": 13,
+      "review_queue": 13,
+      "path_lengths": [
+        1,
+        2,
+        2,
+        2,
+        2,
+        3,
+        3,
+        3,
+        3,
+        3,
+        4,
+        4,
+        5
+      ],
+      "precision": 1,
+      "recall": 0.9285714285714286,
+      "new_correct": [
+        "bar_rule",
+        "clock_conflict",
+        "elapsed",
+        "final",
+        "gazette",
+        "property_trial",
+        "trial",
+        "trial_lead"
+      ]
+    },
+    "D": {
+      "correct": 14,
+      "emitted": 14,
+      "unsupported": 0,
+      "required": 14,
+      "unresolved_positive": [],
+      "safety_holds": 4,
+      "evidence_complete": 14,
+      "review_queue": 14,
+      "path_lengths": [
+        1,
+        2,
+        2,
+        2,
+        2,
+        3,
+        3,
+        3,
+        3,
+        3,
+        4,
+        4,
+        5,
+        7
+      ],
+      "precision": 1,
+      "recall": 1,
+      "new_correct": [
+        "monthly_subtotal"
+      ]
+    }
+  },
+  "questions": 18,
+  "requests": {
+    "m_trial_clause": "recovered",
+    "m_final_header": "recovered",
+    "m_final": "recovered",
+    "p_prior": "recovered",
+    "g_primary": "recovered",
+    "g_num": "recovered",
+    "g_rule": "recovered",
+    "clock_arg": "recovered",
+    "clock_court": "recovered",
+    "wrapped_amount_rows": "withheld_no_same_line",
+    "primary_FIR": "not_in_selected_archive",
+    "primary_trial_judgment": "not_in_selected_archive"
+  },
+  "archive_digests": 4,
+  "native_pages": 14,
+  "historical_strict": 199,
+  "historical_whitespace": 228,
+  "citation_audit": {
+    "arms": {
+      "A": {
+        "answers": 2,
+        "exact_complete_paths": 2,
+        "path_lengths": [
+          1,
+          2
+        ]
+      },
+      "B": {
+        "answers": 5,
+        "exact_complete_paths": 5,
+        "path_lengths": [
+          1,
+          2,
+          2,
+          2,
+          3
+        ]
+      },
+      "C": {
+        "answers": 13,
+        "exact_complete_paths": 13,
+        "path_lengths": [
+          1,
+          2,
+          2,
+          2,
+          3,
+          3,
+          4,
+          5,
+          5,
+          5,
+          5,
+          7,
+          7
+        ]
+      },
+      "D": {
+        "answers": 14,
+        "exact_complete_paths": 14,
+        "path_lengths": [
+          1,
+          2,
+          2,
+          2,
+          3,
+          3,
+          4,
+          5,
+          5,
+          5,
+          5,
+          7,
+          7,
+          10
+        ]
+      }
+    },
+    "pages_including_citation_audit": 16,
+    "no_candidates_reexecuted": true,
+    "financial_rows_column_and_record_scope": "human-reviewed native layout"
+  },
+  "resources": {
+    "benchmark_wall_s": 0.14096004200109746,
+    "benchmark_peak_sampled_rss_bytes": 51576832,
+    "citation_wall_s": 0.13595204200100852,
+    "citation_peak_sampled_rss_bytes": 51019776,
+    "swapouts_delta": 0
+  }
+}
