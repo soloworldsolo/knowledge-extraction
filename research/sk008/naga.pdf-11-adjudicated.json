@@ -1,0 +1,109 @@
+{
+  "source_sha256": "6e35cfe9f9dede1d1db76468b9382cd539e4ca41266213a6120a63528f34adf6",
+  "physical_page": 11,
+  "statement": "balance_sheet",
+  "extractor_sha256": "73375294c7833084b8475c5090b9b543bd191343717da062afcc84e6612697d1",
+  "gold_sha256": "530fa37a381d1131b938c7fb83cd2a2ae254e0c0040e8b4f6e4ab1620345c3c3",
+  "currency_required": {
+    "strict": {
+      "exact": 52,
+      "predictions": 52,
+      "references": 52,
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0
+    },
+    "exact_literal_with_row_and_role": {
+      "exact": 52,
+      "predictions": 52,
+      "references": 52,
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0
+    },
+    "known_currency_fields": {
+      "exact": 52,
+      "predictions": 52,
+      "references": 52,
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0
+    },
+    "counts": {
+      "wrong_source_or_revision": 0,
+      "unsupported_assertions": 0,
+      "blank_gold_cells": 0,
+      "wrong_currency_qualifier": 0,
+      "wrong_accounting_scope": 0,
+      "geometry_gold_missing": 52,
+      "exact_literal_account_and_role": 52,
+      "wrong_numeric_literal": 0,
+      "complete_annotated_amount_rows": 26,
+      "annotated_rows_with_numeric_content": 26
+    },
+    "source_gate": {
+      "non_account_rows": 1,
+      "scoped_numeric_candidates": 52,
+      "original_word_clip_exact": 0,
+      "frame_correct_word_exact": 52,
+      "frame_correct_span_exact": 52,
+      "glyph_exact": 52,
+      "rotation": 90,
+      "layout_roles_bound": true,
+      "canonical_admissions": 0
+    },
+    "runtime_s": 0.359,
+    "process_peak_rss_kib_linux": 45980
+  },
+  "allow_literal_only": {
+    "strict": {
+      "exact": 52,
+      "predictions": 52,
+      "references": 52,
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0
+    },
+    "exact_literal_with_row_and_role": {
+      "exact": 52,
+      "predictions": 52,
+      "references": 52,
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0
+    },
+    "known_currency_fields": {
+      "exact": 52,
+      "predictions": 52,
+      "references": 52,
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0
+    },
+    "counts": {
+      "wrong_source_or_revision": 0,
+      "unsupported_assertions": 0,
+      "blank_gold_cells": 0,
+      "wrong_currency_qualifier": 0,
+      "wrong_accounting_scope": 0,
+      "geometry_gold_missing": 52,
+      "exact_literal_account_and_role": 52,
+      "wrong_numeric_literal": 0,
+      "complete_annotated_amount_rows": 26,
+      "annotated_rows_with_numeric_content": 26
+    },
+    "source_gate": {
+      "non_account_rows": 1,
+      "scoped_numeric_candidates": 52,
+      "original_word_clip_exact": 0,
+      "frame_correct_word_exact": 52,
+      "frame_correct_span_exact": 52,
+      "glyph_exact": 52,
+      "rotation": 90,
+      "layout_roles_bound": true,
+      "canonical_admissions": 0
+    },
+    "runtime_s": 0.35202,
+    "process_peak_rss_kib_linux": 46236
+  }
+}
