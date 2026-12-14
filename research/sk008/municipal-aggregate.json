@@ -1,0 +1,882 @@
+{
+  "results": {
+    "all_balance_and_income_numeric_witnesses": {
+      "currency_required": {
+        "strict": {
+          "exact": 117,
+          "predictions": 118,
+          "references": 244,
+          "precision": 0.9915254237288136,
+          "recall": 0.47950819672131145,
+          "f1": 0.6464088397790055
+        },
+        "known_currency_fields": {
+          "exact": 117,
+          "predictions": 118,
+          "references": 124,
+          "precision": 0.9915254237288136,
+          "recall": 0.9435483870967742,
+          "f1": 0.9669421487603306
+        },
+        "exact_literal_with_row_and_role": {
+          "exact": 117,
+          "predictions": 118,
+          "references": 244,
+          "precision": 0.9915254237288136,
+          "recall": 0.47950819672131145,
+          "f1": 0.6464088397790055
+        },
+        "counts": {
+          "wrong_source_or_revision": 0,
+          "unsupported_assertions": 0,
+          "blank_gold_cells": 0,
+          "wrong_currency_qualifier": 0,
+          "wrong_accounting_scope": 0,
+          "wrong_row_or_column_geometry": 0,
+          "exact_literal_account_and_role": 117,
+          "wrong_numeric_literal": 1,
+          "complete_annotated_amount_rows": 58,
+          "annotated_rows_with_numeric_content": 122,
+          "duplicate_gold_keys": 4,
+          "numeric_abstentions": 126,
+          "correct_blank_withholding": 0,
+          "geometry_gold_missing": 52
+        },
+        "runtime_s_sum": 1.2602,
+        "process_peak_rss_kib_linux_max": 49576
+      },
+      "allow_literal_only": {
+        "strict": {
+          "exact": 189,
+          "predictions": 190,
+          "references": 244,
+          "precision": 0.9947368421052631,
+          "recall": 0.7745901639344263,
+          "f1": 0.8709677419354839
+        },
+        "known_currency_fields": {
+          "exact": 117,
+          "predictions": 118,
+          "references": 124,
+          "precision": 0.9915254237288136,
+          "recall": 0.9435483870967742,
+          "f1": 0.9669421487603306
+        },
+        "exact_literal_with_row_and_role": {
+          "exact": 189,
+          "predictions": 190,
+          "references": 244,
+          "precision": 0.9947368421052631,
+          "recall": 0.7745901639344263,
+          "f1": 0.8709677419354839
+        },
+        "counts": {
+          "wrong_source_or_revision": 0,
+          "unsupported_assertions": 0,
+          "blank_gold_cells": 0,
+          "wrong_currency_qualifier": 0,
+          "wrong_accounting_scope": 0,
+          "wrong_row_or_column_geometry": 0,
+          "exact_literal_account_and_role": 189,
+          "wrong_numeric_literal": 1,
+          "complete_annotated_amount_rows": 94,
+          "annotated_rows_with_numeric_content": 122,
+          "duplicate_gold_keys": 4,
+          "numeric_abstentions": 54,
+          "correct_blank_withholding": 0,
+          "geometry_gold_missing": 52
+        },
+        "runtime_s_sum": 1.5034,
+        "process_peak_rss_kib_linux_max": 51496
+      }
+    },
+    "balance_sheet": {
+      "currency_required": {
+        "strict": {
+          "exact": 81,
+          "predictions": 82,
+          "references": 126,
+          "precision": 0.9878048780487805,
+          "recall": 0.6428571428571429,
+          "f1": 0.7788461538461539
+        },
+        "known_currency_fields": {
+          "exact": 81,
+          "predictions": 82,
+          "references": 82,
+          "precision": 0.9878048780487805,
+          "recall": 0.9878048780487805,
+          "f1": 0.9878048780487805
+        },
+        "exact_literal_with_row_and_role": {
+          "exact": 81,
+          "predictions": 82,
+          "references": 126,
+          "precision": 0.9878048780487805,
+          "recall": 0.6428571428571429,
+          "f1": 0.7788461538461539
+        },
+        "counts": {
+          "wrong_source_or_revision": 0,
+          "unsupported_assertions": 0,
+          "blank_gold_cells": 0,
+          "wrong_currency_qualifier": 0,
+          "wrong_accounting_scope": 0,
+          "wrong_row_or_column_geometry": 0,
+          "exact_literal_account_and_role": 81,
+          "wrong_numeric_literal": 1,
+          "complete_annotated_amount_rows": 40,
+          "annotated_rows_with_numeric_content": 63,
+          "geometry_gold_missing": 52,
+          "numeric_abstentions": 44,
+          "correct_blank_withholding": 0
+        },
+        "runtime_s_sum": 0.7876,
+        "process_peak_rss_kib_linux_max": 49196
+      },
+      "allow_literal_only": {
+        "strict": {
+          "exact": 81,
+          "predictions": 82,
+          "references": 126,
+          "precision": 0.9878048780487805,
+          "recall": 0.6428571428571429,
+          "f1": 0.7788461538461539
+        },
+        "known_currency_fields": {
+          "exact": 81,
+          "predictions": 82,
+          "references": 82,
+          "precision": 0.9878048780487805,
+          "recall": 0.9878048780487805,
+          "f1": 0.9878048780487805
+        },
+        "exact_literal_with_row_and_role": {
+          "exact": 81,
+          "predictions": 82,
+          "references": 126,
+          "precision": 0.9878048780487805,
+          "recall": 0.6428571428571429,
+          "f1": 0.7788461538461539
+        },
+        "counts": {
+          "wrong_source_or_revision": 0,
+          "unsupported_assertions": 0,
+          "blank_gold_cells": 0,
+          "wrong_currency_qualifier": 0,
+          "wrong_accounting_scope": 0,
+          "wrong_row_or_column_geometry": 0,
+          "exact_literal_account_and_role": 81,
+          "wrong_numeric_literal": 1,
+          "complete_annotated_amount_rows": 40,
+          "annotated_rows_with_numeric_content": 63,
+          "geometry_gold_missing": 52,
+          "numeric_abstentions": 44,
+          "correct_blank_withholding": 0
+        },
+        "runtime_s_sum": 0.7624,
+        "process_peak_rss_kib_linux_max": 51116
+      }
+    },
+    "income_expenditure": {
+      "currency_required": {
+        "strict": {
+          "exact": 36,
+          "predictions": 36,
+          "references": 118,
+          "precision": 1.0,
+          "recall": 0.3050847457627119,
+          "f1": 0.4675324675324675
+        },
+        "known_currency_fields": {
+          "exact": 36,
+          "predictions": 36,
+          "references": 42,
+          "precision": 1.0,
+          "recall": 0.8571428571428571,
+          "f1": 0.9230769230769231
+        },
+        "exact_literal_with_row_and_role": {
+          "exact": 36,
+          "predictions": 36,
+          "references": 118,
+          "precision": 1.0,
+          "recall": 0.3050847457627119,
+          "f1": 0.4675324675324675
+        },
+        "counts": {
+          "wrong_source_or_revision": 0,
+          "unsupported_assertions": 0,
+          "blank_gold_cells": 0,
+          "wrong_currency_qualifier": 0,
+          "wrong_accounting_scope": 0,
+          "wrong_row_or_column_geometry": 0,
+          "exact_literal_account_and_role": 36,
+          "wrong_numeric_literal": 0,
+          "duplicate_gold_keys": 4,
+          "numeric_abstentions": 82,
+          "correct_blank_withholding": 0,
+          "complete_annotated_amount_rows": 18,
+          "annotated_rows_with_numeric_content": 59
+        },
+        "runtime_s_sum": 0.4725,
+        "process_peak_rss_kib_linux_max": 49576
+      },
+      "allow_literal_only": {
+        "strict": {
+          "exact": 108,
+          "predictions": 108,
+          "references": 118,
+          "precision": 1.0,
+          "recall": 0.9152542372881356,
+          "f1": 0.9557522123893806
+        },
+        "known_currency_fields": {
+          "exact": 36,
+          "predictions": 36,
+          "references": 42,
+          "precision": 1.0,
+          "recall": 0.8571428571428571,
+          "f1": 0.9230769230769231
+        },
+        "exact_literal_with_row_and_role": {
+          "exact": 108,
+          "predictions": 108,
+          "references": 118,
+          "precision": 1.0,
+          "recall": 0.9152542372881356,
+          "f1": 0.9557522123893806
+        },
+        "counts": {
+          "wrong_source_or_revision": 0,
+          "unsupported_assertions": 0,
+          "blank_gold_cells": 0,
+          "wrong_currency_qualifier": 0,
+          "wrong_accounting_scope": 0,
+          "wrong_row_or_column_geometry": 0,
+          "exact_literal_account_and_role": 108,
+          "wrong_numeric_literal": 0,
+          "duplicate_gold_keys": 4,
+          "numeric_abstentions": 10,
+          "correct_blank_withholding": 0,
+          "complete_annotated_amount_rows": 54,
+          "annotated_rows_with_numeric_content": 59
+        },
+        "runtime_s_sum": 0.741,
+        "process_peak_rss_kib_linux_max": 51496
+      }
+    }
+  },
+  "pages": {
+    "dhar.pdf-8": {
+      "source_sha256": "8fef4aabb2a83c2352b0109c03bcf72b1fd3c571fe63368cad7b91dd49e3e8e2",
+      "physical_page": 8,
+      "statement": "balance_sheet",
+      "extractor_sha256": "73375294c7833084b8475c5090b9b543bd191343717da062afcc84e6612697d1",
+      "gold_sha256": "f81101cb9781f9fc56a9889bf0b91ee987f1231f0bd868a882d771d6695209b6",
+      "currency_required": {
+        "strict": {
+          "exact": 30,
+          "predictions": 30,
+          "references": 30,
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0
+        },
+        "exact_literal_with_row_and_role": {
+          "exact": 30,
+          "predictions": 30,
+          "references": 30,
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0
+        },
+        "known_currency_fields": {
+          "exact": 30,
+          "predictions": 30,
+          "references": 30,
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0
+        },
+        "counts": {
+          "wrong_source_or_revision": 0,
+          "unsupported_assertions": 0,
+          "blank_gold_cells": 0,
+          "wrong_currency_qualifier": 0,
+          "wrong_accounting_scope": 0,
+          "wrong_row_or_column_geometry": 0,
+          "exact_literal_account_and_role": 30,
+          "wrong_numeric_literal": 0,
+          "complete_annotated_amount_rows": 15,
+          "annotated_rows_with_numeric_content": 15
+        },
+        "source_gate": {
+          "non_account_rows": 2,
+          "scoped_numeric_candidates": 30,
+          "original_word_clip_exact": 30,
+          "frame_correct_word_exact": 30,
+          "frame_correct_span_exact": 30,
+          "glyph_exact": 30,
+          "rotation": 0,
+          "layout_roles_bound": true,
+          "canonical_admissions": 0
+        },
+        "runtime_s": 0.23998,
+        "process_peak_rss_kib_linux": 49196
+      },
+      "allow_literal_only": {
+        "strict": {
+          "exact": 30,
+          "predictions": 30,
+          "references": 30,
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0
+        },
+        "exact_literal_with_row_and_role": {
+          "exact": 30,
+          "predictions": 30,
+          "references": 30,
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0
+        },
+        "known_currency_fields": {
+          "exact": 30,
+          "predictions": 30,
+          "references": 30,
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0
+        },
+        "counts": {
+          "wrong_source_or_revision": 0,
+          "unsupported_assertions": 0,
+          "blank_gold_cells": 0,
+          "wrong_currency_qualifier": 0,
+          "wrong_accounting_scope": 0,
+          "wrong_row_or_column_geometry": 0,
+          "exact_literal_account_and_role": 30,
+          "wrong_numeric_literal": 0,
+          "complete_annotated_amount_rows": 15,
+          "annotated_rows_with_numeric_content": 15
+        },
+        "source_gate": {
+          "non_account_rows": 2,
+          "scoped_numeric_candidates": 30,
+          "original_word_clip_exact": 30,
+          "frame_correct_word_exact": 30,
+          "frame_correct_span_exact": 30,
+          "glyph_exact": 30,
+          "rotation": 0,
+          "layout_roles_bound": true,
+          "canonical_admissions": 0
+        },
+        "runtime_s": 0.22683,
+        "process_peak_rss_kib_linux": 51116
+      }
+    },
+    "gobi.pdf-19": {
+      "source_sha256": "c4da47013f055fe0839c566f2158d1d8e52373396fc6532e76b5f00814eb23ed",
+      "physical_page": 19,
+      "statement": "income_expenditure",
+      "extractor_sha256": "73375294c7833084b8475c5090b9b543bd191343717da062afcc84e6612697d1",
+      "gold_sha256": "62a71390730673d78d5161781dfe2a3943d2c0f69b2dba48c0429ed5fe11610b",
+      "currency_required": {
+        "strict": {
+          "exact": 36,
+          "predictions": 36,
+          "references": 42,
+          "precision": 1.0,
+          "recall": 0.8571428571428571,
+          "f1": 0.9230769230769231
+        },
+        "exact_literal_with_row_and_role": {
+          "exact": 36,
+          "predictions": 36,
+          "references": 42,
+          "precision": 1.0,
+          "recall": 0.8571428571428571,
+          "f1": 0.9230769230769231
+        },
+        "known_currency_fields": {
+          "exact": 36,
+          "predictions": 36,
+          "references": 42,
+          "precision": 1.0,
+          "recall": 0.8571428571428571,
+          "f1": 0.9230769230769231
+        },
+        "counts": {
+          "wrong_source_or_revision": 0,
+          "unsupported_assertions": 0,
+          "blank_gold_cells": 0,
+          "wrong_currency_qualifier": 0,
+          "wrong_accounting_scope": 0,
+          "wrong_row_or_column_geometry": 0,
+          "exact_literal_account_and_role": 36,
+          "wrong_numeric_literal": 0,
+          "duplicate_gold_keys": 4,
+          "numeric_abstentions": 6,
+          "correct_blank_withholding": 0,
+          "complete_annotated_amount_rows": 18,
+          "annotated_rows_with_numeric_content": 21
+        },
+        "source_gate": {
+          "non_account_rows": 6,
+          "scoped_numeric_candidates": 36,
+          "original_word_clip_exact": 36,
+          "frame_correct_word_exact": 36,
+          "frame_correct_span_exact": 36,
+          "glyph_exact": 36,
+          "rotation": 0,
+          "layout_roles_bound": true,
+          "canonical_admissions": 0
+        },
+        "runtime_s": 0.29659,
+        "process_peak_rss_kib_linux": 49576
+      },
+      "allow_literal_only": {
+        "strict": {
+          "exact": 36,
+          "predictions": 36,
+          "references": 42,
+          "precision": 1.0,
+          "recall": 0.8571428571428571,
+          "f1": 0.9230769230769231
+        },
+        "exact_literal_with_row_and_role": {
+          "exact": 36,
+          "predictions": 36,
+          "references": 42,
+          "precision": 1.0,
+          "recall": 0.8571428571428571,
+          "f1": 0.9230769230769231
+        },
+        "known_currency_fields": {
+          "exact": 36,
+          "predictions": 36,
+          "references": 42,
+          "precision": 1.0,
+          "recall": 0.8571428571428571,
+          "f1": 0.9230769230769231
+        },
+        "counts": {
+          "wrong_source_or_revision": 0,
+          "unsupported_assertions": 0,
+          "blank_gold_cells": 0,
+          "wrong_currency_qualifier": 0,
+          "wrong_accounting_scope": 0,
+          "wrong_row_or_column_geometry": 0,
+          "exact_literal_account_and_role": 36,
+          "wrong_numeric_literal": 0,
+          "duplicate_gold_keys": 4,
+          "numeric_abstentions": 6,
+          "correct_blank_withholding": 0,
+          "complete_annotated_amount_rows": 18,
+          "annotated_rows_with_numeric_content": 21
+        },
+        "source_gate": {
+          "non_account_rows": 6,
+          "scoped_numeric_candidates": 36,
+          "original_word_clip_exact": 36,
+          "frame_correct_word_exact": 36,
+          "frame_correct_span_exact": 36,
+          "glyph_exact": 36,
+          "rotation": 0,
+          "layout_roles_bound": true,
+          "canonical_admissions": 0
+        },
+        "runtime_s": 0.2612,
+        "process_peak_rss_kib_linux": 51496
+      }
+    },
+    "gobi.pdf-21": {
+      "source_sha256": "c4da47013f055fe0839c566f2158d1d8e52373396fc6532e76b5f00814eb23ed",
+      "physical_page": 21,
+      "statement": "income_expenditure",
+      "extractor_sha256": "73375294c7833084b8475c5090b9b543bd191343717da062afcc84e6612697d1",
+      "gold_sha256": "5c2787b1993c50d5c42adc233e6892643a7d4ce44f262610734a311ed9e40cc2",
+      "currency_required": {
+        "strict": {
+          "exact": 0,
+          "predictions": 0,
+          "references": 42,
+          "precision": null,
+          "recall": 0.0,
+          "f1": 0.0
+        },
+        "exact_literal_with_row_and_role": {
+          "exact": 0,
+          "predictions": 0,
+          "references": 42,
+          "precision": null,
+          "recall": 0.0,
+          "f1": 0.0
+        },
+        "known_currency_fields": {
+          "exact": 0,
+          "predictions": 0,
+          "references": 0,
+          "precision": null,
+          "recall": null,
+          "f1": null
+        },
+        "counts": {
+          "blank_gold_cells": 0,
+          "numeric_abstentions": 42,
+          "correct_blank_withholding": 0,
+          "complete_annotated_amount_rows": 0,
+          "annotated_rows_with_numeric_content": 21
+        },
+        "source_gate": {
+          "scope_unavailable": "table/header ownership"
+        },
+        "runtime_s": 0.09863,
+        "process_peak_rss_kib_linux": 47912
+      },
+      "allow_literal_only": {
+        "strict": {
+          "exact": 42,
+          "predictions": 42,
+          "references": 42,
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0
+        },
+        "exact_literal_with_row_and_role": {
+          "exact": 42,
+          "predictions": 42,
+          "references": 42,
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0
+        },
+        "known_currency_fields": {
+          "exact": 0,
+          "predictions": 0,
+          "references": 0,
+          "precision": null,
+          "recall": null,
+          "f1": null
+        },
+        "counts": {
+          "wrong_source_or_revision": 0,
+          "unsupported_assertions": 0,
+          "blank_gold_cells": 0,
+          "wrong_currency_qualifier": 0,
+          "wrong_accounting_scope": 0,
+          "wrong_row_or_column_geometry": 0,
+          "exact_literal_account_and_role": 42,
+          "wrong_numeric_literal": 0,
+          "complete_annotated_amount_rows": 21,
+          "annotated_rows_with_numeric_content": 21
+        },
+        "source_gate": {
+          "non_account_rows": 2,
+          "scoped_numeric_candidates": 42,
+          "original_word_clip_exact": 42,
+          "frame_correct_word_exact": 42,
+          "frame_correct_span_exact": 42,
+          "glyph_exact": 42,
+          "rotation": 0,
+          "layout_roles_bound": true,
+          "canonical_admissions": 0
+        },
+        "runtime_s": 0.29074,
+        "process_peak_rss_kib_linux": 50088
+      }
+    },
+    "man-unaudit.pdf-19": {
+      "source_sha256": "9ea76eacd67f5ab7640be5eb2d0035f48efa3e81b47785596d44fffdc4a0ab98",
+      "physical_page": 19,
+      "statement": "income_expenditure",
+      "extractor_sha256": "73375294c7833084b8475c5090b9b543bd191343717da062afcc84e6612697d1",
+      "gold_sha256": "b4c169f6a3c2e23c81936350fe7e57ecbd17b025274ab99ce75486d811c0fcd3",
+      "currency_required": {
+        "strict": {
+          "exact": 0,
+          "predictions": 0,
+          "references": 34,
+          "precision": null,
+          "recall": 0.0,
+          "f1": 0.0
+        },
+        "exact_literal_with_row_and_role": {
+          "exact": 0,
+          "predictions": 0,
+          "references": 34,
+          "precision": null,
+          "recall": 0.0,
+          "f1": 0.0
+        },
+        "known_currency_fields": {
+          "exact": 0,
+          "predictions": 0,
+          "references": 0,
+          "precision": null,
+          "recall": null,
+          "f1": null
+        },
+        "counts": {
+          "blank_gold_cells": 0,
+          "numeric_abstentions": 34,
+          "correct_blank_withholding": 0,
+          "complete_annotated_amount_rows": 0,
+          "annotated_rows_with_numeric_content": 17
+        },
+        "source_gate": {
+          "scope_unavailable": "table/header ownership"
+        },
+        "runtime_s": 0.07732,
+        "process_peak_rss_kib_linux": 45864
+      },
+      "allow_literal_only": {
+        "strict": {
+          "exact": 30,
+          "predictions": 30,
+          "references": 34,
+          "precision": 1.0,
+          "recall": 0.8823529411764706,
+          "f1": 0.9375
+        },
+        "exact_literal_with_row_and_role": {
+          "exact": 30,
+          "predictions": 30,
+          "references": 34,
+          "precision": 1.0,
+          "recall": 0.8823529411764706,
+          "f1": 0.9375
+        },
+        "known_currency_fields": {
+          "exact": 0,
+          "predictions": 0,
+          "references": 0,
+          "precision": null,
+          "recall": null,
+          "f1": null
+        },
+        "counts": {
+          "wrong_source_or_revision": 0,
+          "unsupported_assertions": 0,
+          "blank_gold_cells": 0,
+          "wrong_currency_qualifier": 0,
+          "wrong_accounting_scope": 0,
+          "wrong_row_or_column_geometry": 0,
+          "exact_literal_account_and_role": 30,
+          "wrong_numeric_literal": 0,
+          "numeric_abstentions": 4,
+          "correct_blank_withholding": 0,
+          "complete_annotated_amount_rows": 15,
+          "annotated_rows_with_numeric_content": 17
+        },
+        "source_gate": {
+          "non_account_rows": 3,
+          "scoped_numeric_candidates": 30,
+          "original_word_clip_exact": 30,
+          "frame_correct_word_exact": 30,
+          "frame_correct_span_exact": 30,
+          "glyph_exact": 30,
+          "rotation": 0,
+          "layout_roles_bound": true,
+          "canonical_admissions": 0
+        },
+        "runtime_s": 0.18905,
+        "process_peak_rss_kib_linux": 47144
+      }
+    },
+    "naga.pdf-11": {
+      "source_sha256": "6e35cfe9f9dede1d1db76468b9382cd539e4ca41266213a6120a63528f34adf6",
+      "physical_page": 11,
+      "statement": "balance_sheet",
+      "extractor_sha256": "73375294c7833084b8475c5090b9b543bd191343717da062afcc84e6612697d1",
+      "gold_sha256": "13d14a90e2d896056b630314d1ee8419236a561d26ba51a3d550623d8107a8a5",
+      "currency_required": {
+        "strict": {
+          "exact": 51,
+          "predictions": 52,
+          "references": 52,
+          "precision": 0.9807692307692307,
+          "recall": 0.9807692307692307,
+          "f1": 0.9807692307692307
+        },
+        "exact_literal_with_row_and_role": {
+          "exact": 51,
+          "predictions": 52,
+          "references": 52,
+          "precision": 0.9807692307692307,
+          "recall": 0.9807692307692307,
+          "f1": 0.9807692307692307
+        },
+        "known_currency_fields": {
+          "exact": 51,
+          "predictions": 52,
+          "references": 52,
+          "precision": 0.9807692307692307,
+          "recall": 0.9807692307692307,
+          "f1": 0.9807692307692307
+        },
+        "counts": {
+          "wrong_source_or_revision": 0,
+          "unsupported_assertions": 0,
+          "blank_gold_cells": 0,
+          "wrong_currency_qualifier": 0,
+          "wrong_accounting_scope": 0,
+          "geometry_gold_missing": 52,
+          "exact_literal_account_and_role": 51,
+          "wrong_numeric_literal": 1,
+          "complete_annotated_amount_rows": 25,
+          "annotated_rows_with_numeric_content": 26
+        },
+        "source_gate": {
+          "non_account_rows": 1,
+          "scoped_numeric_candidates": 52,
+          "original_word_clip_exact": 0,
+          "frame_correct_word_exact": 52,
+          "frame_correct_span_exact": 52,
+          "glyph_exact": 52,
+          "rotation": 90,
+          "layout_roles_bound": true,
+          "canonical_admissions": 0
+        },
+        "runtime_s": 0.36148,
+        "process_peak_rss_kib_linux": 45992
+      },
+      "allow_literal_only": {
+        "strict": {
+          "exact": 51,
+          "predictions": 52,
+          "references": 52,
+          "precision": 0.9807692307692307,
+          "recall": 0.9807692307692307,
+          "f1": 0.9807692307692307
+        },
+        "exact_literal_with_row_and_role": {
+          "exact": 51,
+          "predictions": 52,
+          "references": 52,
+          "precision": 0.9807692307692307,
+          "recall": 0.9807692307692307,
+          "f1": 0.9807692307692307
+        },
+        "known_currency_fields": {
+          "exact": 51,
+          "predictions": 52,
+          "references": 52,
+          "precision": 0.9807692307692307,
+          "recall": 0.9807692307692307,
+          "f1": 0.9807692307692307
+        },
+        "counts": {
+          "wrong_source_or_revision": 0,
+          "unsupported_assertions": 0,
+          "blank_gold_cells": 0,
+          "wrong_currency_qualifier": 0,
+          "wrong_accounting_scope": 0,
+          "geometry_gold_missing": 52,
+          "exact_literal_account_and_role": 51,
+          "wrong_numeric_literal": 1,
+          "complete_annotated_amount_rows": 25,
+          "annotated_rows_with_numeric_content": 26
+        },
+        "source_gate": {
+          "non_account_rows": 1,
+          "scoped_numeric_candidates": 52,
+          "original_word_clip_exact": 0,
+          "frame_correct_word_exact": 52,
+          "frame_correct_span_exact": 52,
+          "glyph_exact": 52,
+          "rotation": 90,
+          "layout_roles_bound": true,
+          "canonical_admissions": 0
+        },
+        "runtime_s": 0.35992,
+        "process_peak_rss_kib_linux": 46248
+      }
+    },
+    "naga.pdf-12": {
+      "source_sha256": "6e35cfe9f9dede1d1db76468b9382cd539e4ca41266213a6120a63528f34adf6",
+      "physical_page": 12,
+      "statement": "balance_sheet",
+      "extractor_sha256": "73375294c7833084b8475c5090b9b543bd191343717da062afcc84e6612697d1",
+      "gold_sha256": "32a775f50bfac779e56d395c17b292065bcfb9756c52efcdb454c84442f5364a",
+      "currency_required": {
+        "strict": {
+          "exact": 0,
+          "predictions": 0,
+          "references": 44,
+          "precision": null,
+          "recall": 0.0,
+          "f1": 0.0
+        },
+        "exact_literal_with_row_and_role": {
+          "exact": 0,
+          "predictions": 0,
+          "references": 44,
+          "precision": null,
+          "recall": 0.0,
+          "f1": 0.0
+        },
+        "known_currency_fields": {
+          "exact": 0,
+          "predictions": 0,
+          "references": 0,
+          "precision": null,
+          "recall": null,
+          "f1": null
+        },
+        "counts": {
+          "blank_gold_cells": 0,
+          "numeric_abstentions": 44,
+          "correct_blank_withholding": 0,
+          "complete_annotated_amount_rows": 0,
+          "annotated_rows_with_numeric_content": 22
+        },
+        "source_gate": {
+          "scope_unavailable": "table/header ownership"
+        },
+        "runtime_s": 0.18618,
+        "process_peak_rss_kib_linux": 44592
+      },
+      "allow_literal_only": {
+        "strict": {
+          "exact": 0,
+          "predictions": 0,
+          "references": 44,
+          "precision": null,
+          "recall": 0.0,
+          "f1": 0.0
+        },
+        "exact_literal_with_row_and_role": {
+          "exact": 0,
+          "predictions": 0,
+          "references": 44,
+          "precision": null,
+          "recall": 0.0,
+          "f1": 0.0
+        },
+        "known_currency_fields": {
+          "exact": 0,
+          "predictions": 0,
+          "references": 0,
+          "precision": null,
+          "recall": null,
+          "f1": null
+        },
+        "counts": {
+          "blank_gold_cells": 0,
+          "numeric_abstentions": 44,
+          "correct_blank_withholding": 0,
+          "complete_annotated_amount_rows": 0,
+          "annotated_rows_with_numeric_content": 22
+        },
+        "source_gate": {
+          "scope_unavailable": "table/header ownership"
+        },
+        "runtime_s": 0.17569,
+        "process_peak_rss_kib_linux": 44848
+      }
+    }
+  }
+}
