@@ -29,6 +29,19 @@ _LEFT_CODE = re.compile(r"(?<!\w)[A-Z]{3}$")
 _RIGHT_CODE = re.compile(r"^[A-Z]{3}(?!\w)")
 _HORIZONTAL = " \t\u00a0\u202f"
 
+# A suffix that may scale a number is a deny signal only. Lexically block
+# common scales without interpreting their value, currency or abbreviations.
+_SCALE_HSPACE = r"[^\S\r\n\v\f\x85\u2028\u2029]*"
+_RIGHT_SCALE = re.compile(
+    rf"{_SCALE_HSPACE}(?:(?:\r\n|[\r\n\u2028]){_SCALE_HSPACE})?"
+    rf"(?:[-‐‑–]{_SCALE_HSPACE})?"
+    r"(?:thousands?|lakhs?|lacs?|lakshs?|crores?|millions?|billions?|"
+    r"k|l|crs?|m|mn|mln|mm|b|bn|bln|"
+    r"ஆயிரம்|லட்சம்|இலட்சம்|லக்க்ஷம்|கோடி|கோடிகள்|மில்லியன்|பில்லியன்)"
+    r"(?![\w\u0bbe-\u0bcd])",
+    re.IGNORECASE,
+)
+
 
 def _complete_token(text, start, end):
     """Check the existing physical page offsets without repairing the quote."""
@@ -50,7 +63,8 @@ def _complete_token(text, start, end):
             or unicodedata.category(prior or " ") == "Sc"
             or unicodedata.category(following or " ") == "Sc"
             or _LEFT_CODE.search(left)
-            or _RIGHT_CODE.match(right)):
+            or _RIGHT_CODE.match(right)
+            or _RIGHT_SCALE.match(text, end, end + 32)):
         return False
     return True
 

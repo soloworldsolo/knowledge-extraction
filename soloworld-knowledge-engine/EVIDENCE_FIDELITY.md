@@ -71,3 +71,28 @@ The old quote, canonical offsets and unresolved review state are retained.
 Mac validation after the correction: 56 focused passed; full suite 126 passed,
 1 existing optional LangExtract skip. Standalone amounts, sentence punctuation,
 the default-off path and the existing approval/rejection checks remain covered.
+
+## SK-018 release review: monetary scale suffixes
+
+A standalone-looking model quote can omit a multiplier printed right after it:
+for example, INR 42 is an exact substring of INR 42 lakh but is not the complete
+numeric token. On the pre-fix PR #3 head, the focused suite reproduced 24 unsafe
+normalizations (64 passed, 24 failed), including omitted written and abbreviated
+scales, an inner typed amount, Unicode spacing, Tamil scales and one line wrap.
+Already rejected complete unsupported expressions and compact suffixes continued
+to abstain.
+
+The opt-in numeric guard now recognizes known scale tokens only as a reason to
+withhold normalization, using the exact canonical offset and bounded following
+context. It does not calculate multipliers, identify field ownership, repair a
+quote, or promote an observation. The original source quotation and offsets
+stay unchanged. A single possible line wrap can cause conservative abstention;
+a paragraph break does not transfer a suffix. The finite scale vocabulary is
+not a general parser for financial language and may abstain on an ambiguous
+single-letter suffix. The default-off worker path is unchanged.
+
+Final model-free Mac validation (Python 3.13.13, existing pinned LangExtract
+1.7.2 and pytest 9.1.1): 90 focused tests passed, 236 full-suite tests passed
+with no skips and one existing grpc deprecation warning. New worker controls
+verify that the guarded truncated amount cannot be approved, while default-off
+behavior is unchanged. No live inference, scoring changes, or deployment.
