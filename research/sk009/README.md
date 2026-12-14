@@ -1,0 +1,17 @@
+# SK-009 · Native municipal continuation and financial result scope
+
+**Not qualified.** The frozen native candidate recovered a disclosed continuation, but **added no exact matches on the fresh independent panel**. The baseline and candidate both matched 16/16 emitted fields, 16/138 visual references (11.59% recall; 20.78% F1), and 8/69 complete two-period amount rows. No source/revision or fund/period errors among emitted fields; none of the 14 continuation or 20 summary references matched. Do not interpret high precision on a small emitted subset as qualification.
+
+| Official PDF and physical pages | References | Strict exact SK-008 → SK-009 | Interpretation |
+| --- | ---: | ---: | --- |
+| [Panruti FY23–24](https://www.tnurbantree.tn.gov.in/panruti/wp-content/uploads/sites/132/2024/09/REVENUE-FUND-1.pdf), pp1–3 | 76 | 0 → 0 | Printed candidate continuation p2, but preceding role headers did not pass native binding. |
+| [Kulithalai FY23–24](https://www.tnurbantree.tn.gov.in/kulithalai/wp-content/uploads/sites/98/2025/09/RF-2023-2024.pdf), pp27–28 | 40 | 0 → 0 | Invisible text over raster, with no eligible native table geometry; visual continuation is not a native receipt. |
+| [Tiruvarur FY24–25](https://www.tnurbantree.tn.gov.in/thiruvarur/wp-content/uploads/sites/69/2025/04/ie-ws-abs-24-25.pdf), pp1–2 | 22 | 16 → 16 | Eight detail pairs pass; three summary pairs missed; footer-only p2 is a negative. |
+
+The 138-field task includes 40 Kulithalai visual references without usable native table evidence. The native-available diagnostic is 16/98 (16.33% recall), still well short of qualification. All 138 fresh numeric references had known printed currency in their directly printed or independently reviewed continuation context. Unknown currency remains null and is **not rated on this fresh panel**. No new budget accuracy is claimed: budget/actual requires a distinct role schema. No holds removed from the selected denominators. Complete rows refer to the two-period amount pair, not an entire financial statement.
+
+On disclosed Nagapattinam p12, exact native evidence recovered all 44 previously withheld continuation amounts, conditional on observed statement, pagination, role geometry and account-boundary checks. In the frozen summary extension, two disclosed result values were additionally admitted; generic totals without independently established section scope remained withheld. These diagnostics are not independent qualification and do not replace the frozen SK-008 blind or source-adjudicated results.
+
+See the [native municipal investigation](MUNICIPAL.md), [frozen inputs and scorer](FREEZE.sha256), [Panruti](pan-aggregate.json), [Kulithalai](kul-aggregate.json) and [Tiruvarur](thiru-aggregate.json) aggregate artifacts, and the [RAGPipeline SK-009 checkpoint](https://github.com/soloworldsolo/ragpipeline/tree/research/sk009-financial-evidence-v1/research/sk009) for geometry and OCR safety. Native-only receipts are not canonical RAG evidence; do not export them as such or feed them directly into production KE. Procurement remains blocked on an exact public record-bearing response; no expired route retried and no adapter invented.
+
+Both mains and eligibility unchanged. No LLM, OCR, Docling, installs, deployment, cross-document reconciliation or automatic approvals. Frozen historical judgment baseline stays 199 strict / 228 whitespace-equivalent. Stop for review.
