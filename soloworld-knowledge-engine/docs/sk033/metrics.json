@@ -1,0 +1,156 @@
+{
+  "expansion": {
+    "j": {
+      "by_depth": [
+        {
+          "depth": 1,
+          "supported": 5,
+          "unsupported": 0,
+          "missed": 0
+        },
+        {
+          "depth": 2,
+          "supported": 6,
+          "unsupported": 0,
+          "missed": 0
+        },
+        {
+          "depth": 3,
+          "supported": 3,
+          "unsupported": 0,
+          "missed": 0
+        },
+        {
+          "depth": 4,
+          "supported": 3,
+          "unsupported": 0,
+          "missed": 0
+        }
+      ],
+      "blocked": {
+        "unapproved_transition": 1,
+        "missing_evidence": 1
+      },
+      "duplicate_conclusions": 1,
+      "complete_paths": 18,
+      "unique_conclusions": 17,
+      "path_evidence_counts": [
+        1,
+        9
+      ]
+    },
+    "t": {
+      "by_depth": [
+        {
+          "depth": 1,
+          "supported": 3,
+          "unsupported": 0,
+          "missed": 0
+        },
+        {
+          "depth": 2,
+          "supported": 7,
+          "unsupported": 0,
+          "missed": 0
+        },
+        {
+          "depth": 3,
+          "supported": 3,
+          "unsupported": 0,
+          "missed": 0
+        },
+        {
+          "depth": 4,
+          "supported": 0,
+          "unsupported": 0,
+          "missed": 0
+        }
+      ],
+      "blocked": {},
+      "duplicate_conclusions": 0,
+      "complete_paths": 13,
+      "unique_conclusions": 13,
+      "path_evidence_counts": [
+        2,
+        4
+      ]
+    }
+  },
+  "searches": {
+    "pronouncement": "exact_witness",
+    "trial exhibit": "exact_witness",
+    "go_292": "exact_witness",
+    "go_43": "exact_witness",
+    "go_62": "exact_witness",
+    "CNR": "withheld_no_unique_witness",
+    "memo original": "missing_original",
+    "GO original": "missing_original"
+  },
+  "conflicts": [
+    {
+      "pair": [
+        "formA",
+        "formB"
+      ],
+      "result": "possible_same_origin_conflict"
+    },
+    {
+      "pair": [
+        "formA",
+        "sentence"
+      ],
+      "result": "different_subject_or_predicate"
+    },
+    {
+      "pair": [
+        "tip_trial",
+        "tip_appeal"
+      ],
+      "result": "possible_same_origin_conflict"
+    },
+    {
+      "pair": [
+        "fir_time",
+        "fir_after"
+      ],
+      "result": "different_subject_or_predicate"
+    },
+    {
+      "pair": [
+        "fir_time",
+        "memo"
+      ],
+      "result": "different_subject_or_predicate"
+    },
+    {
+      "pair": [
+        "convicted",
+        "acquitted"
+      ],
+      "result": "different_stage_scope_or_period"
+    },
+    {
+      "pair": [
+        "city",
+        "village"
+      ],
+      "result": "different_stage_scope_or_period"
+    },
+    {
+      "pair": [
+        "formA",
+        "ap_recital"
+      ],
+      "result": "different_subject_or_predicate"
+    }
+  ],
+  "exact_source_checks": 60,
+  "independent_same_proposition_confirmations": 0,
+  "reasoning_ms": 1.5374170034192502,
+  "historical_strict": 199,
+  "resources": {
+    "supervised_seconds": 0.1457226670027012,
+    "peak_sampled_rss_bytes": 51331072,
+    "swapouts_delta": 0
+  }
+}
