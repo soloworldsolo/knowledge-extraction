@@ -1,0 +1,466 @@
+{
+  "disclosed": {
+    "rows": [
+      {
+        "arm": "B_saved",
+        "trigger": {
+          "correct": 24,
+          "pred": 30,
+          "gold": 24,
+          "precision": 0.8,
+          "recall": 1
+        },
+        "whole": {
+          "correct": 4,
+          "pred": 30,
+          "gold": 24,
+          "precision": 0.13333333333333333,
+          "recall": 0.16666666666666666
+        },
+        "unresolved_status": 0,
+        "status_confusion": {
+          "('quoted_directed', 'quoted_recounted')": 1,
+          "('quoted_reported', 'recounted')": 1,
+          "('recounted', 'decided')": 1,
+          "('reported', 'recounted')": 1
+        },
+        "unsafe_status_flips": 2,
+        "negated": {
+          "correct": 1,
+          "pred": 6,
+          "gold": 1,
+          "precision": 0.16666666666666666,
+          "recall": 1
+        },
+        "negation_unresolved": 0,
+        "actor": {
+          "e2e": {
+            "correct": 4,
+            "pred": 9,
+            "gold": 8,
+            "precision": 0.4444444444444444,
+            "recall": 0.5
+          },
+          "aligned_exact": 19,
+          "wrong_or_unsupported": 3,
+          "withheld": 2
+        },
+        "object": {
+          "e2e": {
+            "correct": 10,
+            "pred": 16,
+            "gold": 22,
+            "precision": 0.625,
+            "recall": 0.45454545454545453
+          },
+          "aligned_exact": 12,
+          "wrong_or_unsupported": 6,
+          "withheld": 6
+        },
+        "date": {
+          "e2e": {
+            "correct": 4,
+            "pred": 6,
+            "gold": 4,
+            "precision": 0.6666666666666666,
+            "recall": 1
+          },
+          "aligned_exact": 23,
+          "wrong_or_unsupported": 1,
+          "withheld": 0
+        },
+        "speaker": {
+          "e2e": {
+            "correct": 1,
+            "pred": 4,
+            "gold": 3,
+            "precision": 0.25,
+            "recall": 0.3333333333333333
+          },
+          "aligned_exact": 20,
+          "wrong_or_unsupported": 2,
+          "withheld": 2
+        },
+        "negation": {
+          "e2e": {
+            "correct": 19,
+            "pred": 30,
+            "gold": 24,
+            "precision": 0.6333333333333333,
+            "recall": 0.7916666666666666
+          },
+          "aligned_exact": 19,
+          "wrong_or_unsupported": 5,
+          "withheld": 0
+        },
+        "status": {
+          "e2e": {
+            "correct": 20,
+            "pred": 30,
+            "gold": 24,
+            "precision": 0.6666666666666666,
+            "recall": 0.8333333333333334
+          },
+          "aligned_exact": 20,
+          "wrong_or_unsupported": 4,
+          "withheld": 0
+        },
+        "errors": {},
+        "ms": 2.1057929916423745
+      },
+      {
+        "arm": "C_grammar",
+        "trigger": {
+          "correct": 24,
+          "pred": 30,
+          "gold": 24,
+          "precision": 0.8,
+          "recall": 1
+        },
+        "whole": {
+          "correct": 10,
+          "pred": 30,
+          "gold": 24,
+          "precision": 0.3333333333333333,
+          "recall": 0.4166666666666667
+        },
+        "unresolved_status": 2,
+        "status_confusion": {
+          "('quoted_directed', 'quoted_recounted')": 1,
+          "('decided', 'unresolved')": 1,
+          "('quoted_reported', 'reported')": 1,
+          "('recounted', 'unresolved')": 1
+        },
+        "unsafe_status_flips": 0,
+        "negated": {
+          "correct": 1,
+          "pred": 1,
+          "gold": 1,
+          "precision": 1,
+          "recall": 1
+        },
+        "negation_unresolved": 0,
+        "actor": {
+          "e2e": {
+            "correct": 7,
+            "pred": 7,
+            "gold": 8,
+            "precision": 1,
+            "recall": 0.875
+          },
+          "aligned_exact": 23,
+          "wrong_or_unsupported": 0,
+          "withheld": 1
+        },
+        "object": {
+          "e2e": {
+            "correct": 11,
+            "pred": 19,
+            "gold": 22,
+            "precision": 0.5789473684210527,
+            "recall": 0.5
+          },
+          "aligned_exact": 13,
+          "wrong_or_unsupported": 8,
+          "withheld": 3
+        },
+        "date": {
+          "e2e": {
+            "correct": 3,
+            "pred": 3,
+            "gold": 4,
+            "precision": 1,
+            "recall": 0.75
+          },
+          "aligned_exact": 23,
+          "wrong_or_unsupported": 0,
+          "withheld": 1
+        },
+        "speaker": {
+          "e2e": {
+            "correct": 1,
+            "pred": 1,
+            "gold": 3,
+            "precision": 1,
+            "recall": 0.3333333333333333
+          },
+          "aligned_exact": 22,
+          "wrong_or_unsupported": 0,
+          "withheld": 2
+        },
+        "negation": {
+          "e2e": {
+            "correct": 24,
+            "pred": 30,
+            "gold": 24,
+            "precision": 0.8,
+            "recall": 1
+          },
+          "aligned_exact": 24,
+          "wrong_or_unsupported": 0,
+          "withheld": 0
+        },
+        "status": {
+          "e2e": {
+            "correct": 20,
+            "pred": 28,
+            "gold": 24,
+            "precision": 0.7142857142857143,
+            "recall": 0.8333333333333334
+          },
+          "aligned_exact": 20,
+          "wrong_or_unsupported": 2,
+          "withheld": 2
+        },
+        "errors": {},
+        "ms": 40.826833006576635
+      },
+      {
+        "linked": 5,
+        "linked_matched": 5,
+        "full_proposition": 5,
+        "explicit_speaker": 0
+      },
+      {
+        "titles": {
+          "correct": 12,
+          "pred": 20,
+          "gold": 24,
+          "precision": 0.6,
+          "recall": 0.5
+        },
+        "nonexact_overlap": 6,
+        "ms": 40.45395800494589,
+        "errors": []
+      }
+    ],
+    "resources": {
+      "wall_seconds": 0.7759027910069562,
+      "peak_sampled_rss_bytes": 181518336,
+      "swapouts_delta": 0
+    }
+  },
+  "fresh": {
+    "rows": [
+      {
+        "arm": "B_fresh",
+        "trigger": {
+          "correct": 13,
+          "pred": 13,
+          "gold": 15,
+          "precision": 1,
+          "recall": 0.8666666666666667
+        },
+        "whole": {
+          "correct": 2,
+          "pred": 13,
+          "gold": 15,
+          "precision": 0.15384615384615385,
+          "recall": 0.13333333333333333
+        },
+        "unresolved_status": 0,
+        "status_confusion": {
+          "('recounted', 'decided')": 1
+        },
+        "unsafe_status_flips": 0,
+        "negated": {
+          "correct": 0,
+          "pred": 1,
+          "gold": 0,
+          "precision": 0,
+          "recall": null
+        },
+        "negation_unresolved": 0,
+        "actor": {
+          "e2e": {
+            "correct": 4,
+            "pred": 6,
+            "gold": 8,
+            "precision": 0.6666666666666666,
+            "recall": 0.5
+          },
+          "aligned_exact": 10,
+          "wrong_or_unsupported": 2,
+          "withheld": 1
+        },
+        "object": {
+          "e2e": {
+            "correct": 5,
+            "pred": 10,
+            "gold": 15,
+            "precision": 0.5,
+            "recall": 0.3333333333333333
+          },
+          "aligned_exact": 5,
+          "wrong_or_unsupported": 5,
+          "withheld": 3
+        },
+        "date": {
+          "e2e": {
+            "correct": 3,
+            "pred": 5,
+            "gold": 3,
+            "precision": 0.6,
+            "recall": 1
+          },
+          "aligned_exact": 11,
+          "wrong_or_unsupported": 2,
+          "withheld": 0
+        },
+        "speaker": {
+          "e2e": {
+            "correct": 0,
+            "pred": 0,
+            "gold": 1,
+            "precision": null,
+            "recall": 0
+          },
+          "aligned_exact": 13,
+          "wrong_or_unsupported": 0,
+          "withheld": 0
+        },
+        "negation": {
+          "e2e": {
+            "correct": 12,
+            "pred": 13,
+            "gold": 15,
+            "precision": 0.9230769230769231,
+            "recall": 0.8
+          },
+          "aligned_exact": 12,
+          "wrong_or_unsupported": 1,
+          "withheld": 0
+        },
+        "status": {
+          "e2e": {
+            "correct": 12,
+            "pred": 13,
+            "gold": 15,
+            "precision": 0.9230769230769231,
+            "recall": 0.8
+          },
+          "aligned_exact": 12,
+          "wrong_or_unsupported": 1,
+          "withheld": 0
+        },
+        "errors": {},
+        "ms": 1.1357089970260859
+      },
+      {
+        "arm": "C_grammar",
+        "trigger": {
+          "correct": 13,
+          "pred": 13,
+          "gold": 15,
+          "precision": 1,
+          "recall": 0.8666666666666667
+        },
+        "whole": {
+          "correct": 6,
+          "pred": 13,
+          "gold": 15,
+          "precision": 0.46153846153846156,
+          "recall": 0.4
+        },
+        "unresolved_status": 1,
+        "status_confusion": {
+          "('recounted', 'unresolved')": 1
+        },
+        "unsafe_status_flips": 0,
+        "negated": {
+          "correct": 0,
+          "pred": 0,
+          "gold": 0,
+          "precision": null,
+          "recall": null
+        },
+        "negation_unresolved": 0,
+        "actor": {
+          "e2e": {
+            "correct": 4,
+            "pred": 6,
+            "gold": 8,
+            "precision": 0.6666666666666666,
+            "recall": 0.5
+          },
+          "aligned_exact": 10,
+          "wrong_or_unsupported": 2,
+          "withheld": 1
+        },
+        "object": {
+          "e2e": {
+            "correct": 8,
+            "pred": 11,
+            "gold": 15,
+            "precision": 0.7272727272727273,
+            "recall": 0.5333333333333333
+          },
+          "aligned_exact": 8,
+          "wrong_or_unsupported": 3,
+          "withheld": 2
+        },
+        "date": {
+          "e2e": {
+            "correct": 1,
+            "pred": 1,
+            "gold": 3,
+            "precision": 1,
+            "recall": 0.3333333333333333
+          },
+          "aligned_exact": 11,
+          "wrong_or_unsupported": 0,
+          "withheld": 2
+        },
+        "speaker": {
+          "e2e": {
+            "correct": 0,
+            "pred": 0,
+            "gold": 1,
+            "precision": null,
+            "recall": 0
+          },
+          "aligned_exact": 13,
+          "wrong_or_unsupported": 0,
+          "withheld": 0
+        },
+        "negation": {
+          "e2e": {
+            "correct": 13,
+            "pred": 13,
+            "gold": 15,
+            "precision": 1,
+            "recall": 0.8666666666666667
+          },
+          "aligned_exact": 13,
+          "wrong_or_unsupported": 0,
+          "withheld": 0
+        },
+        "status": {
+          "e2e": {
+            "correct": 12,
+            "pred": 12,
+            "gold": 15,
+            "precision": 1,
+            "recall": 0.8
+          },
+          "aligned_exact": 12,
+          "wrong_or_unsupported": 0,
+          "withheld": 1
+        },
+        "errors": {},
+        "ms": 17.263331996218767
+      },
+      {
+        "linked": 0,
+        "linked_matched": 0,
+        "full_proposition": 0,
+        "explicit_speaker": 0
+      }
+    ],
+    "resources": {
+      "wall_seconds": 0.5614635000019916,
+      "peak_sampled_rss_bytes": 171819008,
+      "swapouts_delta": 0
+    }
+  }
+}
