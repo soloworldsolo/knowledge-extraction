@@ -35,6 +35,13 @@ def main(argv: list[str] | None = None) -> int:
                                  help="Ollama inference origin; set explicitly for disposable evaluation")
             command.add_argument("--timeout", type=int, default=600 if name == "smoke" else 300)
 
+    discover = sub.add_parser("discover", help="Explicit provisional atomic discovery, without inference")
+    discover.add_argument("--document-id", required=True)
+    discover.add_argument("--revision-id", required=True)
+    discover.add_argument("--output", type=Path, required=True)
+    discover.add_argument("--receipts", type=Path)
+    discover.add_argument("--receipts-sha256")
+
     args = parser.parse_args(argv)
     try:
         client = EvidenceClient(args.evidence_origin, os.getenv("RAG_EVIDENCE_API_KEY"))
@@ -44,6 +51,23 @@ def main(argv: list[str] | None = None) -> int:
         if args.command == "search":
             print(json.dumps(client.search(args.document_id, args.revision_id, args.query, args.top_k),
                              ensure_ascii=False, indent=2))
+            return 0
+        if args.command == "discover":
+            from knowledge_engine.atomic_discovery import (discover, read_receipts, write_discovery)
+
+            if bool(args.receipts) != bool(args.receipts_sha256):
+                raise EvidenceError("Supply both --receipts and --receipts-sha256 or neither")
+            manifest = ingest_revision(client, args.document_id, args.revision_id, args.output)
+            pages = load_pages(args.output, manifest)
+            receipts = read_receipts(args.receipts, args.receipts_sha256, manifest) if args.receipts else ()
+            result = discover(manifest, pages, receipts)
+            result["receipt_sha256"] = args.receipts_sha256
+            write_discovery(args.output, result)
+            print(json.dumps({"pages_admitted": result["pages_admitted"],
+                              "pages_withheld": result["pages_withheld"],
+                              "discovery": len(result["discovery"]),
+                              "priority_review": len(result["priority_review_ids"]),
+                              "receipt_rejections": result["receipt_rejections"]}))
             return 0
         model_url = None
         if args.command != "ingest":

@@ -1,0 +1,132 @@
+import hashlib
+import json
+
+import pytest
+
+from knowledge_engine import cli
+from knowledge_engine.atomic_discovery import RECEIPT_VERSION, discover, read_receipts
+from knowledge_engine.evidence_client import EvidenceError
+
+
+def sha(text):
+    return hashlib.sha256(text.encode()).hexdigest()
+
+
+def inputs(*pages):
+    manifest = {key: sha(key) for key in ("document_id", "revision_id", "source_sha256", "snapshot_sha256")}
+    return {**manifest, "page_count": len(pages)}, [
+        {"document_id": manifest["document_id"], "revision_id": manifest["revision_id"],
+         "physical_page": number, "text_sha256": sha(text), "text": text, "geometry": None,
+         "extraction_status": status}
+        for number, (text, status) in enumerate(pages, 1)]
+
+
+def receipt(page, text, method, category, **extras):
+    a = page["text"].index(text)
+    return {"method": method, "category": category, "physical_page": page["physical_page"],
+            "text_sha256": page["text_sha256"], "char_start": a, "char_end": a + len(text),
+            "literal": text, **extras}
+
+
+def test_broad_discovery_and_distinct_priority_in_existing_command(tmp_path, monkeypatch):
+    m, p = inputs(("⚖️ Crime No. 89 of 2020. நீதிபதி. Alice Stone ordered a retrial. Bob Li appeared.",
+                    "extracted_unverified"),
+                    ("Crime No. 777 of 2024. Not eligible.", "partial"), ("", "empty"))
+    rows = [receipt(p[0], "Alice Stone", "opennyai", "person"),
+            receipt(p[0], "Alice Stone", "gliner", "person", confidence=.60),
+            receipt(p[0], "Bob Li", "opennyai", "person"),
+            receipt(p[0], "ordered", "grammar", "event_trigger"),
+            receipt(p[1], "Crime No. 777 of 2024", "historical", "fir_crime")]
+    rows.extend(rows[:2])
+    packet = tmp_path / "receipts.json"
+    raw = json.dumps({"version": RECEIPT_VERSION,
+                      "binding": {key: val for key, val in m.items() if key != "page_count"}, "receipts": rows})
+    packet.write_text(raw)
+    packet.chmod(0o600)
+
+    class Client:
+        def __init__(self, *args):
+            pass
+        def read(self, doc, rev):
+            assert (doc, rev) == (m["document_id"], m["revision_id"])
+            return m, p
+
+    def no_model(*args, **kwargs):
+        pytest.fail("inference invoked by discover")
+    monkeypatch.setattr(cli, "EvidenceClient", Client)
+    monkeypatch.setattr(cli, "run_pass_a", no_model)
+    monkeypatch.setattr(cli, "run_pass_b", no_model)
+    out = tmp_path / "new_output"
+    assert cli.main(["discover", "--document-id", m["document_id"], "--revision-id", m["revision_id"],
+                    "--output", str(out), "--receipts", str(packet), "--receipts-sha256", sha(raw)]) == 0
+    artifact = out / "atomic_discovery.json"
+    result = json.loads(artifact.read_text())
+    assert artifact.stat().st_mode & 0o777 == 0o600
+    assert result["pages_admitted"] == 1
+    assert result["pages_withheld"] == {"partial": 1, "empty": 1}
+    assert result["receipt_rejections"] == {"page_unavailable": 1}
+    found = {row["literal"]: row for row in result["discovery"]}
+    assert found["Alice Stone"]["id"] in result["priority_review_ids"]
+    assert found["Bob Li"]["id"] not in result["priority_review_ids"]
+    assert found["ordered"]["category"] == "event_trigger"
+    assert found["ordered"]["id"] not in result["priority_review_ids"]
+    assert found["Crime No. 89 of 2020"]["category"] == "fir_crime"
+    assert all(not r["eligible_for_consolidation"] and not r["approved"]
+               and not r["context_binding"] for r in result["discovery"])
+    assert not (out / "knowledge_candidates.json").exists()
+    assert all(p[0]["text"][r["char_start"]:r["char_end"]] == r["literal"] for r in found.values())
+
+
+def test_binding_and_conflicts_are_fail_closed():
+    m, p = inputs(("Alice Stone. Alice Stone. Mrs. Latha Raj. INR 42 lakh.", "extracted_unverified"))
+    open_row = receipt(p[0], "Alice Stone", "opennyai", "person")
+    gliner = receipt(p[0], "Alice Stone", "gliner", "person", confidence=.99)
+    ambiguous = receipt(p[0], "Alice Stone", "gliner", "organization", confidence=.91)
+    result = discover(m, p, [open_row, gliner, ambiguous,
+                              {**open_row, "literal": "wrong"},
+                              {**open_row, "text_sha256": sha("stale")},
+                              {**open_row, "category": "judge"},
+                              {**open_row, "approved": True},
+                              receipt(p[0], "lice Stone", "opennyai", "person"),
+                              receipt(p[0], "Mrs. Latha Raj", "gliner", "person", confidence=.9),
+                              {**open_row, "char_start": 13, "char_end": 24}])
+    persons = [r for r in result["discovery"] if r["category"] == "person"]
+    assert len(persons) == 2
+    assert all(r["id"] not in result["priority_review_ids"] for r in persons)
+    assert result["receipt_rejections"] == {"source_span_unverified": 1, "page_digest_mismatch": 1,
+        "unsupported_type": 1, "invalid_receipt": 1, "incomplete_boundary": 1,
+        "unsupported_person_boundary": 1}
+    assert all(r["normalized"] is None for r in result["discovery"] if r["category"] == "money")
+    with pytest.raises(EvidenceError, match="canonical source"):
+        discover(m, [{**p[0], "revision_id": sha("other")}])
+
+
+def test_receipt_pin_and_revision_checked_before_import(tmp_path):
+    m, p = inputs(("Alice Stone.", "extracted_unverified"))
+    f = tmp_path / "receipt.json"
+    raw = json.dumps({"version": RECEIPT_VERSION, "receipts": [],
+                      "binding": {k: v for k, v in m.items() if k != "page_count"}})
+    f.write_text(raw)
+    f.chmod(0o600)
+    with pytest.raises(EvidenceError, match="digest"):
+        read_receipts(f, sha("different bytes"), m)
+    with pytest.raises(EvidenceError, match="source binding"):
+        read_receipts(f, sha(raw), {**m, "snapshot_sha256": sha("different snapshot")})
+    assert read_receipts(f, sha(raw), m) == []
+
+
+def test_incomplete_monetary_literal_is_not_priority():
+    m, p = inputs(("Bid: INR 42 million.\nFee: INR 500.\n", "extracted_unverified"))
+    result = discover(m, p)
+    hits = {r["literal"]: r for r in result["discovery"] if r["category"] == "money"}
+    assert hits["INR 42"]["id"] not in result["priority_review_ids"]
+    assert hits["INR 500"]["id"] in result["priority_review_ids"]
+    assert all(r["normalized"] is None and not r["approved"] for r in hits.values())
+
+
+def test_case_and_tender_are_discovery_only():
+    m, p = inputs(("Crl.A. No. 65 of 2023. Tender ID: 2026_MAWS_722326_3.", "extracted_unverified"))
+    result = discover(m, p)
+    assert {"case_identifier", "tender_contract"} <= {row["category"] for row in result["discovery"]}
+    assert all(r["id"] not in result["priority_review_ids"] for r in result["discovery"]
+               if r["category"] in {"case_identifier", "tender_contract"})
