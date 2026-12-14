@@ -1,0 +1,10 @@
+# SK-028 LegalSeg pilot — conditional stop
+
+The owner approved the [conditional pilot](RHETORICAL-PILOT.md). Its pre-acquisition requirement was not met: no direct publisher evidence binds the seven numeric output IDs to the exact pinned adjacent-sentence checkpoint. No classifier or support files were acquired. No model initialized, zero inference calls, zero benchmark sentences scored. The NER and designation results in [REPORT.md](REPORT.md) are unchanged.
+
+## What was corroborated
+
+- The [exact variant's pinned implementation](https://github.com/ShubhamKumarNigam/LegalSeg/blob/af1b45c52cab22a71ddea0bf13c987741b16f042/code/InLegalBERT/InLegalBERT(i-1,%20i,%20i%2B1).py) reads numeric labels as supplied in train, validation and test CSVs under the InLegalBERT data directory. The model head has seven classes; the script does not assign names to those IDs.
+- A [sibling InLegalBERT script](https://github.com/ShubhamKumarNigam/LegalSeg/blob/af1b45c52cab22a71ddea0bf13c987741b16f042/code/InLegalBERT/InLegalBert(i-1,%20label_p,%20i).py#L29-L37) and the [publisher’s RhetoricLLaMA dataset example](https://huggingface.co/datasets/L-NLProc/LegalSeg_RhetoricLLaMA_Predictions/viewer) suggest the same seven-ID convention. The sibling uses a different relative data path; the scripts do not pin CSV bytes. The [publisher’s dataset inventory](https://github.com/ShubhamKumarNigam/LegalSeg/blob/af1b45c52cab22a71ddea0bf13c987741b16f042/Data/README.md) describes a shared CSV family but does not bind an encoder to this weight. The [CSV files require gated access](https://huggingface.co/datasets/L-NLProc/LegalSeg_CSV); no access request or bypass was attempted. The [exact classifier repository’s model card](https://huggingface.co/L-NLProc/LegalSeg_InLegalBERT) does not supply an ID map.
+
+Reopen only on a publisher-supplied mapping tied to the exact checkpoint, such as a published model configuration or manifest that identifies the checkpoint and its seven output IDs. Do not infer the map from model predictions or benchmark labels. No substitute artifact is covered by the approval. The conditional run remains unexecuted, not an extraction-quality failure.
