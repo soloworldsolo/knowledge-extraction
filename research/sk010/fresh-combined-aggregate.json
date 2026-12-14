@@ -1,0 +1,622 @@
+{
+  "results": {
+    "sk008": {
+      "all": {
+        "strict": {
+          "exact": 46,
+          "predictions": 74,
+          "references": 190,
+          "precision": 0.6216216216216216,
+          "recall": 0.24210526315789474,
+          "f1": 0.3484848484848485
+        },
+        "known_currency": {
+          "exact": 46,
+          "predictions": 74,
+          "references": 82,
+          "precision": 0.6216216216216216,
+          "recall": 0.5609756097560976,
+          "f1": 0.5897435897435898
+        },
+        "unknown_currency": {
+          "exact": 0,
+          "predictions": 0,
+          "references": 108,
+          "precision": null,
+          "recall": 0.0,
+          "f1": 0.0
+        },
+        "coverage_without_currency_gate": 74,
+        "counts": {
+          "source_binding_errors": 0,
+          "unsupported_assertions": 0,
+          "blank_slots": 0,
+          "geometry_checked": 0,
+          "wrong_fund_period_or_statement": 0,
+          "wrong_currency": 28,
+          "wrong_literal": 0,
+          "folded_value_equal": 46,
+          "blank_withheld": 0,
+          "ambiguous_slots": 0,
+          "slot_abstention": 116
+        },
+        "coverage_detail": {
+          "detail": 176,
+          "local": 190,
+          "summary": 14
+        },
+        "strict_matches_detail": {
+          "detail": 46,
+          "local": 46
+        },
+        "amount_pairs": {
+          "complete_amount_pairs": 23,
+          "gold_amount_pairs": 95,
+          "seconds": 0.73417
+        }
+      },
+      "native_available": {
+        "strict": {
+          "exact": 46,
+          "predictions": 74,
+          "references": 148,
+          "precision": 0.6216216216216216,
+          "recall": 0.3108108108108108,
+          "f1": 0.4144144144144144
+        },
+        "known_currency": {
+          "exact": 46,
+          "predictions": 74,
+          "references": 82,
+          "precision": 0.6216216216216216,
+          "recall": 0.5609756097560976,
+          "f1": 0.5897435897435898
+        },
+        "unknown_currency": {
+          "exact": 0,
+          "predictions": 0,
+          "references": 66,
+          "precision": null,
+          "recall": 0.0,
+          "f1": 0.0
+        },
+        "coverage_without_currency_gate": 74,
+        "counts": {
+          "source_binding_errors": 0,
+          "unsupported_assertions": 0,
+          "blank_slots": 0,
+          "geometry_checked": 0,
+          "wrong_fund_period_or_statement": 0,
+          "wrong_currency": 28,
+          "wrong_literal": 0,
+          "folded_value_equal": 46,
+          "blank_withheld": 0,
+          "ambiguous_slots": 0,
+          "slot_abstention": 74
+        },
+        "coverage_detail": {
+          "detail": 140,
+          "local": 148,
+          "summary": 8
+        },
+        "strict_matches_detail": {
+          "detail": 46,
+          "local": 46
+        },
+        "amount_pairs": {
+          "complete_amount_pairs": 23,
+          "gold_amount_pairs": 74,
+          "seconds": 0.7231799999999999
+        }
+      },
+      "scan_only": {
+        "strict": {
+          "exact": 0,
+          "predictions": 0,
+          "references": 42,
+          "precision": null,
+          "recall": 0.0,
+          "f1": 0.0
+        },
+        "known_currency": {
+          "exact": 0,
+          "predictions": 0,
+          "references": 0,
+          "precision": null,
+          "recall": null,
+          "f1": null
+        },
+        "unknown_currency": {
+          "exact": 0,
+          "predictions": 0,
+          "references": 42,
+          "precision": null,
+          "recall": 0.0,
+          "f1": 0.0
+        },
+        "coverage_without_currency_gate": 0,
+        "counts": {
+          "blank_slots": 0,
+          "blank_withheld": 0,
+          "ambiguous_slots": 0,
+          "slot_abstention": 42
+        },
+        "coverage_detail": {
+          "detail": 36,
+          "local": 42,
+          "summary": 6
+        },
+        "strict_matches_detail": {},
+        "amount_pairs": {
+          "complete_amount_pairs": 0,
+          "gold_amount_pairs": 21,
+          "seconds": 0.01099
+        }
+      }
+    },
+    "sk009": {
+      "all": {
+        "strict": {
+          "exact": 46,
+          "predictions": 74,
+          "references": 190,
+          "precision": 0.6216216216216216,
+          "recall": 0.24210526315789474,
+          "f1": 0.3484848484848485
+        },
+        "known_currency": {
+          "exact": 46,
+          "predictions": 74,
+          "references": 82,
+          "precision": 0.6216216216216216,
+          "recall": 0.5609756097560976,
+          "f1": 0.5897435897435898
+        },
+        "unknown_currency": {
+          "exact": 0,
+          "predictions": 0,
+          "references": 108,
+          "precision": null,
+          "recall": 0.0,
+          "f1": 0.0
+        },
+        "coverage_without_currency_gate": 74,
+        "counts": {
+          "source_binding_errors": 0,
+          "unsupported_assertions": 0,
+          "blank_slots": 0,
+          "geometry_checked": 0,
+          "wrong_fund_period_or_statement": 0,
+          "wrong_currency": 28,
+          "wrong_literal": 0,
+          "folded_value_equal": 46,
+          "blank_withheld": 0,
+          "ambiguous_slots": 0,
+          "slot_abstention": 116
+        },
+        "coverage_detail": {
+          "detail": 176,
+          "local": 190,
+          "summary": 14
+        },
+        "strict_matches_detail": {
+          "detail": 46,
+          "local": 46
+        },
+        "amount_pairs": {
+          "complete_amount_pairs": 23,
+          "gold_amount_pairs": 95,
+          "seconds": 3.20065
+        }
+      },
+      "native_available": {
+        "strict": {
+          "exact": 46,
+          "predictions": 74,
+          "references": 148,
+          "precision": 0.6216216216216216,
+          "recall": 0.3108108108108108,
+          "f1": 0.4144144144144144
+        },
+        "known_currency": {
+          "exact": 46,
+          "predictions": 74,
+          "references": 82,
+          "precision": 0.6216216216216216,
+          "recall": 0.5609756097560976,
+          "f1": 0.5897435897435898
+        },
+        "unknown_currency": {
+          "exact": 0,
+          "predictions": 0,
+          "references": 66,
+          "precision": null,
+          "recall": 0.0,
+          "f1": 0.0
+        },
+        "coverage_without_currency_gate": 74,
+        "counts": {
+          "source_binding_errors": 0,
+          "unsupported_assertions": 0,
+          "blank_slots": 0,
+          "geometry_checked": 0,
+          "wrong_fund_period_or_statement": 0,
+          "wrong_currency": 28,
+          "wrong_literal": 0,
+          "folded_value_equal": 46,
+          "blank_withheld": 0,
+          "ambiguous_slots": 0,
+          "slot_abstention": 74
+        },
+        "coverage_detail": {
+          "detail": 140,
+          "local": 148,
+          "summary": 8
+        },
+        "strict_matches_detail": {
+          "detail": 46,
+          "local": 46
+        },
+        "amount_pairs": {
+          "complete_amount_pairs": 23,
+          "gold_amount_pairs": 74,
+          "seconds": 3.18799
+        }
+      },
+      "scan_only": {
+        "strict": {
+          "exact": 0,
+          "predictions": 0,
+          "references": 42,
+          "precision": null,
+          "recall": 0.0,
+          "f1": 0.0
+        },
+        "known_currency": {
+          "exact": 0,
+          "predictions": 0,
+          "references": 0,
+          "precision": null,
+          "recall": null,
+          "f1": null
+        },
+        "unknown_currency": {
+          "exact": 0,
+          "predictions": 0,
+          "references": 42,
+          "precision": null,
+          "recall": 0.0,
+          "f1": 0.0
+        },
+        "coverage_without_currency_gate": 0,
+        "counts": {
+          "blank_slots": 0,
+          "blank_withheld": 0,
+          "ambiguous_slots": 0,
+          "slot_abstention": 42
+        },
+        "coverage_detail": {
+          "detail": 36,
+          "local": 42,
+          "summary": 6
+        },
+        "strict_matches_detail": {},
+        "amount_pairs": {
+          "complete_amount_pairs": 0,
+          "gold_amount_pairs": 21,
+          "seconds": 0.01266
+        }
+      }
+    },
+    "column_roles": {
+      "all": {
+        "strict": {
+          "exact": 46,
+          "predictions": 74,
+          "references": 190,
+          "precision": 0.6216216216216216,
+          "recall": 0.24210526315789474,
+          "f1": 0.3484848484848485
+        },
+        "known_currency": {
+          "exact": 46,
+          "predictions": 74,
+          "references": 82,
+          "precision": 0.6216216216216216,
+          "recall": 0.5609756097560976,
+          "f1": 0.5897435897435898
+        },
+        "unknown_currency": {
+          "exact": 0,
+          "predictions": 0,
+          "references": 108,
+          "precision": null,
+          "recall": 0.0,
+          "f1": 0.0
+        },
+        "coverage_without_currency_gate": 74,
+        "counts": {
+          "source_binding_errors": 0,
+          "unsupported_assertions": 0,
+          "blank_slots": 0,
+          "geometry_checked": 0,
+          "wrong_fund_period_or_statement": 0,
+          "wrong_currency": 28,
+          "wrong_literal": 0,
+          "folded_value_equal": 46,
+          "blank_withheld": 0,
+          "ambiguous_slots": 0,
+          "slot_abstention": 116
+        },
+        "coverage_detail": {
+          "detail": 176,
+          "local": 190,
+          "summary": 14
+        },
+        "strict_matches_detail": {
+          "detail": 46,
+          "local": 46
+        },
+        "amount_pairs": {
+          "complete_amount_pairs": 23,
+          "gold_amount_pairs": 95,
+          "seconds": 4.06026
+        }
+      },
+      "native_available": {
+        "strict": {
+          "exact": 46,
+          "predictions": 74,
+          "references": 148,
+          "precision": 0.6216216216216216,
+          "recall": 0.3108108108108108,
+          "f1": 0.4144144144144144
+        },
+        "known_currency": {
+          "exact": 46,
+          "predictions": 74,
+          "references": 82,
+          "precision": 0.6216216216216216,
+          "recall": 0.5609756097560976,
+          "f1": 0.5897435897435898
+        },
+        "unknown_currency": {
+          "exact": 0,
+          "predictions": 0,
+          "references": 66,
+          "precision": null,
+          "recall": 0.0,
+          "f1": 0.0
+        },
+        "coverage_without_currency_gate": 74,
+        "counts": {
+          "source_binding_errors": 0,
+          "unsupported_assertions": 0,
+          "blank_slots": 0,
+          "geometry_checked": 0,
+          "wrong_fund_period_or_statement": 0,
+          "wrong_currency": 28,
+          "wrong_literal": 0,
+          "folded_value_equal": 46,
+          "blank_withheld": 0,
+          "ambiguous_slots": 0,
+          "slot_abstention": 74
+        },
+        "coverage_detail": {
+          "detail": 140,
+          "local": 148,
+          "summary": 8
+        },
+        "strict_matches_detail": {
+          "detail": 46,
+          "local": 46
+        },
+        "amount_pairs": {
+          "complete_amount_pairs": 23,
+          "gold_amount_pairs": 74,
+          "seconds": 4.04061
+        }
+      },
+      "scan_only": {
+        "strict": {
+          "exact": 0,
+          "predictions": 0,
+          "references": 42,
+          "precision": null,
+          "recall": 0.0,
+          "f1": 0.0
+        },
+        "known_currency": {
+          "exact": 0,
+          "predictions": 0,
+          "references": 0,
+          "precision": null,
+          "recall": null,
+          "f1": null
+        },
+        "unknown_currency": {
+          "exact": 0,
+          "predictions": 0,
+          "references": 42,
+          "precision": null,
+          "recall": 0.0,
+          "f1": 0.0
+        },
+        "coverage_without_currency_gate": 0,
+        "counts": {
+          "blank_slots": 0,
+          "blank_withheld": 0,
+          "ambiguous_slots": 0,
+          "slot_abstention": 42
+        },
+        "coverage_detail": {
+          "detail": 36,
+          "local": 42,
+          "summary": 6
+        },
+        "strict_matches_detail": {},
+        "amount_pairs": {
+          "complete_amount_pairs": 0,
+          "gold_amount_pairs": 21,
+          "seconds": 0.01965
+        }
+      }
+    },
+    "column_roles_and_summaries": {
+      "all": {
+        "strict": {
+          "exact": 46,
+          "predictions": 74,
+          "references": 190,
+          "precision": 0.6216216216216216,
+          "recall": 0.24210526315789474,
+          "f1": 0.3484848484848485
+        },
+        "known_currency": {
+          "exact": 46,
+          "predictions": 74,
+          "references": 82,
+          "precision": 0.6216216216216216,
+          "recall": 0.5609756097560976,
+          "f1": 0.5897435897435898
+        },
+        "unknown_currency": {
+          "exact": 0,
+          "predictions": 0,
+          "references": 108,
+          "precision": null,
+          "recall": 0.0,
+          "f1": 0.0
+        },
+        "coverage_without_currency_gate": 74,
+        "counts": {
+          "source_binding_errors": 0,
+          "unsupported_assertions": 0,
+          "blank_slots": 0,
+          "geometry_checked": 0,
+          "wrong_fund_period_or_statement": 0,
+          "wrong_currency": 28,
+          "wrong_literal": 0,
+          "folded_value_equal": 46,
+          "blank_withheld": 0,
+          "ambiguous_slots": 0,
+          "slot_abstention": 116
+        },
+        "coverage_detail": {
+          "detail": 176,
+          "local": 190,
+          "summary": 14
+        },
+        "strict_matches_detail": {
+          "detail": 46,
+          "local": 46
+        },
+        "amount_pairs": {
+          "complete_amount_pairs": 23,
+          "gold_amount_pairs": 95,
+          "seconds": 4.0181000000000004
+        }
+      },
+      "native_available": {
+        "strict": {
+          "exact": 46,
+          "predictions": 74,
+          "references": 148,
+          "precision": 0.6216216216216216,
+          "recall": 0.3108108108108108,
+          "f1": 0.4144144144144144
+        },
+        "known_currency": {
+          "exact": 46,
+          "predictions": 74,
+          "references": 82,
+          "precision": 0.6216216216216216,
+          "recall": 0.5609756097560976,
+          "f1": 0.5897435897435898
+        },
+        "unknown_currency": {
+          "exact": 0,
+          "predictions": 0,
+          "references": 66,
+          "precision": null,
+          "recall": 0.0,
+          "f1": 0.0
+        },
+        "coverage_without_currency_gate": 74,
+        "counts": {
+          "source_binding_errors": 0,
+          "unsupported_assertions": 0,
+          "blank_slots": 0,
+          "geometry_checked": 0,
+          "wrong_fund_period_or_statement": 0,
+          "wrong_currency": 28,
+          "wrong_literal": 0,
+          "folded_value_equal": 46,
+          "blank_withheld": 0,
+          "ambiguous_slots": 0,
+          "slot_abstention": 74
+        },
+        "coverage_detail": {
+          "detail": 140,
+          "local": 148,
+          "summary": 8
+        },
+        "strict_matches_detail": {
+          "detail": 46,
+          "local": 46
+        },
+        "amount_pairs": {
+          "complete_amount_pairs": 23,
+          "gold_amount_pairs": 74,
+          "seconds": 3.99242
+        }
+      },
+      "scan_only": {
+        "strict": {
+          "exact": 0,
+          "predictions": 0,
+          "references": 42,
+          "precision": null,
+          "recall": 0.0,
+          "f1": 0.0
+        },
+        "known_currency": {
+          "exact": 0,
+          "predictions": 0,
+          "references": 0,
+          "precision": null,
+          "recall": null,
+          "f1": null
+        },
+        "unknown_currency": {
+          "exact": 0,
+          "predictions": 0,
+          "references": 42,
+          "precision": null,
+          "recall": 0.0,
+          "f1": 0.0
+        },
+        "coverage_without_currency_gate": 0,
+        "counts": {
+          "blank_slots": 0,
+          "blank_withheld": 0,
+          "ambiguous_slots": 0,
+          "slot_abstention": 42
+        },
+        "coverage_detail": {
+          "detail": 36,
+          "local": 42,
+          "summary": 6
+        },
+        "strict_matches_detail": {},
+        "amount_pairs": {
+          "complete_amount_pairs": 0,
+          "gold_amount_pairs": 21,
+          "seconds": 0.02568
+        }
+      }
+    }
+  },
+  "peak_rss_kib_linux": 52436,
+  "note": "Without-currency count is the narrow observed diagnostic for this panel (all differing currency values otherwise matched). Native-available is not a scope promotion."
+}
