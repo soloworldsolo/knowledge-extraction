@@ -6,6 +6,7 @@
   "expected_amount_fields": 20,
   "matched_exact_with_scope_and_currency": 0,
   "predictions_in_scope": 0,
+  "exact_literal_with_account_and_numeric_role": 0,
   "precision": null,
   "recall": 0.0,
   "f1": 0.0,
@@ -18,6 +19,6 @@
   "source_gate": {
     "scope_unavailable": "table/header ownership"
   },
-  "runtime_seconds": 0.1153,
-  "peak_rss_kib": 45556
+  "runtime_seconds": 0.1309,
+  "peak_rss_kib": 45664
 }
