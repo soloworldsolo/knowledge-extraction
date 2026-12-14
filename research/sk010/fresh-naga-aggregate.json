@@ -1,0 +1,368 @@
+{
+  "source_sha256": "3e872ab6de7948e1cf9ecccbd6e03a1449010ffd8e936004f2ee8fc4e9a6e41a",
+  "sealed_gold_sha256": "1f138a552f5b63198913c412d372dbabbe8e815a58b4717833f2276b384dc569",
+  "pages": [
+    5,
+    6
+  ],
+  "gold_rows": 41,
+  "sk008": {
+    "strict": {
+      "exact": 46,
+      "predictions": 46,
+      "references": 82,
+      "precision": 1.0,
+      "recall": 0.5609756097560976,
+      "f1": 0.71875
+    },
+    "detailed": {
+      "references": {
+        "detail": 78,
+        "local": 82,
+        "summary": 4
+      },
+      "matched": {
+        "detail": 46,
+        "local": 46
+      },
+      "complete_rows": {
+        "all": 23,
+        "detail": 23,
+        "local": 23,
+        "summary": 0
+      },
+      "row_denominators": {
+        "all": 41,
+        "detail": 39,
+        "summary": 2,
+        "local": 41
+      }
+    },
+    "currency": {
+      "known": {
+        "exact": 46,
+        "predictions": 46,
+        "references": 82,
+        "precision": 1.0,
+        "recall": 0.5609756097560976,
+        "f1": 0.71875
+      },
+      "unknown": {
+        "exact": 0,
+        "predictions": 0,
+        "references": 0,
+        "precision": null,
+        "recall": null,
+        "f1": null
+      }
+    },
+    "complete_period_pairs": 23,
+    "controls": {
+      "source_binding_errors": 0,
+      "unsupported_assertions": 0,
+      "blank_slots": 0,
+      "blank_withheld": 0,
+      "ambiguous_slots": 0,
+      "slot_abstention": 36,
+      "geometry_checked": 0,
+      "wrong_fund_period_or_statement": 0,
+      "wrong_currency": 0,
+      "wrong_literal": 0,
+      "folded_value_equal": 46
+    },
+    "diagnostics": {
+      "5": {
+        "non_account_rows": 4,
+        "account_row_unbound": 16,
+        "scoped_numeric_candidates": 2,
+        "original_word_clip_exact": 0,
+        "frame_correct_word_exact": 2,
+        "frame_correct_span_exact": 2,
+        "glyph_exact": 2,
+        "rotation": 90,
+        "layout_roles_bound": true,
+        "canonical_admissions": 0
+      },
+      "6": {
+        "non_account_rows": 1,
+        "scoped_numeric_candidates": 44,
+        "original_word_clip_exact": 0,
+        "frame_correct_word_exact": 44,
+        "frame_correct_span_exact": 44,
+        "glyph_exact": 44,
+        "rotation": 90,
+        "layout_roles_bound": true,
+        "canonical_admissions": 0
+      }
+    },
+    "seconds": 0.4682
+  },
+  "sk009": {
+    "strict": {
+      "exact": 46,
+      "predictions": 46,
+      "references": 82,
+      "precision": 1.0,
+      "recall": 0.5609756097560976,
+      "f1": 0.71875
+    },
+    "detailed": {
+      "references": {
+        "detail": 78,
+        "local": 82,
+        "summary": 4
+      },
+      "matched": {
+        "detail": 46,
+        "local": 46
+      },
+      "complete_rows": {
+        "all": 23,
+        "detail": 23,
+        "local": 23,
+        "summary": 0
+      },
+      "row_denominators": {
+        "all": 41,
+        "detail": 39,
+        "summary": 2,
+        "local": 41
+      }
+    },
+    "currency": {
+      "known": {
+        "exact": 46,
+        "predictions": 46,
+        "references": 82,
+        "precision": 1.0,
+        "recall": 0.5609756097560976,
+        "f1": 0.71875
+      },
+      "unknown": {
+        "exact": 0,
+        "predictions": 0,
+        "references": 0,
+        "precision": null,
+        "recall": null,
+        "f1": null
+      }
+    },
+    "complete_period_pairs": 23,
+    "controls": {
+      "source_binding_errors": 0,
+      "unsupported_assertions": 0,
+      "blank_slots": 0,
+      "blank_withheld": 0,
+      "ambiguous_slots": 0,
+      "slot_abstention": 36,
+      "geometry_checked": 0,
+      "wrong_fund_period_or_statement": 0,
+      "wrong_currency": 0,
+      "wrong_literal": 0,
+      "folded_value_equal": 46
+    },
+    "diagnostics": {
+      "5": {
+        "legacy": {
+          "non_account_rows": 4,
+          "account_row_unbound": 16,
+          "scoped_numeric_candidates": 2,
+          "original_word_clip_exact": 0,
+          "frame_correct_word_exact": 2,
+          "frame_correct_span_exact": 2,
+          "glyph_exact": 2,
+          "rotation": 90,
+          "layout_roles_bound": true,
+          "canonical_admissions": 0
+        },
+        "extended": 0,
+        "continuation_header": null
+      },
+      "6": {
+        "legacy": {
+          "non_account_rows": 1,
+          "scoped_numeric_candidates": 44,
+          "original_word_clip_exact": 0,
+          "frame_correct_word_exact": 44,
+          "frame_correct_span_exact": 44,
+          "glyph_exact": 44,
+          "rotation": 90,
+          "layout_roles_bound": true,
+          "canonical_admissions": 0
+        },
+        "extended": 0,
+        "continuation_header": null
+      }
+    },
+    "seconds": 2.63815
+  },
+  "column_roles": {
+    "strict": {
+      "exact": 46,
+      "predictions": 46,
+      "references": 82,
+      "precision": 1.0,
+      "recall": 0.5609756097560976,
+      "f1": 0.71875
+    },
+    "detailed": {
+      "references": {
+        "detail": 78,
+        "local": 82,
+        "summary": 4
+      },
+      "matched": {
+        "detail": 46,
+        "local": 46
+      },
+      "complete_rows": {
+        "all": 23,
+        "detail": 23,
+        "local": 23,
+        "summary": 0
+      },
+      "row_denominators": {
+        "all": 41,
+        "detail": 39,
+        "summary": 2,
+        "local": 41
+      }
+    },
+    "currency": {
+      "known": {
+        "exact": 46,
+        "predictions": 46,
+        "references": 82,
+        "precision": 1.0,
+        "recall": 0.5609756097560976,
+        "f1": 0.71875
+      },
+      "unknown": {
+        "exact": 0,
+        "predictions": 0,
+        "references": 0,
+        "precision": null,
+        "recall": null,
+        "f1": null
+      }
+    },
+    "complete_period_pairs": 23,
+    "controls": {
+      "source_binding_errors": 0,
+      "unsupported_assertions": 0,
+      "blank_slots": 0,
+      "blank_withheld": 0,
+      "ambiguous_slots": 0,
+      "slot_abstention": 36,
+      "geometry_checked": 0,
+      "wrong_fund_period_or_statement": 0,
+      "wrong_currency": 0,
+      "wrong_literal": 0,
+      "folded_value_equal": 46
+    },
+    "diagnostics": {
+      "5": {
+        "mode": "explicit_printed_roles",
+        "outline_glyphs_on_page": 0,
+        "baseline_retained": 0,
+        "conflicting_slots_withheld": 0,
+        "explicit_local_witnesses": 2,
+        "qualified": false
+      },
+      "6": {
+        "mode": "explicit_printed_roles",
+        "outline_glyphs_on_page": 0,
+        "baseline_retained": 0,
+        "conflicting_slots_withheld": 0,
+        "explicit_local_witnesses": 44,
+        "qualified": false
+      }
+    },
+    "seconds": 3.33672
+  },
+  "column_roles_and_summaries": {
+    "strict": {
+      "exact": 46,
+      "predictions": 46,
+      "references": 82,
+      "precision": 1.0,
+      "recall": 0.5609756097560976,
+      "f1": 0.71875
+    },
+    "detailed": {
+      "references": {
+        "detail": 78,
+        "local": 82,
+        "summary": 4
+      },
+      "matched": {
+        "detail": 46,
+        "local": 46
+      },
+      "complete_rows": {
+        "all": 23,
+        "detail": 23,
+        "local": 23,
+        "summary": 0
+      },
+      "row_denominators": {
+        "all": 41,
+        "detail": 39,
+        "summary": 2,
+        "local": 41
+      }
+    },
+    "currency": {
+      "known": {
+        "exact": 46,
+        "predictions": 46,
+        "references": 82,
+        "precision": 1.0,
+        "recall": 0.5609756097560976,
+        "f1": 0.71875
+      },
+      "unknown": {
+        "exact": 0,
+        "predictions": 0,
+        "references": 0,
+        "precision": null,
+        "recall": null,
+        "f1": null
+      }
+    },
+    "complete_period_pairs": 23,
+    "controls": {
+      "source_binding_errors": 0,
+      "unsupported_assertions": 0,
+      "blank_slots": 0,
+      "blank_withheld": 0,
+      "ambiguous_slots": 0,
+      "slot_abstention": 36,
+      "geometry_checked": 0,
+      "wrong_fund_period_or_statement": 0,
+      "wrong_currency": 0,
+      "wrong_literal": 0,
+      "folded_value_equal": 46
+    },
+    "diagnostics": {
+      "5": {
+        "mode": "explicit_printed_roles",
+        "outline_glyphs_on_page": 0,
+        "baseline_retained": 0,
+        "conflicting_slots_withheld": 0,
+        "explicit_local_witnesses": 2,
+        "qualified": false
+      },
+      "6": {
+        "mode": "explicit_printed_roles",
+        "outline_glyphs_on_page": 0,
+        "baseline_retained": 0,
+        "conflicting_slots_withheld": 0,
+        "explicit_local_witnesses": 44,
+        "qualified": false
+      }
+    },
+    "seconds": 3.29758
+  },
+  "combined_process_peak_rss_kib_linux": 52436
+}
