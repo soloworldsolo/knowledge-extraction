@@ -125,7 +125,7 @@ def _private_output(path: Path, *, create: bool, empty: bool = False) -> None:
         raise EvidenceError("Use a new or empty private output directory")
 
 
-def _private_read(path: Path) -> bytes:
+def _private_read(path: Path, *, max_bytes: int | None = None) -> bytes:
     from knowledge_engine.evidence_client import EvidenceError
 
     fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
@@ -135,7 +135,12 @@ def _private_read(path: Path) -> bytes:
                 or info.st_uid != os.geteuid()):
             raise EvidenceError("Evidence files must be owner-private mode 0600")
         with os.fdopen(fd, "rb", closefd=False) as stream:
-            return stream.read()
+            if max_bytes is None:
+                return stream.read()
+            value = stream.read(max_bytes + 1)
+            if len(value) > max_bytes:
+                raise EvidenceError("Private evidence file exceeds size limit")
+            return value
     finally:
         os.close(fd)
 
