@@ -1,0 +1,167 @@
+{
+  "atomic": {
+    "real/base": {
+      "gold": 17,
+      "emitted": 13,
+      "exact": 13,
+      "precision": 1,
+      "recall": 0.7647058823529411,
+      "by_type": {
+        "agency_file": {
+          "gold": 0,
+          "emitted": 0,
+          "exact": 0
+        },
+        "case": {
+          "gold": 7,
+          "emitted": 4,
+          "exact": 4
+        },
+        "date": {
+          "gold": 8,
+          "emitted": 7,
+          "exact": 7
+        },
+        "fir": {
+          "gold": 2,
+          "emitted": 2,
+          "exact": 2
+        }
+      }
+    },
+    "real/candidate": {
+      "gold": 17,
+      "emitted": 13,
+      "exact": 13,
+      "precision": 1,
+      "recall": 0.7647058823529411,
+      "by_type": {
+        "agency_file": {
+          "gold": 0,
+          "emitted": 0,
+          "exact": 0
+        },
+        "case": {
+          "gold": 7,
+          "emitted": 4,
+          "exact": 4
+        },
+        "date": {
+          "gold": 8,
+          "emitted": 7,
+          "exact": 7
+        },
+        "fir": {
+          "gold": 2,
+          "emitted": 2,
+          "exact": 2
+        }
+      }
+    },
+    "fictional/base": {
+      "gold": 14,
+      "emitted": 13,
+      "exact": 10,
+      "precision": 0.7692307692307693,
+      "recall": 0.7142857142857143,
+      "by_type": {
+        "agency_file": {
+          "gold": 2,
+          "emitted": 0,
+          "exact": 0
+        },
+        "case": {
+          "gold": 7,
+          "emitted": 6,
+          "exact": 5
+        },
+        "date": {
+          "gold": 3,
+          "emitted": 5,
+          "exact": 3
+        },
+        "fir": {
+          "gold": 2,
+          "emitted": 2,
+          "exact": 2
+        }
+      }
+    },
+    "fictional/candidate": {
+      "gold": 14,
+      "emitted": 15,
+      "exact": 12,
+      "precision": 0.8,
+      "recall": 0.8571428571428571,
+      "by_type": {
+        "agency_file": {
+          "gold": 2,
+          "emitted": 1,
+          "exact": 0
+        },
+        "case": {
+          "gold": 7,
+          "emitted": 8,
+          "exact": 7
+        },
+        "date": {
+          "gold": 3,
+          "emitted": 4,
+          "exact": 3
+        },
+        "fir": {
+          "gold": 2,
+          "emitted": 2,
+          "exact": 2
+        }
+      }
+    }
+  },
+  "disclosed_graph": {
+    "base": {
+      "correct": 0,
+      "emitted": 0,
+      "gold": 3
+    },
+    "candidate": {
+      "correct": 3,
+      "emitted": 3,
+      "gold": 3
+    }
+  },
+  "fresh_graph": {
+    "base": {
+      "correct": 1,
+      "emitted": 1,
+      "gold": 2
+    },
+    "candidate": {
+      "correct": 1,
+      "emitted": 1,
+      "gold": 2
+    }
+  },
+  "fictional_binding": {
+    "base": {
+      "correct_registration": 0,
+      "binding_outputs": 0,
+      "others_emitted": 0
+    },
+    "candidate": {
+      "correct_registration": 0,
+      "binding_outputs": 0,
+      "others_emitted": 0
+    }
+  },
+  "fresh_positive_bindings_unimplemented": [
+    "collective_group_without_court_caption",
+    "explicit_in_line_pronouncement_without_caption"
+  ],
+  "historical_strict": 199,
+  "historical_whitespace": 228,
+  "resources": {
+    "wall_s": 0.13569045899930643,
+    "peak_sampled_rss_bytes": 53542912,
+    "swapouts_delta": 0
+  }
+}
