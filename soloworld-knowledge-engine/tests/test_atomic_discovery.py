@@ -33,7 +33,7 @@ def test_broad_discovery_and_distinct_priority_in_existing_command(tmp_path, mon
                     "extracted_unverified"),
                     ("Crime No. 777 of 2024. Not eligible.", "partial"), ("", "empty"))
     rows = [receipt(p[0], "Alice Stone", "opennyai", "person"),
-            receipt(p[0], "Alice Stone", "gliner", "person", confidence=.93),
+            receipt(p[0], "Alice Stone", "gliner", "person", confidence=.60),
             receipt(p[0], "Bob Li", "opennyai", "person"),
             receipt(p[0], "ordered", "grammar", "event_trigger"),
             receipt(p[1], "Crime No. 777 of 2024", "historical", "fir_crime")]
@@ -113,3 +113,20 @@ def test_receipt_pin_and_revision_checked_before_import(tmp_path):
     with pytest.raises(EvidenceError, match="source binding"):
         read_receipts(f, sha(raw), {**m, "snapshot_sha256": sha("different snapshot")})
     assert read_receipts(f, sha(raw), m) == []
+
+
+def test_incomplete_monetary_literal_is_not_priority():
+    m, p = inputs(("Bid: INR 42 million.\nFee: INR 500.\n", "extracted_unverified"))
+    result = discover(m, p)
+    hits = {r["literal"]: r for r in result["discovery"] if r["category"] == "money"}
+    assert hits["INR 42"]["id"] not in result["priority_review_ids"]
+    assert hits["INR 500"]["id"] in result["priority_review_ids"]
+    assert all(r["normalized"] is None and not r["approved"] for r in hits.values())
+
+
+def test_case_and_tender_are_discovery_only():
+    m, p = inputs(("Crl.A. No. 65 of 2023. Tender ID: 2026_MAWS_722326_3.", "extracted_unverified"))
+    result = discover(m, p)
+    assert {"case_identifier", "tender_contract"} <= {row["category"] for row in result["discovery"]}
+    assert all(r["id"] not in result["priority_review_ids"] for r in result["discovery"]
+               if r["category"] in {"case_identifier", "tender_contract"})

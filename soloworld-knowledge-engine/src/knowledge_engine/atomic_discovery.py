@@ -8,6 +8,7 @@ import unicodedata
 
 from . import atomic_identifier, atomic_literal, atomic_name_boundary
 from .evidence_client import EvidenceError, _reject_constant, _unique_keys
+from .numeric_evidence import _complete_token
 from .pipeline import _private_read, _write_atomic
 
 VERSION = "swi.atomic.v1"
@@ -15,9 +16,7 @@ HEX = re.compile(r"[a-f0-9]{64}")
 RECEIPT_VERSION = "swi.atomic.span-receipts.v1"
 BINDING = ("document_id", "revision_id", "source_sha256", "snapshot_sha256")
 RULE_PRIORITY = frozenset({
-    "fir_crime", "cnr", "case_identifier", "date", "time", "money",
-    "act_section", "quantity", "exhibit_document", "property_identifier",
-    "government_order", "survey_number", "tender_contract", "agency_file",
+    "fir_crime", "cnr", "date", "time", "money", "act_section", "quantity", "exhibit_document",
 })
 # Finite, non-relational categories only; no current/prior case role assertions.
 SPECIALIST_TYPES = {
@@ -31,6 +30,7 @@ SPECIALIST_TYPES = {
 RECEIPT_FIELDS = {"method", "category", "physical_page", "text_sha256",
                   "char_start", "char_end", "literal"}
 RECEIPTS_MAX = 100_000
+OBSERVATIONS_MAX = 100_000
 
 
 def _is_hex(value):
@@ -115,10 +115,16 @@ def _literal_proposals(page):
 def _method_priority(obs, text):
     supports = obs["methods"]
     if obs["category"] == "person":
-        return (supports.get("opennyai") is not None
-                and atomic_name_boundary.promote(text, obs["char_start"], obs["char_end"],
-                    supports.get("gliner", {}).get("confidence")))
-    return "deterministic" in supports and obs["category"] in RULE_PRIORITY
+        # GLiNER confidence floor and SK-027 boundary are checked at receipt admission.
+        # This is the frozen SK-043 exact-agreement policy, not the .80 sensitivity arm.
+        return "opennyai" in supports and "gliner" in supports
+    if obs["category"] == "money" and not _complete_token(text, obs["char_start"], obs["char_end"]):
+        return False
+    if "deterministic" not in supports:
+        return False
+    if obs["category"] == "property_identifier":
+        return "ke003-v2.vehicle_id" in supports["deterministic"]["rules"]
+    return obs["category"] in RULE_PRIORITY
 
 
 def discover(manifest, pages, receipts: Iterable[dict] = ()):
@@ -158,6 +164,8 @@ def _consolidate(binding, eligible, receipts):
     def add(page, start, end, kind, method, detail, normalized=None):
         key = (page["physical_page"], start, end, kind)
         if key not in observations:
+            if len(observations) >= OBSERVATIONS_MAX:
+                raise EvidenceError("Atomic discovery exceeds bounded observation count")
             digest = page["text_sha256"]
             identity = sha256(json.dumps([VERSION, *binding.values(), *key, digest],
                                         separators=(",", ":")).encode("utf-8")).hexdigest()
