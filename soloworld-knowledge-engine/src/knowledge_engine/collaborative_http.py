@@ -20,10 +20,31 @@ _CANDIDATES = re.compile(r"/v1/revisions/([a-f0-9]{64})/([a-f0-9]{64})/candidate
 _REVIEW = re.compile(r"/v1/admin/revisions/([a-f0-9]{64})/([a-f0-9]{64})/candidates/(cand-[a-f0-9]{16})/review")
 _IDENTITY = re.compile(r"/v1/revisions/([a-f0-9]{64})/([a-f0-9]{64})/identity-links")
 _ADMIN_IDENTITY = re.compile(r"/v1/admin/revisions/([a-f0-9]{64})/([a-f0-9]{64})/identity-links")
+_WORKSPACE_CANDIDATES = re.compile(r"/v1/workspace/revisions/([a-f0-9]{64})/([a-f0-9]{64})/candidates")
 _TOKEN = re.compile(r"Bearer ([A-Za-z0-9+/_.~=-]{1,16384})", re.I)
 
 
-def create_server(address, workspace, verify_token, *, poll_interval=None):
+def _workspace_options(query, *, candidates=False):
+    try:
+        params = parse_qs(query, keep_blank_values=True, strict_parsing=True, max_num_fields=6,
+                          encoding="utf-8", errors="strict")
+    except (ValueError, UnicodeError):
+        raise WorkspaceError(422, "Invalid workspace catalogue parameters") from None
+    known = {"offset", "limit", "generation"} | ({"view", "kind", "q"} if candidates else set())
+    if params.keys() - known or any(len(value) != 1 for value in params.values()):
+        raise WorkspaceError(422, "Invalid workspace catalogue parameters")
+    def one(name, default=None):
+        return params.get(name, [default])[0]
+    offset, limit = one("offset", "0"), one("limit", "20")
+    if not re.fullmatch(r"0|[1-9][0-9]{0,6}", offset) or not re.fullmatch(r"[1-9][0-9]?", limit):
+        raise WorkspaceError(422, "Invalid workspace catalogue parameters")
+    values = {"offset":int(offset), "limit":int(limit), "generation":one("generation")}
+    if candidates:
+        values.update(disposition=one("view"), kind=one("kind"), query=one("q"))
+    return values
+
+
+def create_server(address, workspace, verify_token, *, poll_interval=None, review_catalogue=False):
     """Bind loopback; poll_interval=None leaves scheduling to explicit poll_once."""
     if address[0] != "127.0.0.1":
         raise ValueError("Bind collaborative API only to 127.0.0.1")
@@ -81,9 +102,19 @@ def create_server(address, workspace, verify_token, *, poll_interval=None):
                 raise WorkspaceError(422, "Expected a JSON object")
             return value
 
+        def _workspace_read(self, subject, operation, *args, **params):
+            try:
+                result = operation(subject, *args, **params)
+            except (KeyError, TypeError, OverflowError):
+                raise WorkspaceError(503, "Workspace catalogue unavailable") from None
+            if self._subject() != subject:
+                raise WorkspaceError(403, "Workspace permission changed; sign in again")
+            return result
+
         def _dispatch(self, method):
             try:
-                if len(self.path) > 1024:
+                bound = 2048 if review_catalogue is True and self.path.startswith("/v1/workspace/") else 1024
+                if len(self.path) > bound:
                     raise WorkspaceError(414, "Request path exceeds limit")
                 path = urlsplit(self.path)
                 if path.scheme or path.netloc or path.fragment:
@@ -91,6 +122,12 @@ def create_server(address, workspace, verify_token, *, poll_interval=None):
                 subject = self._subject()
                 if method == "GET" and path.path == "/v1/me" and not path.query:
                     result = workspace.principal(subject)
+                elif method == "GET" and review_catalogue is True and path.path == "/v1/workspace/revisions":
+                    result = self._workspace_read(subject, workspace.workspace_revisions,
+                                                  **_workspace_options(path.query))
+                elif method == "GET" and review_catalogue is True and (hit := _WORKSPACE_CANDIDATES.fullmatch(path.path)):
+                    result = self._workspace_read(subject, workspace.workspace_candidates, *hit.groups(),
+                                                  **_workspace_options(path.query, candidates=True))
                 elif method == "GET" and path.path == "/v1/revisions" and not path.query:
                     result = {"revisions": workspace.revisions(subject)}
                 elif method == "GET" and (hit := _CANDIDATES.fullmatch(path.path)):
@@ -229,7 +266,8 @@ def main():
         interval = int(env.get("KE_POLL_SECONDS", "60"))
     except (KeyError, ValueError, OSError):
         raise SystemExit("Incomplete or invalid private Knowledge Extraction configuration") from None
-    with create_server(("127.0.0.1",port),workspace,verify,poll_interval=interval) as server:
+    with create_server(("127.0.0.1",port),workspace,verify,poll_interval=interval,
+                       review_catalogue=env.get("KE_REVIEW_WORKSPACE_CATALOGUE") == "1") as server:
         try:
             server.serve_forever()
         except KeyboardInterrupt:
