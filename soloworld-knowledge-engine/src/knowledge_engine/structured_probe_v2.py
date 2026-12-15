@@ -1,4 +1,5 @@
 """Research-only exact expression comparator. No extraction-worker integration."""
+from bisect import bisect_right
 from datetime import date
 from hashlib import sha256
 import re
@@ -156,6 +157,38 @@ def bilingual_mentions(page, *, expected_binding):
     return _bilingual_and_base(page, expected_binding=expected_binding)[0]
 
 
+def _maximal_spans(rows):
+    """Return boundary pairs not strictly nested in another pair in this category."""
+    if len(rows) <= 1:
+        return {(row["char_start"], row["char_end"]) for row in rows}
+    ordered = sorted((row["char_start"], -row["char_end"]) for row in rows)
+    largest_end = -1  # Emitted offsets are nonnegative.
+    result = set()
+    for start, negative_end in ordered:
+        end = -negative_end
+        if end > largest_end:
+            result.add((start, end))
+            largest_end = end
+    return result
+
+
+def _containment_lookup(rows):
+    """Snapshot exact boundaries for queries against other categories."""
+    ordered = sorted((row["char_start"], row["char_end"]) for row in rows)
+    starts, maximum_ends = [], []
+    largest_end = -1
+    for start, end in ordered:
+        starts.append(start)
+        largest_end = max(largest_end, end)
+        maximum_ends.append(largest_end)
+
+    def contains(start, end):
+        index = bisect_right(starts, start) - 1
+        return index >= 0 and end <= maximum_ends[index]
+
+    return contains
+
+
 def _bilingual_and_base(page, *, expected_binding):
     """Return the bilingual view and the same validated comparator scan."""
     from . import structured_bilingual_rules as b
@@ -246,15 +279,16 @@ def _bilingual_and_base(page, *, expected_binding):
         if ident not in seen:
             kinds[row["category"]].append(row)
             seen.add(ident)
+    in_scoped_case = _containment_lookup(
+        row for row in emitted if row["category"] in {"current_case", "prior_case"}
+    )
     for group in kinds.values():
+        maximal = _maximal_spans(group)
         for row in group:
-            a,z=row["char_start"],row["char_end"]
-            # Extension rules supersede nested legacy boundary choices in either direction.
-            if any(other is not row and other["char_start"]<=a and z<=other["char_end"] and
-                   (other["char_start"],other["char_end"])!=(a,z) for other in group):
+            a, z = row["char_start"], row["char_end"]
+            if (a, z) not in maximal:
                 continue
-            if row["category"]=="case_identifier" and any(o["category"] in {"current_case","prior_case"} and
-                    o["char_start"]<=a and z<=o["char_end"] for o in emitted):
+            if row["category"] == "case_identifier" and in_scoped_case(a, z):
                 continue
             chosen.append(row)
     labelled_date_bridge=re.compile(r"^[ \t]*(?:[,;|][ \t]*)?(?:dated|தேதி|நாள்)[ \t]*[:=]?[ \t]*$", re.I)
@@ -268,7 +302,10 @@ def _bilingual_and_base(page, *, expected_binding):
                 row["printed_order_context"]=dict(char_start=ref["char_start"],char_end=ref["char_end"],
                                                 literal=ref["literal"],meaning="same_row_explicit_dated_label")
                 break
-    return sorted([row for row in chosen if not (row["category"] in {"date","time","quantity"} and
-                    any((o["category"] in all_id or o["category"]=="money") and
-                        o["char_start"]<=row["char_start"]<row["char_end"]<=o["char_end"] for o in chosen))],
-                  key=lambda m:(m["char_start"],m["char_end"],m["category"])), incumbent
+    in_identifier_or_money = _containment_lookup(
+        row for row in chosen if row["category"] in all_id or row["category"] == "money"
+    )
+    return sorted([row for row in chosen if not (
+                      row["category"] in {"date", "time", "quantity"}
+                      and in_identifier_or_money(row["char_start"], row["char_end"])
+                  )], key=lambda m: (m["char_start"], m["char_end"], m["category"])), incumbent
