@@ -20,7 +20,8 @@ from knowledge_engine.collaborative_auth import ADMINISTRATOR, USER, Principal
 from knowledge_engine.evidence_client import EvidenceError, _unique_keys, _reject_constant, canonical_sha256
 from knowledge_engine.outputs import write_outputs
 from knowledge_engine.numeric_evidence import currency_unresolved, numeric_observation
-from knowledge_engine.pipeline import _private_output, _private_read, ingest_revision, load_pages, run_pass_a, run_pass_b
+from knowledge_engine.pipeline import (_owner_private_regular, _private_output, _private_read,
+                                       ingest_revision, load_pages, run_pass_a, run_pass_b)
 
 _HASH = re.compile(r"[a-f0-9]{64}")
 _CANDIDATE = re.compile(r"cand-[a-f0-9]{16}")
@@ -138,9 +139,7 @@ class Workspace:
     def _locked(self, file, *, blocking=True):
         fd = os.open(file, os.O_CREAT | os.O_RDWR | os.O_NOFOLLOW, 0o600)
         try:
-            import stat
-            info = os.fstat(fd)
-            if not stat.S_ISREG(info.st_mode) or stat.S_IMODE(info.st_mode) != 0o600 or info.st_uid != os.geteuid():
+            if not _owner_private_regular(os.fstat(fd)):
                 raise WorkspaceError(503, "Unsafe workspace lock")
             mode = fcntl.LOCK_EX if blocking else fcntl.LOCK_EX | fcntl.LOCK_NB
             try:

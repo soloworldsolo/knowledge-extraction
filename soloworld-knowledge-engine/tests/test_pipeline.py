@@ -201,3 +201,29 @@ def test_reports_incomplete_when_no_pass_succeeds(tmp_path):
     assert result["status"]=="incomplete"
     assert result["pages_processed"]==0
     assert result["pass_counts"]["A"]=={"attempted":1,"succeeded":0,"failed":1,"empty":0,"no_eligible_anchor":0}
+
+def test_private_read_and_no_overwrite_keep_existing_inode_boundaries(tmp_path):
+    from knowledge_engine.pipeline import _private_read, _write_atomic
+
+    source = tmp_path / "synthetic.txt"
+    _write_atomic(source, "original")
+    assert _private_read(source, max_bytes=8) == b"original"
+    with pytest.raises(EvidenceError, match="size limit"):
+        _private_read(source, max_bytes=7)
+    source.chmod(0o644)
+    with pytest.raises(EvidenceError, match="mode 0600"):
+        _private_read(source)
+    source.chmod(0o600)
+    symlink = tmp_path / "symlink"
+    symlink.symlink_to(source)
+    hardlink = tmp_path / "hardlink"
+    hardlink.hardlink_to(source)
+    with pytest.raises(OSError):
+        _private_read(symlink)
+    with pytest.raises(EvidenceError, match="mode 0600"):
+        _private_read(tmp_path)
+    for existing in (source, hardlink, symlink):
+        with pytest.raises(FileExistsError):
+            _write_atomic(existing, "must not replace")
+    assert sorted(p.name for p in tmp_path.iterdir()) == ["hardlink", "symlink", "synthetic.txt"]
+    assert source.read_bytes() == hardlink.read_bytes() == b"original"
