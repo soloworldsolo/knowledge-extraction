@@ -153,6 +153,11 @@ def bilingual_mentions(page, *, expected_binding):
     expected_binding must come from an independently validated evidence receipt.
     No inferred owners, case relationships or approve/publish capabilities.
     """
+    return _bilingual_and_base(page, expected_binding=expected_binding)[0]
+
+
+def _bilingual_and_base(page, *, expected_binding):
+    """Return the bilingual view and the same validated comparator scan."""
     from . import structured_bilingual_rules as b
 
     binding=(page["document_id"],page["revision_id"],page["physical_page"],page["text_sha256"])
@@ -174,7 +179,7 @@ def bilingual_mentions(page, *, expected_binding):
             extractor=b.VERSION,rule_id=rule,printed_case_role=role,source_evidence_status=status,
             ownership_asserted=False,approved=False,eligible_for_consolidation=False))
     if status=="empty":
-        return []
+        return [], incumbent
     for m in incumbent:
         k=m["category"]
         if k in {"fir_crime","cnr"}:
@@ -197,9 +202,9 @@ def bilingual_mentions(page, *, expected_binding):
                 normalized=b.normalize_time(literal)
             elif name in {"tamil_date_long","labelled_date"}:
                 kind="date"
-                normalized=(b.normalize_tamil_long(literal) if name=="tamil_date_long"
-                            else _normalize_date(literal)[0])
-                if (normalized is None and (name=="tamil_date_long" or _normalize_date(literal)[1]=="invalid")):
+                normalized,state=((b.normalize_tamil_long(literal), "invalid") if name=="tamil_date_long"
+                                  else _normalize_date(literal))
+                if normalized is None and state=="invalid":
                     continue
             elif name=="quantity_extra":
                 kind="quantity"
@@ -266,4 +271,4 @@ def bilingual_mentions(page, *, expected_binding):
     return sorted([row for row in chosen if not (row["category"] in {"date","time","quantity"} and
                     any((o["category"] in all_id or o["category"]=="money") and
                         o["char_start"]<=row["char_start"]<row["char_end"]<=o["char_end"] for o in chosen))],
-                  key=lambda m:(m["char_start"],m["char_end"],m["category"]))
+                  key=lambda m:(m["char_start"],m["char_end"],m["category"])), incumbent
