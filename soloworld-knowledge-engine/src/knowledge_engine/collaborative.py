@@ -30,6 +30,13 @@ _PUBLIC = frozenset({"knowledge_type", "extracted_statement", "subject", "predic
                             "canonical_anchor_recovery"})
 _MAX_STATE = 32 * 1024 * 1024
 _MAX_REVISION_CANDIDATES = 10000
+_WORKSPACE_PAGE_BYTES = 48 * 1024
+_WORKSPACE_KINDS = {"entity", "relationship", "action", "statement", "event"}
+_REVISION_VIEW = ("document_id", "revision_id", "source_sha256", "snapshot_sha256", "status",
+                  "discovered_at", "started_at", "completed_at", "engine_durations_ms")
+_NON_TEXT_EVIDENCE = ("knowledge_type", "document_id", "revision_id", "text_sha256", "page_number",
+                      "anchor_status", "page_extraction_status", "fact_validation_status", "pass")
+_VIEWABLE_TEXT = ("extracted_statement", "subject", "predicate", "object", "attribution", "evidence_class")
 
 
 class WorkspaceError(ValueError):
@@ -239,9 +246,7 @@ class Workspace:
         active = self._active()
         with self._transaction() as state:
             self._authorize(subject)
-            return [{k: item.get(k) for k in ("document_id", "revision_id", "source_sha256",
-                                              "snapshot_sha256", "status", "discovered_at", "started_at",
-                                              "completed_at", "engine_durations_ms")}
+            return [{k: item.get(k) for k in _REVISION_VIEW}
                     for key,item in state["revisions"].items() if self._is_current(active,key,item)]
 
     def candidates(self, subject, document, revision, disposition):
@@ -258,6 +263,113 @@ class Workspace:
             visible = [value for value in item["candidates"].values() if value["status"] == disposition]
             self._require_admission(item, visible)
             return visible
+
+    @staticmethod
+    def _catalogue_page(subject, collection, rows, *, offset, limit, generation, scope, **extra):
+        if (type(offset) is not int or not 0 <= offset <= 1_000_000
+                or type(limit) is not int or not 1 <= limit <= 40
+                or (generation is not None and (type(generation) is not str or not _HASH.fullmatch(generation)))
+                or (offset > 0 and generation is None)):
+            raise WorkspaceError(422, "Invalid workspace page")
+        def encode(value):
+            return json.dumps(value, ensure_ascii=False, allow_nan=False).encode("utf-8")
+        base = {collection: [], "total": 0, "next_offset": None, "withheld": rows is None,
+                "generation": None, **extra}
+        if rows is None:
+            return base
+        digest = hashlib.sha256(encode([subject.subject, subject.role, collection, scope]))
+        for row in rows:
+            digest.update(encode(row))
+        current = digest.hexdigest()
+        if generation is not None and generation != current:
+            raise WorkspaceError(409, "Workspace catalogue changed; restart from the first page")
+        if offset > len(rows):
+            raise WorkspaceError(422, "Invalid workspace page")
+        result = dict(base, generation=current, total=len(rows))
+        for row in rows[offset:offset + limit]:
+            result[collection].append(row)
+            stop = offset + len(result[collection])
+            result["next_offset"] = stop if stop < len(rows) else None
+            if len(encode(result)) > _WORKSPACE_PAGE_BYTES:
+                result[collection].pop()
+                if not result[collection]:
+                    raise WorkspaceError(413, "A workspace row exceeds its transport bound")
+                result["next_offset"] = stop - 1
+                break
+        return result
+
+    def workspace_revisions(self, subject, **page):
+        self.principal(subject)
+        if self._activation_reconciliation:
+            return self._catalogue_page(subject, "revisions", None, scope=None, **page)
+        active = self._active()
+        with self._transaction() as state:
+            self._authorize(subject)
+            rows = [{k: item.get(k) for k in _REVISION_VIEW}
+                    for key, item in sorted(state["revisions"].items()) if self._is_current(active, key, item)]
+        if self._active() != active:
+            raise WorkspaceError(409, "Workspace catalogue authority changed; retry")
+        return self._catalogue_page(subject, "revisions", rows, scope=None, **page)
+
+    @staticmethod
+    def _workspace_candidate(candidate, document, revision):
+        row = {k: candidate[k] for k in ("candidate_id", "version", "status")}
+        if row["status"] == "rejected":
+            return row
+        raw = candidate["evidence"]
+        eligible = candidate["eligible"] is True
+        evidence = {k: raw[k] for k in _NON_TEXT_EVIDENCE if k in raw}
+        display = {k: v for k, v in candidate["display"].items()
+                   if k in _EDIT and _safe_string(v, 2048)}
+        quote, start, end, number, digest = (raw.get(k) for k in ("exact_quote", "char_start", "char_end",
+                                                                  "page_number", "text_sha256"))
+        exact_anchor = (eligible and raw.get("anchor_status") == "exact_unique_text"
+                        and raw.get("page_extraction_status") == "extracted_unverified"
+                        and raw.get("document_id") == document and raw.get("revision_id") == revision
+                        and type(quote) is str and 0 < len(quote) <= 8192 and bool(quote.strip())
+                        and not any(unicodedata.category(c) == "Cs" for c in quote)
+                        and type(start) is int and type(end) is int and 0 <= start < end <= 262144
+                        and end - start == len(quote) and type(number) is int and 1 <= number <= 10000
+                        and type(digest) is str and _HASH.fullmatch(digest))
+        if exact_anchor:
+            evidence.update(exact_quote=quote, char_start=start, char_end=end)
+            evidence.update({k: raw[k] for k in _VIEWABLE_TEXT if k in raw
+                             and (raw[k] is None or _safe_string(raw[k], 8192, blank=True))})
+        return dict(row, eligible=eligible, evidence=evidence, display=display)
+
+    def workspace_candidates(self, subject, document, revision, *, disposition, kind, query, **page):
+        key = _revision_key(document, revision)
+        if (disposition not in ("provisional","unresolved","approved","rejected")
+                or (kind is not None and kind not in _WORKSPACE_KINDS)
+                or (query is not None and not _safe_string(query, 120))):
+            raise WorkspaceError(422, "Invalid workspace candidate filter")
+        self.principal(subject)
+        scope = [key, disposition, kind, query]
+        if self._activation_reconciliation:
+            return self._catalogue_page(subject, "candidates", None, scope=scope,
+                                        source_sha256=None, snapshot_sha256=None, **page)
+        active = self._active()
+        with self._transaction() as state:
+            self._authorize(subject)
+            item = state["revisions"].get(key)
+            if item is None or not self._is_current(active, key, item):
+                raise WorkspaceError(404, "Current revision not discovered")
+            bindings = {k: item[k] for k in ("source_sha256", "snapshot_sha256")}
+            rows = [self._workspace_candidate(value, document, revision)
+                    for _, value in sorted(item["candidates"].items()) if value["status"] == disposition]
+        if self._active().get(key) != active.get(key):
+            raise WorkspaceError(409, "Workspace candidate authority changed; retry")
+        if kind is not None:
+            rows = [r for r in rows if r.get("evidence", {}).get("knowledge_type") == kind]
+        if query is not None:
+            folded = query.casefold()
+            def contains_visible_text(row):
+                visible = (row["candidate_id"], row["status"], *row.get("display", {}).values(),
+                           *row.get("evidence", {}).values())
+                return any(isinstance(value, str) and folded in value.casefold() for value in visible)
+            rows = [row for row in rows if contains_visible_text(row)]
+        return self._catalogue_page(subject, "candidates", rows,
+                                    scope=[scope, bindings], **bindings, **page)
 
     @staticmethod
     def _identity_endpoint(item, candidate_id, field, version):
