@@ -86,7 +86,12 @@ class IntrospectionVerifier:
             # direct grant or unreviewed token exchange in Keycloak).
             if (info.get("azp") != self._human_client_id
                     or info.get("client_id", self._human_client_id) != self._human_client_id
-                    or info.get("grant_type") == "client_credentials"
+                    or info.get("grant_type") in (
+                        "client_credentials", "password", "urn:ietf:params:oauth:grant-type:token-exchange")
+                    or type(info.get("token_type")) is not str
+                    or info["token_type"].casefold() != "bearer"
+                    or not 0 < exp <= 253402300799
+                    or ("nbf" in info and not 0 < info["nbf"] <= 253402300799)
                     or "soloworld_role" not in info):
                 return None
         role = info.get("soloworld_role", USER)

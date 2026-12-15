@@ -13,7 +13,7 @@ from urllib.request import HTTPRedirectHandler, ProxyHandler, Request, build_ope
 _SHA = re.compile(r"[0-9a-f]{64}")
 _MAX_RESPONSE = 33 * 1024 * 1024
 _MAX_PAGES = 10_000
-_MAX_RECONCILIATION_RESPONSE = 16 * 1024
+_MAX_RECONCILIATION_RESPONSE = 32 * 1024
 
 
 class EvidenceError(ValueError):
@@ -28,6 +28,12 @@ class _NoRedirect(HTTPRedirectHandler):
 def _require(condition, message):
     if not condition:
         raise EvidenceError(message)
+
+
+def canonical_sha256(value):
+    """Hash the bounded, typed JSON wire subset (no floats in these protocols)."""
+    blob = json.dumps(value, ensure_ascii=False, allow_nan=False, sort_keys=True, separators=(",", ":"))
+    return hashlib.sha256(blob.encode("utf-8")).hexdigest()
 
 
 def _id(value):
@@ -201,7 +207,7 @@ class EvidenceClient:
         return manifest, pages
 
     def reconcile(self, document_id, revision_id, snapshot_sha256, pages, *,
-                  expected_activation_lineage=None, source_sha256=None, spans=None):
+                  expected_activation_lineage=None, source_sha256=None, spans=None, original_id=None):
         """Read freshness diagnostics or opt in to exact, bounded source admission."""
         body = {"document_id": _id(document_id), "revision_id": _id(revision_id),
                 "snapshot_sha256": _id(snapshot_sha256), "pages": []}
@@ -230,9 +236,15 @@ class EvidenceClient:
                     "Invalid reconciliation span")
                 _id(span["quote_sha256"])
             body["spans"] = spans
+            _require(expected_activation_lineage is not None, "Admission requires pinned continuity")
+            body.update(admission_schema=1, original_id=_id(original_id),
+                        purpose="exact_spans" if spans else "full_revision")
+        else:
+            _require(original_id is None, "Original scope requires guarded admission")
         result = self._request("/reconcile", body)
         required = {"revision_current", "activation_continuity", "withhold", "pages"}
-        _require(required <= result.keys() <= required | {"activation_lineage"}
+        _require(required <= result.keys() <= required | {"activation_lineage", "original_id",
+                                                                            "binding", "binding_sha256"}
                  and result["revision_current"] is True and type(result["withhold"]) is bool,
                  "Invalid reconciliation outcome")
         lineage = _id(result["activation_lineage"]) if "activation_lineage" in result else None
@@ -241,9 +253,19 @@ class EvidenceClient:
                   "verified" if lineage == expected_activation_lineage else "changed")
         _require(continuity == wanted, "Inconsistent reconciliation continuity outcome")
         allowed = result["withhold"] is False
+        _require("original_id" not in result or (not allowed and lineage is not None
+                                                 and bool(_id(result["original_id"]))),
+                 "Invalid diagnostic original identity")
+        _require(("binding" in result) is allowed and ("binding_sha256" in result) is allowed,
+                 "Unexpected reconciliation binding")
         _require(not allowed or (source_sha256 is not None and wanted == "verified"
                                  and all(item in body for item in ("expected_activation_lineage", "spans"))),
                  "Unexpected reconciliation admission")
+        if allowed:
+            binding = result["binding"]
+            _require(type(binding) is dict and canonical_sha256(binding) == canonical_sha256(body)
+                     and result["binding_sha256"] == canonical_sha256(body),
+                     "Mismatched reconciliation admission binding")
         code = {"verified": "ADMISSION_NOT_AUTHORIZED", "changed": "ACTIVATION_CHANGED",
                 "unverified": "ACTIVATION_UNVERIFIED"}[wanted]
         rows = result["pages"]

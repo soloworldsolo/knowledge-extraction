@@ -173,7 +173,7 @@ def create_server(address, workspace, verify_token, *, poll_interval=None, revie
                     data = self._body()
                     expected = {"action","version","reason"}
                     if (not expected <= data.keys() or not data.keys() <= expected | {"edits","target","target_version"}
-                            or type(data["version"]) is not int or not 0 < data["version"]
+                            or type(data["version"]) is not int or not 0 < data["version"] <= 2147483647
                             or type(data["action"]) is not str):
                         raise WorkspaceError(422, "Invalid review fields")
                     if data["action"] == "edit":
@@ -181,7 +181,8 @@ def create_server(address, workspace, verify_token, *, poll_interval=None, revie
                     elif data["action"] == "merge":
                         allowed = expected | {"target","target_version"}
                         if (type(data.get("target")) is not str or not re.fullmatch(r"cand-[a-f0-9]{16}",data["target"])
-                                or type(data.get("target_version")) is not int or data["target_version"] < 1):
+                                or type(data.get("target_version")) is not int
+                                or not 1 <= data["target_version"] <= 2147483647):
                             raise WorkspaceError(422, "Invalid merge target/version")
                     else:
                         allowed = expected
@@ -281,7 +282,7 @@ def main():
                              canonical_anchor_recovery=env.get("KE_CANONICAL_ANCHOR_RECOVERY") == "1",
                              extraction_completeness=env.get("KE_EXTRACTION_COMPLETENESS") == "1"),
             activation_reconciliation=env.get("KE_RAG_ACTIVATION_RECONCILIATION") == "1",
-            guarded_admission=guarded_admission)
+            guarded_admission=guarded_admission, reviewer_issuer=env["KE_OIDC_ISSUER"])
         port = int(env["KE_COLLABORATIVE_PORT"])
         if not 1024 <= port <= 65535:
             raise ValueError("Set an explicit nonprivileged collaborative port")

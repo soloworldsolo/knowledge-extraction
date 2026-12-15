@@ -16,7 +16,7 @@ from time import perf_counter, time
 
 from knowledge_engine.anchor_recovery import prepare_page
 from knowledge_engine.collaborative_auth import ADMINISTRATOR, USER, Principal
-from knowledge_engine.evidence_client import EvidenceError, _unique_keys, _reject_constant
+from knowledge_engine.evidence_client import EvidenceError, _unique_keys, _reject_constant, canonical_sha256
 from knowledge_engine.outputs import write_outputs
 from knowledge_engine.numeric_evidence import currency_unresolved, numeric_observation
 from knowledge_engine.pipeline import _private_output, _private_read, ingest_revision, load_pages, run_pass_a, run_pass_b
@@ -30,6 +30,10 @@ _PUBLIC = frozenset({"knowledge_type", "extracted_statement", "subject", "predic
                             "canonical_anchor_recovery"})
 _MAX_STATE = 32 * 1024 * 1024
 _MAX_REVISION_CANDIDATES = 10000
+_MAX_CANDIDATE_VERSION = 2147483647
+_MAX_GUARDED_WORKSPACE_ROSTER = 12
+_MAX_GUARDED_POLL_SCAN = 12
+_MAX_AUDIT_SEQ = 9007199254740991
 _WORKSPACE_PAGE_BYTES = 48 * 1024
 _WORKSPACE_KINDS = {"entity", "relationship", "action", "statement", "event"}
 _REVISION_VIEW = ("document_id", "revision_id", "source_sha256", "snapshot_sha256", "status",
@@ -101,17 +105,22 @@ def _safe_string(value, limit, *, blank=False):
 
 class Workspace:
     def __init__(self, directory, evidence, discover, *, clock=time, activation_reconciliation=False,
-                 guarded_admission=False):
+                 guarded_admission=False, reviewer_issuer=None):
         if type(activation_reconciliation) is not bool:
             raise ValueError("Activation reconciliation must be explicitly enabled")
         if type(guarded_admission) is not bool or (guarded_admission and not activation_reconciliation):
             raise ValueError("Guarded admission requires activation reconciliation")
         self._activation_reconciliation = activation_reconciliation
+        if guarded_admission and (not _safe_string(reviewer_issuer, 512) or reviewer_issuer != reviewer_issuer.strip()
+                                  or not reviewer_issuer.startswith("https://")):
+            raise ValueError("Guarded admission requires the exact trusted reviewer issuer")
         self._guarded_admission = guarded_admission
+        self._reviewer_issuer = reviewer_issuer
         self.directory = Path(directory)
         _private_output(self.directory, create=True)
         self._evidence, self._discover, self._clock = evidence, discover, clock
         self._poll_mutex = threading.Lock()
+        self._guarded_scan_offset = 0
         self._state = self.directory / "workspace.json"
         self._lock = self.directory / ".workspace.lock"
         self._discover_lock = self.directory / ".discovery.lock"
@@ -152,7 +161,8 @@ class Workspace:
                     or type(state.get("audit")) is not list):
                 raise WorkspaceError(503, "Workspace state unavailable")
             state.setdefault("identity_links", {})
-            if type(state["identity_links"]) is not dict:
+            state.setdefault("retired_guarded", {})
+            if type(state["identity_links"]) is not dict or type(state["retired_guarded"]) is not dict:
                 raise WorkspaceError(503, "Workspace state unavailable")
             yield state
 
@@ -190,7 +200,7 @@ class Workspace:
             return False
         return active.get(key) == (item["source_sha256"], item["snapshot_sha256"])
 
-    def _observe_activation(self, item, candidates=(), *, admit=False, exact_spans=False):
+    def _observe_activation(self, item, candidates=(), *, admit=False, exact_spans=False, detail=False):
         """Check complete local canonical correspondence and ask the upstream authority.
 
         First observation is diagnostic only. Even a verified continuity token
@@ -211,7 +221,7 @@ class Workspace:
                         or page.get("extraction_status") != "extracted_unverified"
                         or type(page.get("text")) is not str or not page["text"].strip()
                         or hashlib.sha256(page["text"].encode("utf-8")).hexdigest() != page.get("text_sha256")):
-                    raise WorkspaceError(409, "Current evidence is withheld")
+                    raise WorkspaceError(409, "Current evidence ineligible or withheld")
                 claims.append({"physical_page": n, "page_sha256": page["text_sha256"]})
             spans = []
             for c in candidates:
@@ -227,14 +237,21 @@ class Workspace:
                         or ev.get("exact_quote") != pages[n - 1]["text"][start:end]):
                     raise WorkspaceError(409, "Current evidence is withheld")
                 if exact_spans:
-                    spans.append({"physical_page":n, "char_start":start, "char_end":end,
-                                  "quote_sha256":hashlib.sha256(ev["exact_quote"].encode("utf-8")).hexdigest()})
+                    span = {"physical_page":n, "char_start":start, "char_end":end,
+                            "quote_sha256":hashlib.sha256(ev["exact_quote"].encode("utf-8")).hexdigest()}
+                    if span not in spans:
+                        spans.append(span)
+                    if len(spans) > 32:
+                        raise WorkspaceError(409, "Exact candidate proof exceeds supported batch")
             expected = item.get("guarded_activation_lineage" if admit else "activation_observation")
             if admit and (type(expected) is not str or not _HASH.fullmatch(expected)):
                 raise WorkspaceError(409, "Current evidence is withheld")
             params = {"expected_activation_lineage":expected}
             if admit:
-                params.update(source_sha256=item["source_sha256"], spans=[])
+                original_id = item.get("guarded_original_id")
+                if type(original_id) is not str or not _HASH.fullmatch(original_id):
+                    raise WorkspaceError(409, "Guarded evidence not provisioned")
+                params.update(source_sha256=item["source_sha256"], original_id=original_id, spans=[])
             decision = self._evidence.reconcile(document, revision, item["snapshot_sha256"], claims, **params)
 
             def verify(value, requested):
@@ -266,10 +283,14 @@ class Workspace:
                 claims = [r for r in claims if r["physical_page"] in scope]
                 params["spans"] = spans
                 verify(self._evidence.reconcile(document, revision, item["snapshot_sha256"], claims, **params), claims)
-            return token
+            return (token, decision.get("original_id")) if detail else token
         except WorkspaceError:
             raise
-        except (AttributeError, EvidenceError, OSError, TypeError, ValueError, KeyError):
+        except EvidenceError as exc:
+            if str(exc) == "Evidence revision exceeds page limit":
+                raise WorkspaceError(409, "Guarded revision exceeds the supported page bound") from None
+            raise WorkspaceError(503, "Current evidence unavailable") from None
+        except (AttributeError, OSError, TypeError, ValueError, KeyError):
             raise WorkspaceError(503, "Current evidence unavailable") from None
 
     def _require_admission(self, item, candidates=(), *, exact_spans=False):
@@ -285,11 +306,15 @@ class Workspace:
             # A document roster does not carry permission to publish knowledge.
             return []
         active = self._active()
+        if self._guarded_admission:
+            rows, outcome = self._guarded_roster(active)
+            if rows is None or outcome in ("not_provisioned", "partially_withheld"):
+                raise WorkspaceError(409, "Current evidence is withheld")
+            return rows
         with self._transaction() as state:
             self._authorize(subject)
             return [{k: item.get(k) for k in _REVISION_VIEW}
-                    for key,item in state["revisions"].items()
-                    if self._is_current(active,key,item) and self._visible_revision(item)]
+                    for key,item in state["revisions"].items() if self._is_current(active,key,item)]
 
     def candidates(self, subject, document, revision, disposition):
         key = _revision_key(document, revision)
@@ -343,27 +368,69 @@ class Workspace:
                 break
         return result
 
-    def _visible_revision(self, item):
-        if not self._guarded_admission:
-            return True
-        try:
-            self._require_admission(item)
-            return True
-        except WorkspaceError as exc:
-            if exc.code == 409:
-                return False
-            raise
+    def _guarded_roster(self, active):
+        with self._transaction() as state:
+            selected = [(key,item) for key,item in sorted(state["revisions"].items())
+                        if self._is_current(active,key,item)]
+            old_scope = any(key not in active for key in state["revisions"])
+        if len(active) > _MAX_GUARDED_WORKSPACE_ROSTER:
+            raise WorkspaceError(503, "Guarded revision catalogue exceeds supported live authority limit")
+        rows, withheld = [], set()
+        for key in sorted(active.keys() - {key for key,_ in selected}):
+            doc, rev = key.split(":")
+            source, snapshot = active[key]
+            new = {"document_id":doc,"revision_id":rev,"source_sha256":source,"snapshot_sha256":snapshot}
+            try:
+                self._observe_activation(new, detail=True)
+            except WorkspaceError as exc:
+                if exc.code != 409:
+                    raise
+                withheld.add("ineligible")
+            else:
+                withheld.add("not_provisioned")
+        if old_scope:
+            withheld.add("stale")
+        for key,item in selected:
+            if not item.get("guarded_original_id"):
+                withheld.add("not_provisioned")
+                continue
+            if item["status"] == "withheld":
+                withheld.add("withheld")
+                continue
+            try:
+                self._require_admission(item)
+            except WorkspaceError as exc:
+                if exc.code != 409:
+                    raise
+                withheld.add("ineligible" if "page bound" in str(exc) or "ineligible" in str(exc) else "stale")
+                continue
+            rows.append({k:item.get(k) for k in _REVISION_VIEW})
+        with self._transaction() as state:
+            now = [(key,item) for key,item in sorted(state["revisions"].items())
+                   if self._is_current(active,key,item)]
+            if now != selected:
+                raise WorkspaceError(409, "Workspace catalogue changed; retry")
+        if rows:
+            return rows, "partially_withheld" if withheld else "available"
+        if withheld:
+            return None, min(withheld) if len(withheld)==1 else "withheld"
+        return [], "not_provisioned" if active else "available_empty"
 
     def workspace_revisions(self, subject, **page):
         self.principal(subject)
         if self._activation_reconciliation and not self._guarded_admission:
             return self._catalogue_page(subject, "revisions", None, scope=None, **page)
         active = self._active()
+        if self._guarded_admission:
+            rows, outcome = self._guarded_roster(active)
+            if self._active() != active:
+                raise WorkspaceError(409, "Workspace catalogue authority changed; retry")
+            return self._catalogue_page(subject, "revisions", rows, scope=outcome, state=outcome, **page)
         with self._transaction() as state:
             self._authorize(subject)
             rows = [{k: item.get(k) for k in _REVISION_VIEW}
                     for key, item in sorted(state["revisions"].items())
-                    if self._is_current(active, key, item) and self._visible_revision(item)]
+                    if self._is_current(active, key, item)]
         if self._active() != active:
             raise WorkspaceError(409, "Workspace catalogue authority changed; retry")
         return self._catalogue_page(subject, "revisions", rows, scope=None, **page)
@@ -414,8 +481,6 @@ class Workspace:
                 raise WorkspaceError(404, "Current revision not discovered")
             bindings = {k: item[k] for k in ("source_sha256", "snapshot_sha256")}
             candidates = [value for _, value in sorted(item["candidates"].items()) if value["status"] == disposition]
-            self._require_admission(item, [value for value in candidates if value["eligible"] is True
-                                           and value["status"] != "rejected"])
             rows = [self._workspace_candidate(value, document, revision) for value in candidates]
         if self._active().get(key) != active.get(key):
             raise WorkspaceError(409, "Workspace candidate authority changed; retry")
@@ -428,8 +493,16 @@ class Workspace:
                            *row.get("evidence", {}).values())
                 return any(isinstance(value, str) and folded in value.casefold() for value in visible)
             rows = [row for row in rows if contains_visible_text(row)]
-        return self._catalogue_page(subject, "candidates", rows,
-                                    scope=[scope, bindings], **bindings, **page)
+        selected = self._catalogue_page(subject, "candidates", rows,
+                                        scope=[scope, bindings], **bindings, **page)
+        if self._guarded_admission:
+            exact = [item["candidates"][row["candidate_id"]] for row in selected["candidates"]
+                     if row.get("eligible") is True and row["status"] != "rejected"]
+            self._require_admission(item, exact)
+            with self._transaction() as state:
+                if state["revisions"].get(key) != item:
+                    raise WorkspaceError(409, "Workspace candidate authority changed; retry")
+        return selected
 
     @staticmethod
     def _approved_candidate_snapshot(state, key, document, revision, candidate_id, version, authority):
@@ -451,10 +524,17 @@ class Workspace:
         # This audit is produced atomically with the existing administrator
         # decision. Do not infer intent from current status, a list order,
         # current requester identity, or candidate text.
+        if any(type(event) is dict and event.get("revision") == key
+               and event.get("action") in {"approve","edit","reject","merge"}
+               and (type(event.get("target")) is not dict
+                    or type(event["target"].get("candidate")) is not str)
+               for event in state["audit"]):
+            withheld()
         matches = [(index, event) for index, event in enumerate(state["audit"], start=1)
                    if type(event) is dict and event.get("revision") == key
                    and type(event.get("target")) is dict
-                   and event["target"].get("candidate") == candidate_id]
+                   and (event["target"].get("candidate") == candidate_id
+                        or event["target"].get("target") == candidate_id)]
         if not matches:
             withheld()
         index, decision = matches[-1]
@@ -464,7 +544,7 @@ class Workspace:
         if (len(exact) != 1 or exact[0] is not decision or decision.get("action") != "approve"
                 or not _safe_string(actor, 256) or actor != actor.strip()
                 or type(at) not in (int, float) or not math.isfinite(at) or not 0 <= at <= 253402300799
-                or type(sequence) is not int or sequence != index):
+                or type(sequence) is not int or sequence != index or not 1 <= sequence <= _MAX_AUDIT_SEQ):
             withheld()
         return {
             "schema":1, "document_id":document, "revision_id":revision, "source_sha256":source,
@@ -481,14 +561,28 @@ class Workspace:
         candidate = item["candidates"][candidate_id]
         ev = candidate["evidence"]
         semantic = {key:ev.get(key) for key in _SEMANTIC_RECEIPT}
-        if (semantic["knowledge_type"] not in ("relationship", "action", "statement", "event")
-                or not all(_safe_string(value, 2048) for value in semantic.values())
+        if semantic["knowledge_type"] != "relationship":
+            raise WorkspaceError(409, "Candidate type does not support guarded transfer")
+        if (not all(_safe_string(value, 2048) for value in semantic.values())
                 or semantic["evidence_class"] not in _RECEIPT_EVIDENCE_CLASSES
                 or semantic["attribution"].strip().casefold() in _UNRESOLVED_ATTRIBUTIONS
                 or semantic["extracted_statement"] not in receipt["evidence"]["exact_quote"]):
             raise WorkspaceError(409, "Reviewed source receipt withheld")
-        token = self._require_admission(item, [candidate], exact_spans=True)
-        return dict(receipt, schema=2, activation_lineage=token, semantic=semantic)
+        decision = state["audit"][receipt["approval"]["audit_sequence"] - 1]
+        if (decision.get("reviewer_issuer") != self._reviewer_issuer
+                or decision.get("reviewer_role") != ADMINISTRATOR
+                or decision["target"].get("guarded_activation_lineage") != item.get("guarded_activation_lineage")
+                or decision["target"].get("semantic_sha256") != canonical_sha256([semantic, receipt["evidence"]])):
+            raise WorkspaceError(409, "Reviewed source receipt withheld")
+        receipt["approval"] = {"audit_sequence":receipt["approval"]["audit_sequence"],
+                               "reviewed_at_unix_ms":int(decision["at"] * 1000),
+                               "reviewer_issuer":self._reviewer_issuer,
+                               "reviewer_subject_sha256":hashlib.sha256(
+                                   (self._reviewer_issuer + "\x00" + decision["subject"]).encode("utf-8")).hexdigest()}
+        bound = dict(receipt, schema=2, receipt_binding_schema=1, purpose="independent_investigation_import",
+                     activation_lineage=item["guarded_activation_lineage"], original_id=item["guarded_original_id"],
+                     semantic=semantic)
+        return dict(bound, receipt_sha256=canonical_sha256(bound))
 
     def approved_candidate_receipt(self, subject, document, revision, candidate_id, *, version):
         key = _revision_key(document, revision)
@@ -508,6 +602,9 @@ class Workspace:
             if item is None or not self._is_current({key:active}, key, item):
                 raise WorkspaceError(409, "Reviewed source receipt withheld")
             receipt = snapshot(state, key, document, revision, candidate_id, version, active)
+            candidate = item["candidates"][candidate_id]
+        if self._guarded_admission:
+            self._require_admission(item, [candidate], exact_spans=True)
         if self._active().get(key) != active:
             raise WorkspaceError(409, "Reviewed source receipt withheld")
         with self._transaction() as state:
@@ -585,6 +682,19 @@ class Workspace:
                     or other["field"] not in ("subject","object")):
                 raise WorkspaceError(422, "Invalid identity endpoint")
         active = self._active()
+        prior = None
+        if self._guarded_admission:
+            with self._transaction() as state:
+                item = state["revisions"].get(key)
+                if item is None or not self._is_current(active,key,item):
+                    raise WorkspaceError(404, "Current revision not discovered")
+                endpoints = [self._identity_endpoint(item, end["candidate_id"], end["field"], end["candidate_version"])
+                             for end in (left,right)]
+                candidates = tuple(item["candidates"][e["candidate_id"]] for e in endpoints)
+                prior = (item.get("guarded_activation_lineage"), candidates)
+            self._require_admission(item,candidates,exact_spans=True)
+            if reauthorize is not None:
+                reauthorize()
         with self._transaction() as state:
             item = state["revisions"].get(key)
             if item is None or not self._is_current(active,key,item):
@@ -593,10 +703,12 @@ class Workspace:
                    for end in (left,right)]
             if a["candidate_id"] == b["candidate_id"] or a["source_name"] == b["source_name"]:
                 raise WorkspaceError(409, "Select two distinct anchored names on different candidates")
-            self._require_admission(item, (item["candidates"][a["candidate_id"]],
-                                           item["candidates"][b["candidate_id"]]))
-            if reauthorize is not None:
-                reauthorize()
+            candidates = (item["candidates"][a["candidate_id"]], item["candidates"][b["candidate_id"]])
+            if self._guarded_admission:
+                if prior != (item.get("guarded_activation_lineage"),candidates):
+                    raise WorkspaceError(409, "Identity evidence changed")
+            else:
+                self._require_admission(item,candidates)
             endpoints = sorted((e["candidate_id"],e["candidate_version"],e["field"]) for e in (a,b))
             link_id = hashlib.sha256(json.dumps([key,endpoints],separators=(",",":")).encode()).hexdigest()
             registry = state["identity_links"].setdefault(key,{})
@@ -615,28 +727,58 @@ class Workspace:
             return state["audit"][-500:]
 
     def _record(self, state, subject, action, key, target, reason):
-        state["audit"].append({"sequence": len(state["audit"]) + 1, "at": self._clock(),
-                               "subject": subject, "action": action, "revision": key,
-                               "target": target, "reason": reason})
+        sequence = len(state["audit"]) + 1
+        if sequence > _MAX_AUDIT_SEQ:
+            raise WorkspaceError(503, "Workspace audit capacity reached")
+        event = {"sequence":sequence, "at":self._clock(), "subject":subject, "action":action,
+                 "revision":key, "target":target, "reason":reason}
+        if self._guarded_admission:
+            event.update(reviewer_issuer=self._reviewer_issuer, reviewer_role=ADMINISTRATOR)
+        state["audit"].append(event)
 
     def review(self, subject, document, revision, candidate_id, action, version, reason, *, edits=None,
                target=None, target_version=None, reauthorize=None):
         key = _revision_key(document, revision)
         if not _safe_string(reason, 1000):
             raise WorkspaceError(422, "A review reason is required")
+        if type(version) is not int or not 1 <= version <= _MAX_CANDIDATE_VERSION:
+            raise WorkspaceError(422, "Invalid candidate version")
         if self.principal(subject)["role"] != ADMINISTRATOR:
             raise WorkspaceError(403, "Workspace permission denied")
         historical_rejection = self._activation_reconciliation and action == "reject"
         active = {} if historical_rejection else self._active()
+        prechecked = None
+        if self._guarded_admission and not historical_rejection:
+            with self._transaction() as state:
+                item = state["revisions"].get(key)
+                c = item["candidates"].get(candidate_id) if item and self._is_current(active,key,item) else None
+                if c is None:
+                    raise WorkspaceError(404, "Candidate not found")
+                if c["version"] != version or version == _MAX_CANDIDATE_VERSION:
+                    raise WorkspaceError(409, "Candidate version changed or exhausted")
+                shortlist = [c]
+                if action == "merge" and target in item["candidates"]:
+                    shortlist.append(item["candidates"][target])
+                prechecked = (item.get("guarded_activation_lineage"), tuple(shortlist))
+            self._require_admission(item, shortlist, exact_spans=True)
+            if reauthorize is not None:
+                reauthorize()
         with self._transaction() as state:
             self._authorize(subject, admin=True)
             item = state["revisions"].get(key)
             c = (item["candidates"].get(candidate_id)
                  if item and (historical_rejection or self._is_current(active,key,item)) else None)
+            if c is None and historical_rejection:
+                matches = [old for old in state["retired_guarded"].values()
+                           if old["document_id"] == document and old["revision_id"] == revision
+                           and candidate_id in old["candidates"]]
+                if len(matches) == 1:
+                    item = matches[0]
+                    c = item["candidates"][candidate_id]
             if c is None:
                 raise WorkspaceError(404, "Candidate not found")
-            if c["version"] != version:
-                raise WorkspaceError(409, "Candidate version changed")
+            if c["version"] != version or version == _MAX_CANDIDATE_VERSION:
+                raise WorkspaceError(409, "Candidate version changed or exhausted")
             if c["status"] in ("merged", "rejected"):
                 raise WorkspaceError(409, "Candidate decision is terminal")
             if not historical_rejection:
@@ -645,8 +787,12 @@ class Workspace:
                     other = item["candidates"].get(target)
                     if other is not None:
                         selected.append(other)
-                self._require_admission(item, selected)
-            if reauthorize is not None:
+                if self._guarded_admission:
+                    if prechecked != (item.get("guarded_activation_lineage"), tuple(selected)):
+                        raise WorkspaceError(409, "Candidate or admission changed")
+                else:
+                    self._require_admission(item, selected)
+            if historical_rejection and reauthorize is not None:
                 reauthorize()
             if action == "edit":
                 if (type(edits) is not dict or not edits or not edits.keys() <= _EDIT
@@ -663,6 +809,7 @@ class Workspace:
             elif action == "merge":
                 other = item["candidates"].get(target)
                 if (not other or target == candidate_id or other["version"] != target_version
+                        or other["version"] >= _MAX_CANDIDATE_VERSION
                         or c["status"] != "provisional" or other["status"] != "provisional"
                         or not (c["eligible"] and other["eligible"])):
                     raise WorkspaceError(409, "Merge requires two current anchored provisional candidates in one revision")
@@ -671,8 +818,18 @@ class Workspace:
             else:
                 raise WorkspaceError(422, "Invalid review action")
             c["version"] += 1
-            self._record(state, subject.subject, action, key, {"candidate": candidate_id, "version": c["version"],
-                                                      "target": target, "display": c["display"]}, reason)
+            decision = {"candidate":candidate_id, "version":c["version"], "target":target, "display":c["display"]}
+            if self._guarded_admission and action == "approve":
+                ev = c["evidence"]
+                visible = Workspace._workspace_candidate(c, document, revision)["evidence"]
+                proof_keys = ("page_number", "text_sha256", "char_start", "char_end", "exact_quote",
+                              "anchor_status", "page_extraction_status")
+                if not set(proof_keys) <= visible.keys():
+                    raise WorkspaceError(409, "Candidate evidence withheld")
+                decision.update(guarded_activation_lineage=item["guarded_activation_lineage"],
+                                semantic_sha256=canonical_sha256([{k:ev.get(k) for k in _SEMANTIC_RECEIPT},
+                                                                   {k:visible[k] for k in proof_keys}]))
+            self._record(state, subject.subject, action, key, decision, reason)
             _save(self._state, state)
             if historical_rejection:
                 return {k: c[k] for k in ("candidate_id", "version", "status")}
@@ -727,14 +884,47 @@ class Workspace:
                 _save(self._state, state)
         return "withheld"
 
+    def _next_guarded_activation(self, roster):
+        active = [row for row in roster if row.get("available") is True]
+        if not active:
+            return None, "idle"
+        if len({_revision_key(row["document_id"], row["revision_id"]) for row in active}) != len(active):
+            return None, "upstream_unavailable"
+        with self._transaction() as state:
+            observed = {key:(item.get("guarded_activation_lineage"),item.get("guarded_original_id"))
+                        for key,item in state["revisions"].items()}
+        keys = ("document_id","revision_id","source_sha256","snapshot_sha256")
+        base = self._guarded_scan_offset % len(active)
+        outcome = "idle"
+        for step in range(min(len(active), _MAX_GUARDED_POLL_SCAN)):
+            pos = (base + step) % len(active)
+            self._guarded_scan_offset = pos + 1
+            row = active[pos]
+            item = {k:row[k] for k in keys}
+            key = _revision_key(item["document_id"], item["revision_id"])
+            try:
+                token, original = self._observe_activation(item, detail=True)
+                if not token or not original:
+                    outcome = "withheld"
+                    continue
+                if (token, original) == observed.get(key):
+                    continue
+                item.update(guarded_activation_lineage=token, guarded_original_id=original)
+                self._require_admission(item)
+                return (row, key, item), "ready"
+            except WorkspaceError as exc:
+                outcome = "withheld" if exc.code == 409 else "upstream_unavailable"
+        return None, outcome
+
     def _poll(self):
         try:
             roster = self._evidence.documents()["documents"]
             observed_at = self._clock()
         except (EvidenceError, OSError):
             return "upstream_unavailable"
-        if len(roster) > 1000:
+        if type(roster) is not list or len(roster) > 1000:
             return "roster_over_limit"
+        guarded_pick, guarded_outcome = self._next_guarded_activation(roster) if self._guarded_admission else (None,None)
         with self._transaction() as state:
             # Discovery lock is process-wide; any preexisting running entry
             # therefore belonged to an interrupted process. Do not replay it.
@@ -743,30 +933,37 @@ class Workspace:
                 if item["status"] == "running":
                     item["status"] = "interrupted"
                     recovered = True
-            row = next((r for r in roster if r.get("available") is True
-                        and _revision_key(r["document_id"], r["revision_id"]) not in state["revisions"]), None)
-            if row is None:
-                if recovered:
-                    _save(self._state, state)
-                return "idle"
-            key = _revision_key(row["document_id"], row["revision_id"])
-            item = {**{k: row[k] for k in ("document_id", "revision_id", "source_sha256", "snapshot_sha256")},
-                    "status": "running", "candidates": {}, "discovered_at": observed_at,
-                    "started_at": self._clock(), "completed_at": None, "engine_durations_ms": None}
             if self._guarded_admission:
-                try:
-                    item["guarded_activation_lineage"] = self._observe_activation(item)
-                    self._require_admission(item)
-                except WorkspaceError as exc:
+                if guarded_pick is None:
                     if recovered:
                         _save(self._state, state)
-                    return "withheld" if exc.code == 409 else "upstream_unavailable"
+                    return guarded_outcome
+                row, key, item = guarded_pick
+                if key in state["revisions"]:
+                    old = state["revisions"][key]
+                    old_id = canonical_sha256([key,old.get("guarded_activation_lineage"),old.get("guarded_original_id")])
+                    if old_id in state["retired_guarded"]:
+                        raise WorkspaceError(409, "Evidence activation history is ambiguous")
+                    state["retired_guarded"][old_id] = old
+            else:
+                row = next((r for r in roster if r.get("available") is True
+                            and _revision_key(r["document_id"], r["revision_id"]) not in state["revisions"]), None)
+                if row is None:
+                    if recovered:
+                        _save(self._state,state)
+                    return "idle"
+                key = _revision_key(row["document_id"], row["revision_id"])
+                item = {k:row[k] for k in ("document_id","revision_id","source_sha256","snapshot_sha256")}
+            item.update(status="running", candidates={}, discovered_at=observed_at, started_at=self._clock(),
+                        completed_at=None, engine_durations_ms=None)
             state["revisions"][key] = item
             _save(self._state, state)
         status, results, durations = "failed", {}, {}
         launched = perf_counter()
         try:
-            outcome = self._discover(row, self.directory / hashlib.sha256(key.encode()).hexdigest())
+            run_identity = (canonical_sha256([key,item.get("guarded_activation_lineage")]) if self._guarded_admission
+                            else hashlib.sha256(key.encode()).hexdigest())
+            outcome = self._discover(row, self.directory / run_identity)
             if outcome["status"] not in ("complete", "incomplete"):
                 raise ValueError("Unknown discovery status")
             measured = outcome.get("engine_durations_ms", {})
@@ -781,6 +978,10 @@ class Workspace:
                 if (type(cid) is not str or not _CANDIDATE.fullmatch(cid) or raw.get("document_id") != row["document_id"]
                         or raw.get("revision_id") != row["revision_id"]):
                     raise ValueError("Candidate revision mismatch")
+                if self._guarded_admission:
+                    cid = "cand-" + canonical_sha256([run_identity,cid])[:16]
+                    if cid in results:
+                        raise ValueError("Duplicate activation candidate identity")
                 eligible = (
                     raw.get("anchor_status") == "exact_unique_text"
                     and raw.get("page_extraction_status") == "extracted_unverified"
@@ -788,6 +989,8 @@ class Workspace:
                     and not currency_unresolved(raw))
                 record = {k: raw[k] for k in _PUBLIC if k in raw}
                 record["fact_validation_status"] = "not_verified"
+                if self._guarded_admission:
+                    record["candidate_id"] = cid
                 results[cid] = {"candidate_id": cid, "version": 1, "status": "provisional" if eligible else "unresolved",
                                 "eligible": eligible, "evidence": record, "display": {}}
             if self._active().get(key) != (row["source_sha256"],row["snapshot_sha256"]):
@@ -796,13 +999,12 @@ class Workspace:
                 status = outcome["status"]
         except (EvidenceError, OSError, ValueError, KeyError, ImportError):
             results = {}
+        if self._guarded_admission:
+            try:
+                self._require_admission(item,[c for c in results.values() if c["eligible"] is True])
+            except WorkspaceError:
+                status,results = "withheld",{}
         with self._transaction() as state:
-            if self._guarded_admission:
-                try:
-                    self._require_admission(state["revisions"][key],
-                                            [c for c in results.values() if c["eligible"] is True])
-                except WorkspaceError:
-                    status, results = "withheld", {}
             durations["total"] = round((perf_counter()-launched)*1000,3)
             state["revisions"][key].update(status=status,candidates=results,
                 completed_at=self._clock(),engine_durations_ms=durations)
