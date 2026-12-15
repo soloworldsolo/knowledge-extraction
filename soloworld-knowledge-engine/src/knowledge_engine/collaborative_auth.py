@@ -26,7 +26,7 @@ class IdentityUnavailable(ValueError):
 
 
 class IntrospectionVerifier:
-    def __init__(self, url, issuer, audience, client_id, client_secret, *, clock=time.time):
+    def __init__(self, url, issuer, audience, client_id, client_secret, *, clock=time.time, human_client_id=None):
         target = urlsplit(url)
         if (target.scheme != "https" or not target.hostname
                 or target.username is not None or target.password is not None
@@ -38,6 +38,11 @@ class IntrospectionVerifier:
         for value in (url, issuer, audience, client_id, client_secret):
             if len(value) > 4096 or any(ord(c) < 32 or ord(c) == 127 for c in value):
                 raise ValueError("Invalid introspection configuration")
+        if human_client_id is not None and (type(human_client_id) is not str
+                or not 0 < len(human_client_id) <= 256 or human_client_id != human_client_id.strip()
+                or any(ord(c) < 33 or ord(c) > 126 for c in human_client_id)):
+            raise ValueError("Configure the exact authorized human OIDC client")
+        self._human_client_id = human_client_id
         self._url, self._issuer, self._audience, self._clock = url, issuer, audience, clock
         self._authorization = "Basic " + base64.b64encode(f"{client_id}:{client_secret}".encode()).decode("ascii")
         self._opener = build_opener(ProxyHandler({}), _NoRedirect())
@@ -76,6 +81,14 @@ class IntrospectionVerifier:
                 or not (aud == self._audience or type(aud) is list and self._audience in aud
                         and all(type(a) is str for a in aud))):
             return None
+        if self._human_client_id is not None:
+            # Requires a dedicated login-only BFF client (no service account,
+            # direct grant or unreviewed token exchange in Keycloak).
+            if (info.get("azp") != self._human_client_id
+                    or info.get("client_id", self._human_client_id) != self._human_client_id
+                    or info.get("grant_type") == "client_credentials"
+                    or "soloworld_role" not in info):
+                return None
         role = info.get("soloworld_role", USER)
         if type(role) is not str or role not in (USER, ADMINISTRATOR):
             return None

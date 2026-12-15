@@ -112,13 +112,16 @@ def create_server(address, workspace, verify_token, *, poll_interval=None, revie
                 raise WorkspaceError(422, "Expected a JSON object")
             return value
 
+        def _require_same_principal(self, subject):
+            if self._subject() != subject:
+                raise WorkspaceError(403, "Workspace permission changed; sign in again")
+
         def _workspace_read(self, subject, operation, *args, **params):
             try:
                 result = operation(subject, *args, **params)
             except (KeyError, TypeError, OverflowError):
                 raise WorkspaceError(503, "Workspace catalogue unavailable") from None
-            if self._subject() != subject:
-                raise WorkspaceError(403, "Workspace permission changed; sign in again")
+            self._require_same_principal(subject)
             return result
 
         def _dispatch(self, method):
@@ -130,6 +133,8 @@ def create_server(address, workspace, verify_token, *, poll_interval=None, revie
                 if path.scheme or path.netloc or path.fragment:
                     raise WorkspaceError(400, "Invalid request path")
                 subject = self._subject()
+                review_auth = ({"reauthorize":lambda: self._require_same_principal(subject)}
+                               if workspace._guarded_admission else {})
                 if method == "GET" and path.path == "/v1/me" and not path.query:
                     result = workspace.principal(subject)
                 elif method == "GET" and review_catalogue is True and path.path == "/v1/workspace/revisions":
@@ -161,7 +166,7 @@ def create_server(address, workspace, verify_token, *, poll_interval=None, revie
                     data = self._body()
                     if data.keys() != {"left","right","reason"}:
                         raise WorkspaceError(422, "Invalid identity link fields")
-                    result = {"identity_link":workspace.link_identity(subject,*hit.groups(),**data)}
+                    result = {"identity_link":workspace.link_identity(subject,*hit.groups(),**data,**review_auth)}
                 elif method == "POST" and not path.query and (hit := _REVIEW.fullmatch(path.path)):
                     if workspace.principal(subject)["role"] != "ADMINISTRATOR":
                         raise WorkspaceError(403, "Workspace permission denied")
@@ -182,7 +187,7 @@ def create_server(address, workspace, verify_token, *, poll_interval=None, revie
                         allowed = expected
                     if data.keys() != allowed:
                         raise WorkspaceError(422, "Invalid review fields")
-                    result = {"candidate":workspace.review(subject,*hit.groups(),**data)}
+                    result = {"candidate":workspace.review(subject,*hit.groups(),**data,**review_auth)}
                 else:
                     workspace.principal(subject)
                     raise WorkspaceError(404, "Route not found")
@@ -265,14 +270,18 @@ def main():
     env = os.environ
     try:
         evidence = EvidenceClient(env["RAG_EVIDENCE_ORIGIN"], env["RAG_EVIDENCE_API_KEY"])
+        guarded_admission = env.get("KE_GUARDED_EVIDENCE_ADMISSION") == "1"
+        human_client = env["KE_OIDC_HUMAN_CLIENT_ID"] if guarded_admission else env.get("KE_OIDC_HUMAN_CLIENT_ID")
         verify = IntrospectionVerifier(env["KE_OIDC_INTROSPECTION_URL"], env["KE_OIDC_ISSUER"],
-            env["KE_OIDC_AUDIENCE"], env["KE_OIDC_CLIENT_ID"], env["KE_OIDC_CLIENT_SECRET"])
+            env["KE_OIDC_AUDIENCE"], env["KE_OIDC_CLIENT_ID"], env["KE_OIDC_CLIENT_SECRET"],
+            human_client_id=human_client)
         workspace = Workspace(Path(env["KE_WORKSPACE"]), evidence,
             engine_discovery(evidence,env["KE_LOCAL_MODEL"],env["KE_LOCAL_MODEL_URL"],
                              numeric_fidelity=env.get("KE_NUMERIC_EVIDENCE_FIDELITY") == "1",
                              canonical_anchor_recovery=env.get("KE_CANONICAL_ANCHOR_RECOVERY") == "1",
                              extraction_completeness=env.get("KE_EXTRACTION_COMPLETENESS") == "1"),
-            activation_reconciliation=env.get("KE_RAG_ACTIVATION_RECONCILIATION") == "1")
+            activation_reconciliation=env.get("KE_RAG_ACTIVATION_RECONCILIATION") == "1",
+            guarded_admission=guarded_admission)
         port = int(env["KE_COLLABORATIVE_PORT"])
         if not 1024 <= port <= 65535:
             raise ValueError("Set an explicit nonprivileged collaborative port")

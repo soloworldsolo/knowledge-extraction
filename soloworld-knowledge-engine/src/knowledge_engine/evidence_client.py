@@ -201,8 +201,8 @@ class EvidenceClient:
         return manifest, pages
 
     def reconcile(self, document_id, revision_id, snapshot_sha256, pages, *,
-                  expected_activation_lineage=None):
-        """Read bounded freshness diagnostics, never authorization to admit evidence."""
+                  expected_activation_lineage=None, source_sha256=None, spans=None):
+        """Read freshness diagnostics or opt in to exact, bounded source admission."""
         body = {"document_id": _id(document_id), "revision_id": _id(revision_id),
                 "snapshot_sha256": _id(snapshot_sha256), "pages": []}
         if expected_activation_lineage is not None:
@@ -218,16 +218,32 @@ class EvidenceClient:
             seen.add(page)
             body["pages"].append({"physical_page": page, "page_sha256": _id(row["page_sha256"])})
 
+        if source_sha256 is not None or spans is not None:
+            body["source_sha256"] = _id(source_sha256)
+            _require(type(spans) is list and len(spans) <= 32, "Invalid reconciliation spans")
+            for span in spans:
+                _require(type(span) is dict and span.keys() == {
+                    "physical_page", "char_start", "char_end", "quote_sha256"}
+                    and type(span["physical_page"]) is int and span["physical_page"] in seen
+                    and type(span["char_start"]) is int and type(span["char_end"]) is int
+                    and 0 <= span["char_start"] < span["char_end"] <= 262144,
+                    "Invalid reconciliation span")
+                _id(span["quote_sha256"])
+            body["spans"] = spans
         result = self._request("/reconcile", body)
         required = {"revision_current", "activation_continuity", "withhold", "pages"}
         _require(required <= result.keys() <= required | {"activation_lineage"}
-                 and result["revision_current"] is True and result["withhold"] is True,
+                 and result["revision_current"] is True and type(result["withhold"]) is bool,
                  "Invalid reconciliation outcome")
         lineage = _id(result["activation_lineage"]) if "activation_lineage" in result else None
         continuity = result["activation_continuity"]
         wanted = ("unverified" if lineage is None or expected_activation_lineage is None else
                   "verified" if lineage == expected_activation_lineage else "changed")
         _require(continuity == wanted, "Inconsistent reconciliation continuity outcome")
+        allowed = result["withhold"] is False
+        _require(not allowed or (source_sha256 is not None and wanted == "verified"
+                                 and all(item in body for item in ("expected_activation_lineage", "spans"))),
+                 "Unexpected reconciliation admission")
         code = {"verified": "ADMISSION_NOT_AUTHORIZED", "changed": "ACTIVATION_CHANGED",
                 "unverified": "ACTIVATION_UNVERIFIED"}[wanted]
         rows = result["pages"]
@@ -239,9 +255,19 @@ class EvidenceClient:
                      and type(row["physical_page"]) is int
                      and row["physical_page"] == supplied["physical_page"]
                      and type(row["digest_matches"]) is bool
-                     and type(row["extraction_eligible"]) is bool and row["withhold"] is True
+                     and type(row["extraction_eligible"]) is bool and row["withhold"] is result["withhold"]
                      and type(row["reasons"]) is list, "Invalid reconciliation page response")
             why = row["reasons"]
+            if allowed:
+                _require(row["digest_matches"] and row["extraction_eligible"] and not why,
+                         "Inconsistent reconciliation admission")
+                continue
+            if source_sha256 is not None:
+                # A failed admission is authoritative withholding. No diagnostic
+                # reason may turn it into permission or trigger a fallback.
+                _require(0 < len(why) <= 8 and all(type(c) is str and re.fullmatch(r"[A-Z_]{1,48}", c)
+                                                    for c in why), "Invalid withholding reasons")
+                continue
             if "PAGE_NOT_FOUND" in why:
                 expected_reasons = ["PAGE_NOT_FOUND"] + ([] if wanted == "unverified" else [code])
                 _require(not row["digest_matches"] and not row["extraction_eligible"],
