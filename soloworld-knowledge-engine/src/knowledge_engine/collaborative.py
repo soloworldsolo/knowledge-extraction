@@ -373,6 +373,76 @@ class Workspace:
                                     scope=[scope, bindings], **bindings, **page)
 
     @staticmethod
+    def _approved_candidate_snapshot(state, key, document, revision, candidate_id, version, authority):
+        def withheld():
+            raise WorkspaceError(409, "Reviewed source receipt withheld")
+        item = state["revisions"].get(key)
+        candidate = item["candidates"].get(candidate_id) if item else None
+        if (not item or authority != (item["source_sha256"], item["snapshot_sha256"])
+                or not candidate or candidate["candidate_id"] != candidate_id
+                or type(candidate["version"]) is not int or candidate["version"] != version
+                or candidate["status"] != "approved" or candidate["eligible"] is not True):
+            withheld()
+        source, snapshot = authority
+        if not all(type(value) is str and _HASH.fullmatch(value) for value in (source, snapshot)):
+            withheld()
+        witness = Workspace._workspace_candidate(candidate, document, revision)["evidence"]
+        if witness.get("candidate_id") != candidate_id or "exact_quote" not in witness:
+            withheld()
+        # This audit is produced atomically with the existing administrator
+        # decision. Do not infer intent from current status, a list order,
+        # current requester identity, or candidate text.
+        matches = [(index, event) for index, event in enumerate(state["audit"], start=1)
+                   if type(event) is dict and event.get("revision") == key
+                   and type(event.get("target")) is dict
+                   and event["target"].get("candidate") == candidate_id]
+        if not matches:
+            withheld()
+        index, decision = matches[-1]
+        actor, at, sequence = (decision.get(k) for k in ("subject", "at", "sequence"))
+        exact = [event for _, event in matches
+                 if type(event["target"].get("version")) is int and event["target"]["version"] == version]
+        if (len(exact) != 1 or exact[0] is not decision or decision.get("action") != "approve"
+                or not _safe_string(actor, 256) or actor != actor.strip()
+                or type(at) not in (int, float) or not math.isfinite(at) or not 0 <= at <= 253402300799
+                or type(sequence) is not int or sequence != index):
+            withheld()
+        return {
+            "schema":1, "document_id":document, "revision_id":revision, "source_sha256":source,
+            "snapshot_sha256":snapshot, "candidate_id":candidate_id, "version":version, "status":"approved",
+            "approval":{"audit_sequence":sequence, "reviewed_at":at,
+                        "reviewer_subject_sha256":hashlib.sha256(actor.encode("utf-8")).hexdigest()},
+            "evidence":{k:witness[k] for k in ("page_number","text_sha256","char_start","char_end","exact_quote",
+                                              "anchor_status","page_extraction_status")},
+        }
+
+    def approved_candidate_receipt(self, subject, document, revision, candidate_id, *, version):
+        key = _revision_key(document, revision)
+        if (type(candidate_id) is not str or not _CANDIDATE.fullmatch(candidate_id)
+                or type(version) is not int or not 1 <= version <= 2147483647):
+            raise WorkspaceError(422, "Invalid reviewed source coordinates")
+        self.principal(subject)
+        # A verified continuity diagnostic is not permission, and can never
+        # reach this incumbent-mode receipt. Guarded mode remains withheld.
+        if self._activation_reconciliation:
+            raise WorkspaceError(409, "Reviewed source receipt withheld")
+        active = self._active().get(key)
+        with self._transaction() as state:
+            self._authorize(subject)
+            receipt = self._approved_candidate_snapshot(state, key, document, revision, candidate_id, version, active)
+        if self._active().get(key) != active:
+            raise WorkspaceError(409, "Reviewed source receipt withheld")
+        with self._transaction() as state:
+            self._authorize(subject)
+            # Catch local decision/version changes during the upstream check.
+            if self._approved_candidate_snapshot(state, key, document, revision, candidate_id, version, active) != receipt:
+                raise WorkspaceError(409, "Reviewed source receipt withheld")
+        result = {"receipt":receipt}
+        if len(json.dumps(result, ensure_ascii=False, allow_nan=False).encode("utf-8")) > _WORKSPACE_PAGE_BYTES:
+            raise WorkspaceError(413, "Reviewed source receipt exceeds its transport bound")
+        return result
+
+    @staticmethod
     def _identity_endpoint(item, candidate_id, field, version):
         c = item["candidates"].get(candidate_id)
         if (not c or c["version"] != version or c["status"] not in ("provisional","approved")

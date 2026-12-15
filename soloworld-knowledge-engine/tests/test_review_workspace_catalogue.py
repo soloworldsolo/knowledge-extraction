@@ -15,9 +15,9 @@ CANDIDATES = f"{ROSTER}/{D}/{R}/candidates"
 
 
 @contextmanager
-def client(workspace, enabled=True):
+def client(workspace, enabled=True, approved_receipts=False):
     service = create_server(("127.0.0.1", 0), workspace, {"human-user":USER, "human-admin":ADMIN}.get,
-                            poll_interval=None, review_catalogue=enabled)
+                            poll_interval=None, review_catalogue=enabled, approved_receipts=approved_receipts)
     worker = threading.Thread(target=service.serve_forever)
     worker.start()
     def send(path, token="human-user", body=None, **headers):
