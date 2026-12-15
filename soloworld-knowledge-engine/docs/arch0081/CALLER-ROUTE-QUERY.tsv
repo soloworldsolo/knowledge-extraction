@@ -1,0 +1,9 @@
+old_or_retained	new_or_owner	callers	contract_and_scope	qualification
+pipeline._private_read regular owner mode logic	pipeline._owner_private_regular	pipeline.load_pages; collaborative._private_state; atomic_discovery.read_receipts	open binary O_NOFOLLOW and NONBLOCK, evidence error, size caps and exact UTF8/offset bytes unchanged	T05 T06
+Workspace._locked regular owner mode logic	pipeline._owner_private_regular	Workspace._transaction and discovery	independent O_RDWR create O_NOFOLLOW, OS flock, 503 on invalid metadata; no change outside stat predicate	T06
+pipeline._write_atomic	self	pipeline.ingest_revision; atomic_discovery.write_discovery	immutable no-overwrite publication; preserve bound UTC/data content and fsync	T05
+collaborative._save	self	Workspace guarded/legacy mutation	atomic replacement plus directory fsync under existing lock; preserve immutable history and lifecycle	T06
+knowledge-engine; knowledge-engine-collaborative	self	pyproject.toml console_scripts	immutable revision CLI vs explicit loopback startup/app-owned workspace; no route redirected	T05 T06
+/v1/workspace/guarded-receipt-lifecycle	self	collaborative_http; Investigations GuardedKeLifecycleClient	distinct machine credential, current/revoked/unknown and exact stale denial	T06
+/v1/revisions; /v1/workspace/revisions; /v1/admin/audit	self	collaborative_http; authorized CLI/workspace; Investigations OidcKeWorkspaceController	human roles, default-off managed hooks and history unchanged	T06
+outputs/ committed legacy directory	caller-selected owner-private root	cli.main -> ingest_revision, run_pass_a, write_outputs; no exact committed location runtime dependency	local retained 13 named artifacts, no erasure; no fixture names collapsed	T01 T05 T18
