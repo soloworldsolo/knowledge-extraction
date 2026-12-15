@@ -13,6 +13,7 @@ from urllib.request import HTTPRedirectHandler, ProxyHandler, Request, build_ope
 _SHA = re.compile(r"[0-9a-f]{64}")
 _MAX_RESPONSE = 33 * 1024 * 1024
 _MAX_PAGES = 10_000
+_MAX_RECONCILIATION_RESPONSE = 16 * 1024
 
 
 class EvidenceError(ValueError):
@@ -100,10 +101,13 @@ class EvidenceClient:
         for index in range(attempts):
             try:
                 with self._opener.open(request, timeout=self._timeout) as response:
-                    raw = response.read(_MAX_RESPONSE + 1)
+                    response_limit = _MAX_RECONCILIATION_RESPONSE if path == "/reconcile" else _MAX_RESPONSE
+                    if path == "/reconcile":
+                        _require(response.status == 200, "Invalid reconciliation HTTP status")
+                    raw = response.read(response_limit + 1)
                     if response.headers.get_content_type() != "application/json":
                         raise EvidenceError("Evidence response is not JSON")
-                _require(len(raw) <= _MAX_RESPONSE, "Evidence response exceeds limit")
+                _require(len(raw) <= response_limit, "Evidence response exceeds limit")
                 result = json.loads(raw.decode("utf-8"), object_pairs_hook=_unique_keys,
                                     parse_constant=_reject_constant)
                 _require(type(result) is dict, "Evidence response is not an object")
@@ -155,10 +159,12 @@ class EvidenceClient:
                  "Invalid evidence revision manifest")
         return result
 
-    def read(self, document_id, revision_id, *, limit=25):
+    def read(self, document_id, revision_id, *, limit=25, max_pages=_MAX_PAGES):
         path = self._path(document_id, revision_id)
         _require(type(limit) is int and 1 <= limit <= 100, "Invalid page batch limit")
         manifest = self.revision(document_id, revision_id)
+        _require(type(max_pages) is int and 1 <= max_pages <= _MAX_PAGES
+                 and manifest["page_count"] <= max_pages, "Evidence revision exceeds page limit")
         count, offset, pages = manifest["page_count"], 0, []
         cumulative_bytes = 0
         while offset < count:
@@ -194,6 +200,62 @@ class EvidenceClient:
         _require(final_manifest == manifest, "Evidence revision changed before publication")
         return manifest, pages
 
+    def reconcile(self, document_id, revision_id, snapshot_sha256, pages, *,
+                  expected_activation_lineage=None):
+        """Read bounded freshness diagnostics, never authorization to admit evidence."""
+        body = {"document_id": _id(document_id), "revision_id": _id(revision_id),
+                "snapshot_sha256": _id(snapshot_sha256), "pages": []}
+        if expected_activation_lineage is not None:
+            body["expected_activation_lineage"] = _id(expected_activation_lineage)
+        _require(type(pages) is list and 1 <= len(pages) <= 32, "Invalid reconciliation page count")
+        seen = set()
+        for row in pages:
+            _require(type(row) is dict and row.keys() == {"physical_page", "page_sha256"},
+                     "Invalid reconciliation page reference")
+            page = row["physical_page"]
+            _require(type(page) is int and 1 <= page <= _MAX_PAGES and page not in seen,
+                     "Invalid or repeated reconciliation physical page")
+            seen.add(page)
+            body["pages"].append({"physical_page": page, "page_sha256": _id(row["page_sha256"])})
+
+        result = self._request("/reconcile", body)
+        required = {"revision_current", "activation_continuity", "withhold", "pages"}
+        _require(required <= result.keys() <= required | {"activation_lineage"}
+                 and result["revision_current"] is True and result["withhold"] is True,
+                 "Invalid reconciliation outcome")
+        lineage = _id(result["activation_lineage"]) if "activation_lineage" in result else None
+        continuity = result["activation_continuity"]
+        wanted = ("unverified" if lineage is None or expected_activation_lineage is None else
+                  "verified" if lineage == expected_activation_lineage else "changed")
+        _require(continuity == wanted, "Inconsistent reconciliation continuity outcome")
+        code = {"verified": "ADMISSION_NOT_AUTHORIZED", "changed": "ACTIVATION_CHANGED",
+                "unverified": "ACTIVATION_UNVERIFIED"}[wanted]
+        rows = result["pages"]
+        _require(type(rows) is list and len(rows) == len(body["pages"]),
+                 "Invalid reconciliation response page count")
+        for supplied, row in zip(body["pages"], rows):
+            _require(type(row) is dict and row.keys() == {"physical_page", "digest_matches",
+                     "extraction_eligible", "withhold", "reasons"}
+                     and type(row["physical_page"]) is int
+                     and row["physical_page"] == supplied["physical_page"]
+                     and type(row["digest_matches"]) is bool
+                     and type(row["extraction_eligible"]) is bool and row["withhold"] is True
+                     and type(row["reasons"]) is list, "Invalid reconciliation page response")
+            why = row["reasons"]
+            if "PAGE_NOT_FOUND" in why:
+                expected_reasons = ["PAGE_NOT_FOUND"] + ([] if wanted == "unverified" else [code])
+                _require(not row["digest_matches"] and not row["extraction_eligible"],
+                         "Nonexistent reconciliation page cannot match or be eligible")
+            else:
+                expected_reasons = ([] if row["digest_matches"] else ["PAGE_DIGEST_MISMATCH"])
+                if not row["extraction_eligible"]:
+                    expected_reasons.append("PAGE_INELIGIBLE")
+                if "PAGE_REDACTED" in why:
+                    expected_reasons.append("PAGE_REDACTED")
+                expected_reasons.append(code)
+            _require(why == expected_reasons, "Inconsistent reconciliation page reasons")
+        return result
+
     def search(self, document_id, revision_id, query, top_k=5):
         self._path(document_id, revision_id)
         _require(type(query) is str and query.strip() and len(query) <= 10000
@@ -220,3 +282,4 @@ class EvidenceClient:
                 type(a) is int and type(b) is int and 0 <= a < b and b - a == len(point["text"])
             ), "Invalid evidence search offsets")
         return result
+
