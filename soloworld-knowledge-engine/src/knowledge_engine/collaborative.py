@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import fcntl
 import hashlib
+import hmac
 import json
 import math
 import os
@@ -35,6 +36,10 @@ _MAX_GUARDED_WORKSPACE_ROSTER = 12
 _MAX_GUARDED_POLL_SCAN = 12
 _MAX_GUARDED_WITNESS_READ = 80
 _MAX_AUDIT_SEQ = 9007199254740991
+_RECEIPT_LIFECYCLE_HASHES = frozenset({"receipt_sha256", "original_id", "document_id",
+                                      "revision_id", "source_sha256", "snapshot_sha256",
+                                      "activation_lineage"})
+_RECEIPT_LIFECYCLE_KEYS = _RECEIPT_LIFECYCLE_HASHES | {"candidate_id", "version"}
 _WORKSPACE_PAGE_BYTES = 48 * 1024
 _WORKSPACE_KINDS = {"entity", "relationship", "action", "statement", "event"}
 _REVISION_VIEW = ("document_id", "revision_id", "source_sha256", "snapshot_sha256", "status",
@@ -642,6 +647,100 @@ class Workspace:
         return result
 
     @staticmethod
+    def _receipt_lifecycle_pins(receipt):
+        return {field:receipt[field] for field in _RECEIPT_LIFECYCLE_KEYS}
+
+    def _lifecycle_local(self, state, key, expected):
+        """Check ledger state without claiming that stored bytes are current upstream."""
+        current = state["revisions"].get(key)
+        candidate_id = expected["candidate_id"]
+        candidates = [row for row in [current,*state["retired_guarded"].values()]
+                      if row and row["document_id"] == expected["document_id"]
+                      and row["revision_id"] == expected["revision_id"]
+                      and candidate_id in row["candidates"]]
+        if len(candidates) != 1:
+            return "unknown", None, None
+        item = candidates[0]
+        record = item["candidates"][candidate_id]
+        if record["status"] == "rejected" and record["version"] == expected["version"]+1:
+            events = [(seq, event) for seq,event in enumerate(state["audit"],1)
+                      if type(event) is dict and event.get("revision") == key
+                      and type(event.get("target")) is dict
+                      and event["target"].get("candidate") == candidate_id]
+            if events:
+                seq,event = events[-1]
+                target = event["target"]
+                prior = target.get("revoked_guarded_receipt")
+                decisions = [row for _,row in events if row["target"].get("version") == record["version"]]
+                if (len(decisions) == 1 and event.get("sequence") == seq
+                        and event.get("reviewer_issuer") == self._reviewer_issuer
+                        and event.get("reviewer_role") == ADMINISTRATOR
+                        and event.get("action") == "reject" and target.get("version") == record["version"]
+                        and type(prior) is dict
+                        and hmac.compare_digest(canonical_sha256(prior),canonical_sha256(expected))):
+                    return "revoked", None, None
+            return "unknown", None, None
+        # Archived approved rows still prove the exact prior human decision,
+        # but only RAG can affirm retirement of that precise source.
+        scoped = {**state,"revisions":{key:item}}
+        try:
+            receipt = self._guarded_receipt(scoped,key,expected["document_id"],expected["revision_id"],
+                candidate_id,expected["version"],(expected["source_sha256"],expected["snapshot_sha256"]))
+        except WorkspaceError as exc:
+            if exc.code != 409:
+                raise
+            return "unknown", None, None
+        if not hmac.compare_digest(canonical_sha256(self._receipt_lifecycle_pins(receipt)),
+                                   canonical_sha256(expected)):
+            return "unknown", None, None
+        return ("checked_locally" if item is current else "checked_history"),item,record
+
+    def guarded_receipt_lifecycle(self, expected):
+        """An authenticated service observation, not a human-authorized read or mutation."""
+        if not self._guarded_admission:
+            raise WorkspaceError(404,"Route not found")
+        if (type(expected) is not dict or expected.keys() != _RECEIPT_LIFECYCLE_KEYS
+                or any(type(expected[k]) is not str or not _HASH.fullmatch(expected[k])
+                       for k in _RECEIPT_LIFECYCLE_HASHES)
+                or type(expected["candidate_id"]) is not str or not _CANDIDATE.fullmatch(expected["candidate_id"])
+                or type(expected["version"]) is not int or not 1 <= expected["version"] <= _MAX_CANDIDATE_VERSION):
+            raise WorkspaceError(422,"Invalid receipt lifecycle coordinates")
+        key = _revision_key(expected["document_id"],expected["revision_id"])
+        def response(outcome):
+            return {"schema":1,"decision":outcome,"binding_sha256":canonical_sha256(expected)}
+        with self._transaction() as state:
+            decision,item,record = self._lifecycle_local(state,key,expected)
+        if decision not in ("checked_locally","checked_history"):
+            return response(decision)
+        confirmed, unavailable = None, False
+        if decision == "checked_locally":
+            try:
+                self._require_admission(item,[record],exact_spans=True)
+                confirmed = "current"
+            except WorkspaceError as exc:
+                if exc.code not in (409,503):
+                    raise
+                unavailable = exc.code == 503
+        if confirmed is None:
+            scope = {field:expected[field] for field in _RECEIPT_LIFECYCLE_HASHES if field != "receipt_sha256"}
+            try:
+                confirmed = self._evidence.activation_state(**scope)
+            except (EvidenceError,OSError):
+                raise WorkspaceError(503,"Current evidence unavailable") from None
+        with self._transaction() as state:
+            checked = self._lifecycle_local(state,key,expected)
+        if checked[0] == "revoked":
+            return response("revoked")
+        if (confirmed == "current" and checked == ("checked_locally",item,record)):
+            return response("current")
+        if (confirmed == "retired" and checked[0] in ("checked_locally","checked_history")
+                and checked[1:] == (item,record)):
+            return response("retired")
+        if unavailable:
+            raise WorkspaceError(503,"Current evidence unavailable")
+        return response("unknown")
+
+    @staticmethod
     def _identity_endpoint(item, candidate_id, field, version):
         c = item["candidates"].get(candidate_id)
         if (not c or c["version"] != version or c["status"] not in ("provisional","approved")
@@ -826,6 +925,18 @@ class Workspace:
                     self._require_admission(item, selected)
             if historical_rejection and reauthorize is not None:
                 reauthorize()
+            revoked = None
+            if (self._guarded_admission and action == "reject" and c["status"] == "approved"
+                    and item.get("guarded_original_id")):
+                # Build the prior exact approval from local immutable state.
+                # Revocation deliberately does not depend on RAG availability.
+                prior = {**state,"revisions":{key:item}}
+                try:
+                    revoked = self._receipt_lifecycle_pins(self._guarded_receipt(
+                        prior,key,document,revision,candidate_id,version,(item["source_sha256"],item["snapshot_sha256"])))
+                except WorkspaceError as exc:
+                    if exc.code != 409:
+                        raise
             if action == "edit":
                 if (type(edits) is not dict or not edits or not edits.keys() <= _EDIT
                         or not all(_safe_string(x, 2048) for x in edits.values())):
@@ -861,6 +972,8 @@ class Workspace:
                 decision.update(guarded_activation_lineage=item["guarded_activation_lineage"],
                                 semantic_sha256=canonical_sha256([{k:ev.get(k) for k in _SEMANTIC_RECEIPT},
                                                                    {k:visible[k] for k in proof_keys}]))
+            if revoked is not None:
+                decision["revoked_guarded_receipt"] = revoked
             self._record(state, subject.subject, action, key, decision, reason)
             _save(self._state, state)
             if historical_rejection:

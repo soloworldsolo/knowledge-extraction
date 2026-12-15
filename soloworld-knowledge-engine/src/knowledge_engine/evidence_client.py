@@ -107,9 +107,9 @@ class EvidenceClient:
         for index in range(attempts):
             try:
                 with self._opener.open(request, timeout=self._timeout) as response:
-                    response_limit = _MAX_RECONCILIATION_RESPONSE if path == "/reconcile" else _MAX_RESPONSE
-                    if path == "/reconcile":
-                        _require(response.status == 200, "Invalid reconciliation HTTP status")
+                    response_limit = _MAX_RECONCILIATION_RESPONSE if path in {"/reconcile","/activation-state"} else _MAX_RESPONSE
+                    if path in {"/reconcile","/activation-state"}:
+                        _require(response.status == 200, "Invalid authority HTTP status")
                     raw = response.read(response_limit + 1)
                     if response.headers.get_content_type() != "application/json":
                         raise EvidenceError("Evidence response is not JSON")
@@ -303,6 +303,20 @@ class EvidenceClient:
                 expected_reasons.append(code)
             _require(why == expected_reasons, "Inconsistent reconciliation page reasons")
         return result
+
+    def activation_state(self, *, document_id, original_id, source_sha256, revision_id,
+                         snapshot_sha256, activation_lineage):
+        """Verify exact previously settled managed activation retirement, never readiness."""
+        expected = {"document_id":_id(document_id), "original_id":_id(original_id),
+                    "source_sha256":_id(source_sha256), "revision_id":_id(revision_id),
+                    "snapshot_sha256":_id(snapshot_sha256), "activation_lineage":_id(activation_lineage)}
+        outcome = self._request("/activation-state",expected)
+        _require(type(outcome) is dict and outcome.keys() == {"state","binding","binding_sha256"}
+                 and type(outcome["state"]) is str and outcome["state"] in ("retired","unknown")
+                 and type(outcome["binding"]) is dict and outcome["binding"] == expected
+                 and outcome["binding_sha256"] == canonical_sha256(expected),
+                 "Invalid activation retirement binding")
+        return outcome["state"]
 
     def search(self, document_id, revision_id, query, top_k=5):
         self._path(document_id, revision_id)

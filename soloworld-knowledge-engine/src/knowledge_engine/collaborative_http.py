@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+import hmac
 import json
 import os
 from pathlib import Path
@@ -24,6 +25,8 @@ _WORKSPACE_CANDIDATES = re.compile(r"/v1/workspace/revisions/([a-f0-9]{64})/([a-
 _APPROVED_RECEIPT = re.compile(
     r"/v1/workspace/revisions/([a-f0-9]{64})/([a-f0-9]{64})/candidates/(cand-[a-f0-9]{16})/approved-receipt"
 )
+_LIFECYCLE = "/v1/workspace/guarded-receipt-lifecycle"
+_LIFECYCLE_KEY = re.compile(r"[A-Za-z0-9_-]{32,128}")
 _TOKEN = re.compile(r"Bearer ([A-Za-z0-9+/_.~=-]{1,16384})", re.I)
 
 
@@ -54,10 +57,14 @@ def _receipt_version(query):
 
 
 def create_server(address, workspace, verify_token, *, poll_interval=None, review_catalogue=False,
-                  approved_receipts=False):
+                  approved_receipts=False, lifecycle_key=None):
     """Bind loopback; poll_interval=None leaves scheduling to explicit poll_once."""
     if address[0] != "127.0.0.1":
         raise ValueError("Bind collaborative API only to 127.0.0.1")
+    if lifecycle_key is not None and (
+            not workspace._guarded_admission or type(lifecycle_key) is not str
+            or not _LIFECYCLE_KEY.fullmatch(lifecycle_key)):
+        raise ValueError("Receipt lifecycle requires separate guarded service configuration")
     if poll_interval is not None and (type(poll_interval) is not int or not 30 <= poll_interval <= 3600):
         raise ValueError("Polling interval must be 30–3600 seconds")
 
@@ -139,6 +146,18 @@ def create_server(address, workspace, verify_token, *, poll_interval=None, revie
                 path = urlsplit(self.path)
                 if path.scheme or path.netloc or path.fragment:
                     raise WorkspaceError(400, "Invalid request path")
+                if path.path == _LIFECYCLE:
+                    if lifecycle_key is None or method != "POST" or path.query:
+                        raise WorkspaceError(404,"Route not found")
+                    values = self.headers.get_all("X-KE-Lifecycle-Key",[])
+                    if (len(values) != 1 or not _LIFECYCLE_KEY.fullmatch(values[0])
+                            or self.headers.get_all("Authorization") or self.headers.get_all("Cookie")
+                            or self.headers.get_all("Origin")
+                            or not hmac.compare_digest(values[0],lifecycle_key)):
+                        raise WorkspaceError(403,"Receipt lifecycle permission denied")
+                    result = workspace.guarded_receipt_lifecycle(self._body())
+                    self._send(200,result)
+                    return
                 subject = self._subject()
                 review_auth = ({"reauthorize":lambda: self._require_same_principal(subject)}
                                if workspace._guarded_admission else {})
@@ -205,7 +224,7 @@ def create_server(address, workspace, verify_token, *, poll_interval=None, revie
             except WorkspaceError as exc:
                 self._send(exc.code, {"error":str(exc)})
                 return
-            except (OSError, TimeoutError, ValueError):
+            except (OSError, TimeoutError, ValueError, KeyError, TypeError, OverflowError):
                 self._send(503, {"error":"Workspace unavailable"})
                 return
             self._send(200, result)
@@ -294,11 +313,17 @@ def main():
         if not 1024 <= port <= 65535:
             raise ValueError("Set an explicit nonprivileged collaborative port")
         interval = int(env.get("KE_POLL_SECONDS", "60"))
+        lifecycle_key = env["KE_GUARDED_LIFECYCLE_API_KEY"] if env.get("KE_GUARDED_RECEIPT_LIFECYCLE") == "1" else None
+        if lifecycle_key is not None and (
+                not guarded_admission or not _LIFECYCLE_KEY.fullmatch(lifecycle_key)
+                or lifecycle_key in {env["RAG_EVIDENCE_API_KEY"],env["KE_OIDC_CLIENT_SECRET"]}):
+            raise ValueError("Set a distinct receipt lifecycle key")
     except (KeyError, ValueError, OSError):
         raise SystemExit("Incomplete or invalid private Knowledge Extraction configuration") from None
     with create_server(("127.0.0.1",port),workspace,verify,poll_interval=interval,
                        review_catalogue=env.get("KE_REVIEW_WORKSPACE_CATALOGUE") == "1",
-                       approved_receipts=env.get("KE_APPROVED_CANDIDATE_RECEIPTS") == "1") as server:
+                       approved_receipts=env.get("KE_APPROVED_CANDIDATE_RECEIPTS") == "1",
+                       lifecycle_key=lifecycle_key) as server:
         try:
             server.serve_forever()
         except KeyboardInterrupt:
