@@ -124,6 +124,13 @@ def create_server(address, workspace, verify_token, *, poll_interval=None, revie
             self._require_same_principal(subject)
             return result
 
+        def _read(self, subject, operation, *args):
+            # Guarded read authorization is rechecked immediately before
+            # release, including direct incumbent-shaped URLs and history.
+            if workspace._guarded_admission:
+                return self._workspace_read(subject,operation,*args)
+            return operation(subject,*args)
+
         def _dispatch(self, method):
             try:
                 bound = 2048 if review_catalogue is True and self.path.startswith("/v1/workspace/") else 1024
@@ -147,7 +154,7 @@ def create_server(address, workspace, verify_token, *, poll_interval=None, revie
                     result = self._workspace_read(subject, workspace.approved_candidate_receipt, *hit.groups(),
                                                   version=_receipt_version(path.query))
                 elif method == "GET" and path.path == "/v1/revisions" and not path.query:
-                    result = {"revisions": workspace.revisions(subject)}
+                    result = {"revisions": self._read(subject,workspace.revisions)}
                 elif method == "GET" and (hit := _CANDIDATES.fullmatch(path.path)):
                     try:
                         q = parse_qs(path.query, strict_parsing=True, max_num_fields=1)
@@ -155,11 +162,11 @@ def create_server(address, workspace, verify_token, *, poll_interval=None, revie
                         raise WorkspaceError(422, "Specify one supported candidate view") from None
                     if q.keys() != {"view"} or len(q["view"]) != 1:
                         raise WorkspaceError(422, "Specify one supported candidate view")
-                    result = {"candidates": workspace.candidates(subject, *hit.groups(), q["view"][0])}
+                    result = {"candidates": self._read(subject,workspace.candidates,*hit.groups(),q["view"][0])}
                 elif method == "GET" and path.path == "/v1/admin/audit" and not path.query:
-                    result = {"audit": workspace.audit(subject)}
+                    result = {"audit": self._read(subject,workspace.audit)}
                 elif method == "GET" and not path.query and (hit := _IDENTITY.fullmatch(path.path)):
-                    result = {"identity_links":workspace.identity_links(subject,*hit.groups())}
+                    result = {"identity_links":self._read(subject,workspace.identity_links,*hit.groups())}
                 elif method == "POST" and not path.query and (hit := _ADMIN_IDENTITY.fullmatch(path.path)):
                     if workspace.principal(subject)["role"] != "ADMINISTRATOR":
                         raise WorkspaceError(403, "Workspace permission denied")

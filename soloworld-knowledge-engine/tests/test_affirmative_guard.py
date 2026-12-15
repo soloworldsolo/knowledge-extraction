@@ -58,9 +58,11 @@ class Authority:
                  and continuity=="verified" and not self.withhold
                  and self.status=="extracted_unverified" and not self.redacted)
         if body.get("spans"):
-            assert body["spans"] == [{"physical_page":1,"char_start":TEXT.index(QUOTE),
-                                      "char_end":TEXT.index(QUOTE)+len(QUOTE),
-                                      "quote_sha256":sha256(QUOTE.encode()).hexdigest()}]
+            assert len(body["spans"]) <= 32
+            for span in body["spans"]:
+                exact = TEXT[span["char_start"]:span["char_end"]]
+                assert span["physical_page"] == 1
+                assert span["quote_sha256"] == sha256(exact.encode()).hexdigest()
         why = [] if admit else [{"verified":"ADMISSION_NOT_AUTHORIZED","changed":"ACTIVATION_CHANGED",
                                  "unverified":"ACTIVATION_UNVERIFIED"}[continuity]]
         return self.transform({"revision_current":True, "activation_continuity":continuity,
@@ -344,3 +346,84 @@ def test_K10_upstream_approval_no_ledger_lock_and_role_demotion(tmp_path):
     assert denied.value.code==403
     assert workspace.audit(ADMIN)==[]
     assert durations and max(durations)<3
+
+
+def test_guarded_candidate_catalogue_exact_span_denial_cannot_fall_back(tmp_path):
+    from test_collaborative import ROUTE as DIRECT
+    a=Authority()
+    ws=setup(tmp_path,a)
+    assert ws.poll_once()=="complete"
+    with client(ws,approved_receipts=True) as send:
+        assert send(CANDIDATES+"?view=provisional")[0]==200
+        assert a.calls[-1]["purpose"]=="exact_spans"
+        assert send(DIRECT+"?view=provisional")[0]==200
+        assert a.calls[-1]["purpose"]=="exact_spans"
+        prior=a.transform
+        def mismatch(proof):
+            if proof.get("binding",{}).get("purpose")=="exact_spans":
+                return dict(proof,binding_sha256="f"*64)
+            return prior(proof)
+        a.transform=mismatch
+        for route in (CANDIDATES,DIRECT):
+            status,body,_=send(route+"?view=provisional")
+            assert status==503 and body=={"error":"Current evidence unavailable"}
+
+
+def test_guarded_historical_audit_reauth_demotion_while_source_unavailable(tmp_path,monkeypatch):
+    from contextlib import contextmanager
+    from test_collaborative import USER, ADMIN
+    from test_review_workspace_catalogue import create_server
+    import test_review_workspace_catalogue as http_fixture
+    import knowledge_engine.collaborative_http as http
+    a=Authority()
+    ws=setup(tmp_path,a)
+    assert ws.poll_once()=="complete"
+    with client(ws,approved_receipts=True) as send:
+        cid=observed_cid(send)
+        assert review(send,cid=cid)[0]==200
+    a.available=False
+    calls=[]
+    principals={"human-admin":ADMIN, "human-user":USER}
+    def verifier(token):
+        calls.append(token)
+        return principals.get(token)
+    def fixture_server(addr, workspace, _verify, **options):
+        return create_server(addr,workspace,verifier,**options)
+    monkeypatch.setattr(http_fixture,"create_server",fixture_server)
+    instrumented=ws.audit
+    with client(ws,approved_receipts=True) as send:
+        assert send("/v1/admin/audit",token="human-user")[0]==403
+        assert send("/v1/admin/audit",token="human-admin")[1]["audit"][0]["action"]=="approve"
+        def demotion(subject):
+            history=instrumented(subject)
+            principals["human-admin"]=USER
+            return history
+        monkeypatch.setattr(ws,"audit",demotion)
+        status,body,_=send("/v1/admin/audit",token="human-admin")
+        assert status==403 and "audit" not in body
+        principals["human-admin"]=ADMIN
+        assert review(send,cid=cid,version=2,action="reject")[0]==200
+        assert calls.count("human-admin")>=6
+
+
+def test_guarded_multibatch_witness_proofs_share_the_exact_activation(tmp_path):
+    from knowledge_engine.collaborative import WorkspaceError
+    a=Authority()
+    ws=setup(tmp_path,a)
+    assert ws.poll_once()=="complete"
+    with ws._transaction() as store:
+        item=store["revisions"][f"{D}:{R}"]
+    witnesses = [{"evidence":dict(WITNESS,char_start=0,char_end=n,exact_quote=TEXT[:n])}
+                 for n in range(1,34)]
+    a.calls.clear()
+    assert ws._require_admission(item,witnesses,exact_spans=True)==LINEAGE
+    assert [(p["purpose"],len(p["spans"])) for p in a.calls]==[
+        ("full_revision",0),("exact_spans",32),("exact_spans",1)]
+    assert all(p["expected_activation_lineage"]==LINEAGE for p in a.calls)
+    def replace_after_first_batch(response):
+        if len(response.get("binding",{}).get("spans",[]))==32:
+            a.lineage="2"*64
+        return response
+    a.transform=replace_after_first_batch
+    with pytest.raises(WorkspaceError,match="withheld"):
+        ws._require_admission(item,witnesses,exact_spans=True)

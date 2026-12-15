@@ -33,6 +33,7 @@ _MAX_REVISION_CANDIDATES = 10000
 _MAX_CANDIDATE_VERSION = 2147483647
 _MAX_GUARDED_WORKSPACE_ROSTER = 12
 _MAX_GUARDED_POLL_SCAN = 12
+_MAX_GUARDED_WITNESS_READ = 80
 _MAX_AUDIT_SEQ = 9007199254740991
 _WORKSPACE_PAGE_BYTES = 48 * 1024
 _WORKSPACE_KINDS = {"entity", "relationship", "action", "statement", "event"}
@@ -68,11 +69,10 @@ def _revision_key(document, revision):
 def _private_state(path, default):
     if not path.exists() and not path.is_symlink():
         return default
-    if path.stat().st_size > _MAX_STATE:
-        raise WorkspaceError(503, "Workspace state unavailable")
     try:
-        return json.loads(_private_read(path), object_pairs_hook=_unique_keys, parse_constant=_reject_constant)
-    except (ValueError, OSError) as exc:
+        payload = _private_read(path,max_bytes=_MAX_STATE)
+        return json.loads(payload, object_pairs_hook=_unique_keys, parse_constant=_reject_constant)
+    except (ValueError, OSError, RecursionError) as exc:
         raise WorkspaceError(503, "Workspace state unavailable") from exc
 
 
@@ -234,14 +234,18 @@ class Workspace:
                         or type(start) is not int or type(end) is not int
                         or not 0 <= start < end <= len(pages[n - 1]["text"])
                         or ev.get("text_sha256") != pages[n - 1]["text_sha256"]
-                        or ev.get("exact_quote") != pages[n - 1]["text"][start:end]):
+                        or ev.get("exact_quote") != pages[n - 1]["text"][start:end]
+                        or (self._guarded_admission and (
+                            not ev["exact_quote"].strip()
+                            or pages[n-1]["text"].find(ev["exact_quote"]) != start
+                            or pages[n-1]["text"].find(ev["exact_quote"],start+1) >= 0))):
                     raise WorkspaceError(409, "Current evidence is withheld")
                 if exact_spans:
                     span = {"physical_page":n, "char_start":start, "char_end":end,
                             "quote_sha256":hashlib.sha256(ev["exact_quote"].encode("utf-8")).hexdigest()}
                     if span not in spans:
                         spans.append(span)
-                    if len(spans) > 32:
+                    if len(spans) > _MAX_GUARDED_WITNESS_READ:
                         raise WorkspaceError(409, "Exact candidate proof exceeds supported batch")
             expected = item.get("guarded_activation_lineage" if admit else "activation_observation")
             if admit and (type(expected) is not str or not _HASH.fullmatch(expected)):
@@ -279,10 +283,16 @@ class Workspace:
 
             token = verify(decision, claims)
             if admit and spans:
-                scope = {s["physical_page"] for s in spans}
-                claims = [r for r in claims if r["physical_page"] in scope]
-                params["spans"] = spans
-                verify(self._evidence.reconcile(document, revision, item["snapshot_sha256"], claims, **params), claims)
+                # Keep the upstream 32-span limit. Every batch is pinned to
+                # the same activation; one denial invalidates the entire read.
+                for offset in range(0,len(spans),32):
+                    batch = spans[offset:offset+32]
+                    scope = {s["physical_page"] for s in batch}
+                    scoped_claims = [r for r in claims if r["physical_page"] in scope]
+                    params["spans"] = batch
+                    proof = self._evidence.reconcile(document, revision, item["snapshot_sha256"],
+                                                     scoped_claims, **params)
+                    verify(proof, scoped_claims)
             return (token, decision.get("original_id")) if detail else token
         except WorkspaceError:
             raise
@@ -328,11 +338,22 @@ class Workspace:
             if item is None or not self._is_current(active,key,item):
                 raise WorkspaceError(404, "Current revision not discovered")
             visible = [value for value in item["candidates"].values() if value["status"] == disposition]
-            if self._guarded_admission and disposition == "unresolved":
-                self._require_admission(item)
-                return [self._workspace_candidate(value, document, revision) for value in visible]
-            self._require_admission(item, visible)
-            return visible
+            if not self._guarded_admission:
+                self._require_admission(item, visible)
+                return visible
+        if len(visible) > _MAX_GUARDED_WITNESS_READ:
+            raise WorkspaceError(413, "Use the bounded workspace candidate view")
+        # The legacy URL cannot bypass guarded selection, current source
+        # authorization or evidence projection in an integrated workspace.
+        exact = [value for value in visible if value["eligible"] is True]
+        self._require_admission(item, exact, exact_spans=True)
+        with self._transaction() as state:
+            if state["revisions"].get(key) != item:
+                raise WorkspaceError(409, "Workspace candidate authority changed; retry")
+        projected = [self._workspace_candidate(value, document, revision) for value in visible]
+        if len(json.dumps({"candidates":projected},ensure_ascii=False,allow_nan=False).encode("utf-8")) > _WORKSPACE_PAGE_BYTES:
+            raise WorkspaceError(413, "Use the bounded workspace candidate view")
+        return projected
 
     @staticmethod
     def _catalogue_page(subject, collection, rows, *, offset, limit, generation, scope, **extra):
@@ -498,7 +519,7 @@ class Workspace:
         if self._guarded_admission:
             exact = [item["candidates"][row["candidate_id"]] for row in selected["candidates"]
                      if row.get("eligible") is True and row["status"] != "rejected"]
-            self._require_admission(item, exact)
+            self._require_admission(item, exact, exact_spans=True)
             with self._transaction() as state:
                 if state["revisions"].get(key) != item:
                     raise WorkspaceError(409, "Workspace candidate authority changed; retry")
@@ -651,24 +672,34 @@ class Workspace:
             item = state["revisions"].get(key)
             if item is None or not self._is_current(active,key,item):
                 raise WorkspaceError(404, "Current revision not discovered")
-            # A later rejection/merge/edit of either reviewed endpoint stops
-            # presenting this as a current identity link. Audit preserves it.
-            visible = []
-            endpoints = {}
-            for link in state["identity_links"].get(key, {}).values():
+            # A later rejection/merge/edit invalidates a current link.
+            # Audit retains the reviewed historical link and original endpoints.
+            registry = state["identity_links"].get(key,{})
+            visible, endpoints = [], {}
+            for link in registry.values():
                 try:
                     for endpoint in (link["left"],link["right"]):
-                        self._identity_endpoint(item, endpoint["candidate_id"], endpoint["field"],
-                                                endpoint["candidate_version"])
+                        exact = self._identity_endpoint(item,endpoint["candidate_id"],endpoint["field"],
+                                                        endpoint["candidate_version"])
+                        if exact != endpoint:
+                            raise WorkspaceError(409, "Identity witness changed")
                 except WorkspaceError:
                     continue
                 visible.append(link)
                 if self._activation_reconciliation:
-                    for endpoint in (link["left"], link["right"]):
+                    for endpoint in (link["left"],link["right"]):
                         cid = endpoint["candidate_id"]
                         endpoints[cid] = item["candidates"][cid]
-            self._require_admission(item, endpoints.values())
-            return visible
+            if not self._guarded_admission:
+                self._require_admission(item,endpoints.values())
+                return visible
+        if len(endpoints) > _MAX_GUARDED_WITNESS_READ or len(visible) > _MAX_GUARDED_WITNESS_READ:
+            raise WorkspaceError(413, "Identity view exceeds supported bound")
+        self._require_admission(item,endpoints.values(),exact_spans=True)
+        with self._transaction() as state:
+            if state["revisions"].get(key) != item or state["identity_links"].get(key,{}) != registry:
+                raise WorkspaceError(409, "Workspace identity authority changed; retry")
+        return visible
 
     def link_identity(self, subject, document, revision, *, left, right, reason, reauthorize=None):
         key = _revision_key(document, revision)
@@ -678,7 +709,8 @@ class Workspace:
         for other in (left,right):
             if (type(other) is not dict or other.keys() != {"candidate_id","candidate_version","field"}
                     or type(other["candidate_id"]) is not str or not _CANDIDATE.fullmatch(other["candidate_id"])
-                    or type(other["candidate_version"]) is not int or other["candidate_version"] < 1
+                    or type(other["candidate_version"]) is not int
+                    or not 1 <= other["candidate_version"] <= _MAX_CANDIDATE_VERSION
                     or other["field"] not in ("subject","object")):
                 raise WorkspaceError(422, "Invalid identity endpoint")
         active = self._active()
