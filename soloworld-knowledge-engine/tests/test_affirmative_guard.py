@@ -16,7 +16,7 @@ TEXT = "தமிழ் 📑 " + QUOTE + " Later note."
 PAGEDIGEST = sha256(TEXT.encode()).hexdigest()
 STATEMENT = {"knowledge_type":"relationship", "extracted_statement":QUOTE, "subject":"Iniya Raman",
              "predicate":"recorded", "object":"the event", "attribution":"document author",
-             "evidence_class":"source_statement"}
+             "evidence_class":"reported_statement"}
 WITNESS = {**raw(CID, True), **STATEMENT, "page_number":1, "text_sha256":PAGEDIGEST,
            "char_start":TEXT.index(QUOTE), "char_end":TEXT.index(QUOTE)+len(QUOTE), "exact_quote":QUOTE}
 
@@ -138,7 +138,8 @@ def test_no_discovery_or_release_on_invalid_grant(tmp_path, defect):
         assert send(ROUTE+"?version=2")[0] in (409,503)
 
 
-@pytest.mark.parametrize("style", ["activation-change-during-discovery","missing-context","downgrade","old-approval"])
+@pytest.mark.parametrize("style", ["activation-change-during-discovery", "missing-context", "unknown-context",
+                                    "unknown-discourse", "paraphrase", "downgrade", "old-approval"])
 def test_no_authority_or_semantic_inheritance(tmp_path, style):
     a = Authority()
     if style == "old-approval":
@@ -149,7 +150,10 @@ def test_no_authority_or_semantic_inheritance(tmp_path, style):
         with client(setup(tmp_path, a), approved_receipts=True) as send:
             assert send(ROUTE+"?version=2")[0] == 409
         return
-    ws = setup(tmp_path, a, dict(WITNESS, attribution=None) if style=="missing-context" else WITNESS)
+    mutation = {"missing-context":{"attribution":None}, "unknown-context":{"attribution":"  Undetermined "},
+                "unknown-discourse":{"evidence_class":"verified_fact"},
+                "paraphrase":{"extracted_statement":"A different statement."}}.get(style,{})
+    ws = setup(tmp_path, a, dict(WITNESS, **mutation))
     if style=="activation-change-during-discovery":
         current = ws._discover
         def replace(*args):
@@ -161,7 +165,7 @@ def test_no_authority_or_semantic_inheritance(tmp_path, style):
     assert ws.poll_once()=="complete"
     with client(ws, approved_receipts=True) as send:
         assert review(send)[0] == 200
-        if style == "missing-context":
+        if mutation:
             assert send(ROUTE+"?version=2")[0] == 409
             return
     legacy = Workspace(tmp_path/"workspace", a.client, lambda *_: {})
@@ -190,3 +194,19 @@ def test_guarded_strict_human_client_and_explicit_role(monkeypatch):
     claims.update(baseline)
     del claims["soloworld_role"]
     assert verifier("test-token") is None
+
+
+def test_edit_cannot_silently_replace_versioned_semantic_payload(tmp_path):
+    ws = setup(tmp_path, Authority())
+    assert ws.poll_once() == "complete"
+    with client(ws, approved_receipts=True) as send:
+        edit = {"action":"edit","version":1,"reason":"Review notes","edits":{"display_title":"Other label"}}
+        assert send(review_path(), "human-admin", edit, **REVIEW_ARGS)[0] == 200
+        assert review(send, version=1)[0] == 409
+        assert review(send, version=2)[0] == 200
+        assert send(ROUTE+"?version=2")[0] == 409
+        status, payload, _ = send(ROUTE+"?version=3")
+        assert status == 200
+        assert payload["receipt"]["semantic"] == STATEMENT
+        assert payload["receipt"]["approval"]["audit_sequence"] == 2
+        assert "Other label" not in repr(payload)

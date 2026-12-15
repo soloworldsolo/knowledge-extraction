@@ -38,6 +38,14 @@ _NON_TEXT_EVIDENCE = ("knowledge_type", "document_id", "revision_id", "text_sha2
                       "anchor_status", "page_extraction_status", "fact_validation_status", "pass")
 _SEMANTIC_RECEIPT = ("knowledge_type", "extracted_statement", "subject", "predicate", "object",
                      "attribution", "evidence_class")
+# These labels describe a source's discourse, never independent factual truth.
+_RECEIPT_EVIDENCE_CLASSES = frozenset({
+    "documentary_evidence", "explicit_statement", "reported_statement", "witness_statement",
+    "prosecution_allegation", "defence_submission", "judicial_observation", "judicial_finding",
+    "court_direction",
+})
+_UNRESOLVED_ATTRIBUTIONS = frozenset({"unknown", "undetermined", "ambiguous", "uncertain",
+                                     "unresolved", "unattributed", "none", "n/a", "-"})
 _VIEWABLE_TEXT = ("extracted_statement", "subject", "predicate", "object", "attribution", "evidence_class")
 
 
@@ -474,7 +482,10 @@ class Workspace:
         ev = candidate["evidence"]
         semantic = {key:ev.get(key) for key in _SEMANTIC_RECEIPT}
         if (semantic["knowledge_type"] not in ("relationship", "action", "statement", "event")
-                or not all(_safe_string(value, 2048) for value in semantic.values())):
+                or not all(_safe_string(value, 2048) for value in semantic.values())
+                or semantic["evidence_class"] not in _RECEIPT_EVIDENCE_CLASSES
+                or semantic["attribution"].strip().casefold() in _UNRESOLVED_ATTRIBUTIONS
+                or semantic["extracted_statement"] not in receipt["evidence"]["exact_quote"]):
             raise WorkspaceError(409, "Reviewed source receipt withheld")
         token = self._require_admission(item, [candidate], exact_spans=True)
         return dict(receipt, schema=2, activation_lineage=token, semantic=semantic)
