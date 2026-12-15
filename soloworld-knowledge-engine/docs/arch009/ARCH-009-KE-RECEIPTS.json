@@ -1,0 +1,837 @@
+{
+  "baseline": "3ea85e235cab9579e8571a8c45d9f441dd8f5063",
+  "benchmarks": {
+    "atomic-baseline": {
+      "derive_cpu_ms_median": 12.285,
+      "derive_cpu_ms_samples": [
+        12.304,
+        12.059,
+        12.048,
+        12.285,
+        12.121,
+        12.729,
+        13.092,
+        14.359,
+        12.17
+      ],
+      "exact_artifact_bytes": 973367,
+      "exact_artifact_sha256": "be7727f37f28e8b7a04e192a646634499e38bbd1f3af4dc351010f2ca0244a9f",
+      "metrics": {
+        "branch_score_max": 72,
+        "branch_score_sum": 1746,
+        "direct_runtime_dependencies": 1,
+        "direct_test_dependencies": 1,
+        "duplicate_body_copies": 0,
+        "production_callable_definitions": 163,
+        "production_files": 18,
+        "production_physical_loc": 4199,
+        "test_files": 13,
+        "test_physical_loc": 3156
+      },
+      "observation_count": 352,
+      "reference_fixture_pages": 66
+    },
+    "atomic-baseline-repeat": {
+      "derive_cpu_ms_median": 11.975,
+      "derive_cpu_ms_samples": [
+        12.078,
+        12.008,
+        11.975,
+        11.97,
+        12.024,
+        11.91,
+        11.881,
+        11.887,
+        11.99
+      ],
+      "exact_artifact_bytes": 973367,
+      "exact_artifact_sha256": "be7727f37f28e8b7a04e192a646634499e38bbd1f3af4dc351010f2ca0244a9f",
+      "metrics": {
+        "branch_score_max": 72,
+        "branch_score_sum": 1746,
+        "direct_runtime_dependencies": 1,
+        "direct_test_dependencies": 1,
+        "duplicate_body_copies": 0,
+        "production_callable_definitions": 163,
+        "production_files": 18,
+        "production_physical_loc": 4199,
+        "test_files": 13,
+        "test_physical_loc": 3156
+      },
+      "observation_count": 352,
+      "reference_fixture_pages": 66
+    },
+    "atomic-candidate": {
+      "derive_cpu_ms_median": 13.088,
+      "derive_cpu_ms_samples": [
+        12.479,
+        13.088,
+        12.904,
+        12.473,
+        14.39,
+        13.355,
+        18.009,
+        13.881,
+        12.399
+      ],
+      "exact_artifact_bytes": 973367,
+      "exact_artifact_sha256": "be7727f37f28e8b7a04e192a646634499e38bbd1f3af4dc351010f2ca0244a9f",
+      "metrics": {
+        "branch_score_max": 72,
+        "branch_score_sum": 1750,
+        "direct_runtime_dependencies": 1,
+        "direct_test_dependencies": 1,
+        "duplicate_body_copies": 0,
+        "production_callable_definitions": 166,
+        "production_files": 18,
+        "production_physical_loc": 4236,
+        "test_files": 14,
+        "test_physical_loc": 3183
+      },
+      "observation_count": 352,
+      "reference_fixture_pages": 66
+    },
+    "atomic-candidate-repeat": {
+      "derive_cpu_ms_median": 12.094,
+      "derive_cpu_ms_samples": [
+        12.292,
+        12.13,
+        12.094,
+        12.1,
+        12.079,
+        12.068,
+        12.063,
+        12.087,
+        12.104
+      ],
+      "exact_artifact_bytes": 973367,
+      "exact_artifact_sha256": "be7727f37f28e8b7a04e192a646634499e38bbd1f3af4dc351010f2ca0244a9f",
+      "metrics": {
+        "branch_score_max": 72,
+        "branch_score_sum": 1750,
+        "direct_runtime_dependencies": 1,
+        "direct_test_dependencies": 1,
+        "duplicate_body_copies": 0,
+        "production_callable_definitions": 166,
+        "production_files": 18,
+        "production_physical_loc": 4236,
+        "test_files": 14,
+        "test_physical_loc": 3183
+      },
+      "observation_count": 352,
+      "reference_fixture_pages": 66
+    },
+    "dense-baseline": {
+      "250": {
+        "count": 1750,
+        "median_cpu_ms": 258.849,
+        "page_codepoints": 46139,
+        "population_sd_cpu_ms": 22.80362209702226,
+        "profile_top_cumulative": [
+          [
+            "structured_probe_v2.py",
+            "bilingual_mentions",
+            150,
+            1,
+            0.0008995,
+            0.5021025410000001
+          ],
+          [
+            "structured_probe_v2.py",
+            "_bilingual_and_base",
+            159,
+            1,
+            0.038369459,
+            0.501203041
+          ],
+          [
+            "~",
+            "<built-in method builtins.any>",
+            0,
+            3000,
+            0.15900914300000002,
+            0.39629832400000004
+          ],
+          [
+            "structured_probe_v2.py",
+            "<genexpr>",
+            272,
+            1313250,
+            0.10748354700000001,
+            0.10748354700000001
+          ],
+          [
+            "structured_probe_v2.py",
+            "<genexpr>",
+            253,
+            939250,
+            0.071211279,
+            0.071211279
+          ],
+          [
+            "structured_probe_v2.py",
+            "<genexpr>",
+            256,
+            1125500,
+            0.058594355,
+            0.058594355
+          ],
+          [
+            "structured_probe_v2.py",
+            "mentions",
+            121,
+            1,
+            0.027118832000000002,
+            0.049775625000000004
+          ],
+          [
+            "structured_probe_v2.py",
+            "_normalize_date",
+            106,
+            1250,
+            0.001371358,
+            0.022309540000000003
+          ],
+          [
+            "structured_probe.py",
+            "ascii_digits",
+            42,
+            3750,
+            0.001122444,
+            0.02016746
+          ],
+          [
+            "~",
+            "<method 'join' of 'str' objects>",
+            0,
+            4750,
+            0.004687709,
+            0.019183632000000003
+          ],
+          [
+            "structured_probe.py",
+            "normalized",
+            45,
+            2250,
+            0.0037117060000000004,
+            0.018899644
+          ],
+          [
+            "structured_probe.py",
+            "<genexpr>",
+            43,
+            45000,
+            0.010003670000000001,
+            0.014495923
+          ]
+        ],
+        "samples_cpu_ms": [
+          258.849,
+          250.318,
+          264.856,
+          265.209,
+          241.696,
+          264.164,
+          274.802,
+          277.331,
+          208.756,
+          209.881,
+          234.273
+        ],
+        "sha256": "f476d3a5a1fb7b9aaf8cbbab0a4794a4028cf25d21e47391334b76e86d203ee8"
+      },
+      "4": {
+        "count": 28,
+        "median_cpu_ms": 0.749,
+        "page_codepoints": 731,
+        "population_sd_cpu_ms": 0.0032038200339465656,
+        "samples_cpu_ms": [
+          0.755,
+          0.754,
+          0.748,
+          0.749,
+          0.749,
+          0.749,
+          0.746,
+          0.747,
+          0.75,
+          0.748,
+          0.756
+        ],
+        "sha256": "0166b633ce615fe830e3a295a3c108d0beb8ede0d092e4c05db69b01ca683bc8"
+      },
+      "40": {
+        "count": 280,
+        "median_cpu_ms": 12.711,
+        "page_codepoints": 7349,
+        "population_sd_cpu_ms": 2.799175277006597,
+        "samples_cpu_ms": [
+          10.482,
+          20.797,
+          16.332,
+          12.35,
+          11.871,
+          12.711,
+          12.526,
+          10.804,
+          13.809,
+          15.316,
+          13.629
+        ],
+        "sha256": "3b730f9b515ab9217ffbc0d63ea0cf46f5511b330bb2dd645dbcff764d34b254"
+      }
+    },
+    "dense-baseline-repeat": {
+      "250": {
+        "count": 1750,
+        "median_cpu_ms": 195.444,
+        "page_codepoints": 46139,
+        "population_sd_cpu_ms": 3.717403714982447,
+        "profile_top_cumulative": [
+          [
+            "structured_probe_v2.py",
+            "bilingual_mentions",
+            150,
+            1,
+            0.00044787500000000003,
+            0.439937458
+          ],
+          [
+            "structured_probe_v2.py",
+            "_bilingual_and_base",
+            159,
+            1,
+            0.029657554000000003,
+            0.439489583
+          ],
+          [
+            "~",
+            "<built-in method builtins.any>",
+            0,
+            3000,
+            0.14869136000000002,
+            0.363862858
+          ],
+          [
+            "structured_probe_v2.py",
+            "<genexpr>",
+            272,
+            1313250,
+            0.093472364,
+            0.093472364
+          ],
+          [
+            "structured_probe_v2.py",
+            "<genexpr>",
+            253,
+            939250,
+            0.067807515,
+            0.067807515
+          ],
+          [
+            "structured_probe_v2.py",
+            "<genexpr>",
+            256,
+            1125500,
+            0.053891619,
+            0.053891619
+          ],
+          [
+            "structured_probe_v2.py",
+            "mentions",
+            121,
+            1,
+            0.021021119,
+            0.035184542
+          ],
+          [
+            "structured_probe_v2.py",
+            "_normalize_date",
+            106,
+            1250,
+            0.0008175670000000001,
+            0.013270298000000002
+          ],
+          [
+            "structured_probe.py",
+            "ascii_digits",
+            42,
+            3750,
+            0.0007083710000000001,
+            0.012676378
+          ],
+          [
+            "~",
+            "<method 'join' of 'str' objects>",
+            0,
+            4750,
+            0.002903049,
+            0.012050318
+          ],
+          [
+            "structured_probe.py",
+            "normalized",
+            45,
+            2250,
+            0.002254376,
+            0.011902810000000002
+          ],
+          [
+            "structured_probe.py",
+            "<genexpr>",
+            43,
+            45000,
+            0.006429132000000001,
+            0.009147269000000001
+          ]
+        ],
+        "samples_cpu_ms": [
+          188.242,
+          191.6,
+          197.501,
+          197.335,
+          197.186,
+          197.676,
+          198.029,
+          189.84,
+          188.946,
+          191.786,
+          195.444
+        ],
+        "sha256": "f476d3a5a1fb7b9aaf8cbbab0a4794a4028cf25d21e47391334b76e86d203ee8"
+      },
+      "4": {
+        "count": 28,
+        "median_cpu_ms": 0.753,
+        "page_codepoints": 731,
+        "population_sd_cpu_ms": 0.0035512772699317504,
+        "samples_cpu_ms": [
+          0.761,
+          0.757,
+          0.753,
+          0.751,
+          0.755,
+          0.751,
+          0.75,
+          0.753,
+          0.753,
+          0.757,
+          0.748
+        ],
+        "sha256": "0166b633ce615fe830e3a295a3c108d0beb8ede0d092e4c05db69b01ca683bc8"
+      },
+      "40": {
+        "count": 280,
+        "median_cpu_ms": 10.807,
+        "page_codepoints": 7349,
+        "population_sd_cpu_ms": 2.391382196537675,
+        "samples_cpu_ms": [
+          13.438,
+          12.118,
+          10.636,
+          10.66,
+          10.601,
+          18.294,
+          15.251,
+          11.117,
+          10.807,
+          10.731,
+          10.691
+        ],
+        "sha256": "3b730f9b515ab9217ffbc0d63ea0cf46f5511b330bb2dd645dbcff764d34b254"
+      }
+    },
+    "dense-candidate": {
+      "250": {
+        "count": 1750,
+        "median_cpu_ms": 70.198,
+        "page_codepoints": 46139,
+        "population_sd_cpu_ms": 6.806672862312794,
+        "profile_top_cumulative": [
+          [
+            "structured_probe_v2.py",
+            "bilingual_mentions",
+            151,
+            1,
+            0.000490624,
+            0.084415166
+          ],
+          [
+            "structured_probe_v2.py",
+            "_bilingual_and_base",
+            192,
+            1,
+            0.030135804000000002,
+            0.083924542
+          ],
+          [
+            "structured_probe_v2.py",
+            "mentions",
+            122,
+            1,
+            0.023882749,
+            0.040150916
+          ],
+          [
+            "structured_probe_v2.py",
+            "_normalize_date",
+            107,
+            1250,
+            0.0009088950000000001,
+            0.015112318000000001
+          ],
+          [
+            "structured_probe.py",
+            "ascii_digits",
+            42,
+            3750,
+            0.000819017,
+            0.014786435
+          ],
+          [
+            "structured_probe.py",
+            "normalized",
+            45,
+            2250,
+            0.002642569,
+            0.014245898000000002
+          ],
+          [
+            "~",
+            "<method 'join' of 'str' objects>",
+            0,
+            4750,
+            0.003441355,
+            0.014080042000000001
+          ],
+          [
+            "structured_probe.py",
+            "<genexpr>",
+            43,
+            45000,
+            0.0074309630000000005,
+            0.010638687
+          ],
+          [
+            "structured_probe_v2.py",
+            "emit",
+            206,
+            2250,
+            0.0023068990000000003,
+            0.0025787450000000003
+          ],
+          [
+            "~",
+            "<method 'isdecimal' of 'str' objects>",
+            0,
+            41250,
+            0.002108586,
+            0.002108586
+          ],
+          [
+            "structured_bilingual_rules.py",
+            "normalize_money",
+            86,
+            250,
+            0.00022624100000000002,
+            0.001560844
+          ],
+          [
+            "__init__.py",
+            "_compile",
+            330,
+            4001,
+            0.000825181,
+            0.001392374
+          ]
+        ],
+        "samples_cpu_ms": [
+          82.151,
+          67.792,
+          73.998,
+          69.825,
+          73.808,
+          76.274,
+          70.198,
+          68.391,
+          73.484,
+          60.497,
+          56.475
+        ],
+        "sha256": "f476d3a5a1fb7b9aaf8cbbab0a4794a4028cf25d21e47391334b76e86d203ee8"
+      },
+      "4": {
+        "count": 28,
+        "median_cpu_ms": 0.728,
+        "page_codepoints": 731,
+        "population_sd_cpu_ms": 0.0523328507987791,
+        "samples_cpu_ms": [
+          0.757,
+          0.909,
+          0.762,
+          0.736,
+          0.728,
+          0.724,
+          0.721,
+          0.721,
+          0.724,
+          0.725,
+          0.732
+        ],
+        "sha256": "0166b633ce615fe830e3a295a3c108d0beb8ede0d092e4c05db69b01ca683bc8"
+      },
+      "40": {
+        "count": 280,
+        "median_cpu_ms": 7.516,
+        "page_codepoints": 7349,
+        "population_sd_cpu_ms": 0.8087564477242434,
+        "samples_cpu_ms": [
+          9.091,
+          7.693,
+          7.364,
+          8.157,
+          9.982,
+          7.516,
+          7.51,
+          7.407,
+          7.874,
+          7.401,
+          7.377
+        ],
+        "sha256": "3b730f9b515ab9217ffbc0d63ea0cf46f5511b330bb2dd645dbcff764d34b254"
+      }
+    },
+    "dense-candidate-repeat": {
+      "250": {
+        "count": 1750,
+        "median_cpu_ms": 59.42,
+        "page_codepoints": 46139,
+        "population_sd_cpu_ms": 6.953407376873611,
+        "profile_top_cumulative": [
+          [
+            "structured_probe_v2.py",
+            "bilingual_mentions",
+            151,
+            1,
+            0.00040825000000000003,
+            0.07790375000000001
+          ],
+          [
+            "structured_probe_v2.py",
+            "_bilingual_and_base",
+            192,
+            1,
+            0.029542862000000003,
+            0.07749550000000001
+          ],
+          [
+            "structured_probe_v2.py",
+            "mentions",
+            122,
+            1,
+            0.021307279000000002,
+            0.035921667000000004
+          ],
+          [
+            "structured_probe_v2.py",
+            "_normalize_date",
+            107,
+            1250,
+            0.000822724,
+            0.013389773
+          ],
+          [
+            "structured_probe.py",
+            "ascii_digits",
+            42,
+            3750,
+            0.0007106660000000001,
+            0.012908324
+          ],
+          [
+            "~",
+            "<method 'join' of 'str' objects>",
+            0,
+            4750,
+            0.002983821,
+            0.012286563
+          ],
+          [
+            "structured_probe.py",
+            "normalized",
+            45,
+            2250,
+            0.002327455,
+            0.012210802000000002
+          ],
+          [
+            "structured_probe.py",
+            "<genexpr>",
+            43,
+            45000,
+            0.006485403000000001,
+            0.009302742000000001
+          ],
+          [
+            "structured_probe_v2.py",
+            "emit",
+            206,
+            2250,
+            0.00211854,
+            0.002374118
+          ],
+          [
+            "~",
+            "<method 'isdecimal' of 'str' objects>",
+            0,
+            41250,
+            0.00184025,
+            0.00184025
+          ],
+          [
+            "structured_bilingual_rules.py",
+            "normalize_money",
+            86,
+            250,
+            0.00022805900000000002,
+            0.0015685
+          ],
+          [
+            "__init__.py",
+            "_compile",
+            330,
+            4001,
+            0.000759736,
+            0.001260955
+          ]
+        ],
+        "samples_cpu_ms": [
+          61.951,
+          57.816,
+          56.866,
+          57.497,
+          58.39,
+          59.42,
+          69.626,
+          61.492,
+          70.768,
+          57.299,
+          79.233
+        ],
+        "sha256": "f476d3a5a1fb7b9aaf8cbbab0a4794a4028cf25d21e47391334b76e86d203ee8"
+      },
+      "4": {
+        "count": 28,
+        "median_cpu_ms": 0.94,
+        "page_codepoints": 731,
+        "population_sd_cpu_ms": 0.3263297526092534,
+        "samples_cpu_ms": [
+          0.734,
+          0.732,
+          0.993,
+          0.94,
+          1.048,
+          1.625,
+          1.642,
+          1.052,
+          0.748,
+          0.725,
+          0.72
+        ],
+        "sha256": "0166b633ce615fe830e3a295a3c108d0beb8ede0d092e4c05db69b01ca683bc8"
+      },
+      "40": {
+        "count": 280,
+        "median_cpu_ms": 12.056,
+        "page_codepoints": 7349,
+        "population_sd_cpu_ms": 2.177458321943649,
+        "samples_cpu_ms": [
+          12.056,
+          11.778,
+          12.81,
+          14.481,
+          8.109,
+          11.697,
+          10.829,
+          14.95,
+          12.312,
+          12.155,
+          7.427
+        ],
+        "sha256": "3b730f9b515ab9217ffbc0d63ea0cf46f5511b330bb2dd645dbcff764d34b254"
+      }
+    }
+  },
+  "installed_entrypoints": {
+    "baseline": {
+      "cli_help_sha256": "161d7c9422a3365258fe3c611743f6b526ca0bb1f1cfad0eea5e3cffcc1cfbd7",
+      "missing_config_exit": 1,
+      "owned_stop_exit": 0,
+      "unauthenticated_loopback_status": 401
+    },
+    "candidate": {
+      "cli_help_sha256": "161d7c9422a3365258fe3c611743f6b526ca0bb1f1cfad0eea5e3cffcc1cfbd7",
+      "missing_config_exit": 1,
+      "owned_stop_exit": 0,
+      "unauthenticated_loopback_status": 401
+    }
+  },
+  "methodology": "First pass baseline then candidate, second pass candidate then baseline. Dense comparator sample = one page; 3 warmups + 11 process CPU time samples per size and arm; cProfile outside timed samples. Atomic 66-page immutable artifact harness unchanged. Mac ARM64 CPython 3.13.13; not full-stack performance.",
+  "package_src_tree": "5c4f9f2425278cb889198d5a74b785ab811c7989",
+  "pytest": {
+    "baseline": {
+      "max_process_rss_bytes": 214024192,
+      "passed": 353,
+      "process_swaps": 0,
+      "skipped": 0,
+      "wall_s": 43.73,
+      "warnings": 2
+    },
+    "candidate": {
+      "max_process_rss_bytes": 208994304,
+      "passed": 354,
+      "process_swaps": 0,
+      "skipped": 0,
+      "wall_s": 43.4,
+      "warnings": 2
+    }
+  },
+  "runtime_candidate": "0021f470ff04348ef7c28b86fe92fa4d90fd98f2",
+  "tools": {
+    "LangExtract": "1.7.2",
+    "build_toolchain": [
+      "pip 26.0.1",
+      "setuptools 81.0.0",
+      "wheel 0.46.3"
+    ],
+    "compiler_diagnostics": {
+      "baseline_modules": 31,
+      "baseline_warnings": 0,
+      "candidate_modules": 32,
+      "candidate_warnings": 0
+    },
+    "declared_pytest_optional": "9.0.2",
+    "pytest_qualified_overlay": "9.1.1",
+    "python": "3.13.13 arm64",
+    "suppressions_added": 0,
+    "unavailable_in_qualified_local_environments": [
+      "Ruff",
+      "Flake8",
+      "mypy",
+      "pyright",
+      "coverage"
+    ]
+  },
+  "wheel": {
+    "baseline_sha256": "af88f862fecdfb93729a7e83ab5df31b4a5aff8df8b0fce16754b200e2e591d1",
+    "baseline_wall_seconds": 0.75,
+    "candidate_builds_byte_identical": 2,
+    "candidate_sha256": "abd469217edebc3ddecd582753ea2b0e206a84e5807c8041f74577a533869362",
+    "candidate_wall_seconds": [
+      0.66,
+      0.75
+    ],
+    "dependency_manifest_unchanged": true,
+    "source_date_epoch": 1765843200
+  }
+}
