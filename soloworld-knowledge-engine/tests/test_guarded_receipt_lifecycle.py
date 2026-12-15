@@ -124,17 +124,22 @@ def test_exact_retirement_binding_read_only_and_generic_stale_is_unknown(tmp_pat
         assert send(exact)==(200,state(exact,"retired"))
 
 
-def test_missing_exact_approval_cannot_be_promoted_to_revocation(tmp_path):
+def test_direct_edit_durably_withdraws_previous_review_through_successive_review(tmp_path):
     upstream=RAG()
     ws=setup(tmp_path,upstream)
     exact=approval(ws)
     with client(ws,approved_receipts=True) as send:
-        # An intervening draft mutation broke direct exact approval succession.
         from test_affirmative_guard import REVIEW_ARGS
         from test_collaborative import review_path
         edit={"action":"edit","version":2,"reason":"Updated label only","edits":{"display_title":"Fixture"}}
         assert send(review_path(exact["candidate_id"]),"human-admin",edit,**REVIEW_ARGS)[0]==200
-        assert review(send,cid=exact["candidate_id"],version=3,action="reject")[0]==200
+        assert review(send,cid=exact["candidate_id"],version=3,action="approve")[0]==200
+        status,body,_=send(receipt_path(exact["candidate_id"],4))
+        assert status==200
+        independent=ws._receipt_lifecycle_pins(body["receipt"])
+    ws=setup(tmp_path,upstream)
     with observer(ws) as send:
-        assert send(exact)==(200,state(exact,"unknown"))
-        assert upstream.retirement_requests==[]
+        assert send(exact)==(200,state(exact,"revoked"))
+        assert send(independent)==(200,state(independent,"current"))
+        wrong=dict(exact, receipt_sha256="0"*64)
+        assert send(wrong)==(200,state(wrong,"unknown"))

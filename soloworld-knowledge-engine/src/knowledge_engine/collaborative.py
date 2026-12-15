@@ -652,8 +652,31 @@ class Workspace:
 
     def _lifecycle_local(self, state, key, expected):
         """Check ledger state without claiming that stored bytes are current upstream."""
-        current = state["revisions"].get(key)
         candidate_id = expected["candidate_id"]
+        # A durable, exact direct withdrawal stays authoritative even after
+        # the mutable candidate advances or its incarnation leaves the roster.
+        prior_digest = canonical_sha256(expected)
+        terminal = []
+        for seq,event in enumerate(state["audit"],1):
+            if (type(event) is not dict or event.get("revision") != key
+                    or event.get("sequence") != seq
+                    or event.get("reviewer_issuer") != self._reviewer_issuer
+                    or event.get("reviewer_role") != ADMINISTRATOR
+                    or event.get("action") not in {"reject","edit"}):
+                continue
+            target = event.get("target")
+            if (type(target) is not dict or target.get("candidate") != candidate_id
+                    or target.get("version") != expected["version"]+1):
+                continue
+            prior = target.get("revoked_guarded_receipt")
+            if type(prior) is dict and hmac.compare_digest(canonical_sha256(prior),prior_digest):
+                terminal.append(seq)
+        if len(terminal) == 1:
+            return "revoked", None, None
+        if terminal:
+            return "unknown", None, None
+
+        current = state["revisions"].get(key)
         candidates = [row for row in [current,*state["retired_guarded"].values()]
                       if row and row["document_id"] == expected["document_id"]
                       and row["revision_id"] == expected["revision_id"]
@@ -662,24 +685,6 @@ class Workspace:
             return "unknown", None, None
         item = candidates[0]
         record = item["candidates"][candidate_id]
-        if record["status"] == "rejected" and record["version"] == expected["version"]+1:
-            events = [(seq, event) for seq,event in enumerate(state["audit"],1)
-                      if type(event) is dict and event.get("revision") == key
-                      and type(event.get("target")) is dict
-                      and event["target"].get("candidate") == candidate_id]
-            if events:
-                seq,event = events[-1]
-                target = event["target"]
-                prior = target.get("revoked_guarded_receipt")
-                decisions = [row for _,row in events if row["target"].get("version") == record["version"]]
-                if (len(decisions) == 1 and event.get("sequence") == seq
-                        and event.get("reviewer_issuer") == self._reviewer_issuer
-                        and event.get("reviewer_role") == ADMINISTRATOR
-                        and event.get("action") == "reject" and target.get("version") == record["version"]
-                        and type(prior) is dict
-                        and hmac.compare_digest(canonical_sha256(prior),canonical_sha256(expected))):
-                    return "revoked", None, None
-            return "unknown", None, None
         # Archived approved rows still prove the exact prior human decision,
         # but only RAG can affirm retirement of that precise source.
         scoped = {**state,"revisions":{key:item}}
@@ -926,10 +931,11 @@ class Workspace:
             if historical_rejection and reauthorize is not None:
                 reauthorize()
             revoked = None
-            if (self._guarded_admission and action == "reject" and c["status"] == "approved"
+            if (self._guarded_admission and action in {"reject","edit"} and c["status"] == "approved"
                     and item.get("guarded_original_id")):
                 # Build the prior exact approval from local immutable state.
-                # Revocation deliberately does not depend on RAG availability.
+                # A direct reject need not depend on RAG availability. An edit
+                # has already passed the normal fresh-evidence check.
                 prior = {**state,"revisions":{key:item}}
                 try:
                     revoked = self._receipt_lifecycle_pins(self._guarded_receipt(
