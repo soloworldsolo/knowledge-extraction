@@ -325,6 +325,7 @@ class Workspace:
                                                                   "page_number", "text_sha256"))
         exact_anchor = (eligible and raw.get("anchor_status") == "exact_unique_text"
                         and raw.get("page_extraction_status") == "extracted_unverified"
+                        and raw.get("candidate_id") == row["candidate_id"]
                         and raw.get("document_id") == document and raw.get("revision_id") == revision
                         and type(quote) is str and 0 < len(quote) <= 8192 and bool(quote.strip())
                         and not any(unicodedata.category(c) == "Cs" for c in quote)
@@ -332,7 +333,7 @@ class Workspace:
                         and end - start == len(quote) and type(number) is int and 1 <= number <= 10000
                         and type(digest) is str and _HASH.fullmatch(digest))
         if exact_anchor:
-            evidence.update(exact_quote=quote, char_start=start, char_end=end)
+            evidence.update(candidate_id=row["candidate_id"], exact_quote=quote, char_start=start, char_end=end)
             evidence.update({k: raw[k] for k in _VIEWABLE_TEXT if k in raw
                              and (raw[k] is None or _safe_string(raw[k], 8192, blank=True))})
         return dict(row, eligible=eligible, evidence=evidence, display=display)

@@ -76,6 +76,7 @@ def test_actual_workspace_http_scope_review_generation_and_bilingual_filter(tmp_
         first = start["candidates"][0]
         proof = first["evidence"]
         assert first["candidate_id"] == CID and first["status"] == "provisional" and first["eligible"]
+        assert proof["candidate_id"] == first["candidate_id"]
         assert proof["text_sha256"] == "9"*64 and proof["char_end"] - proof["char_start"] == len(proof["exact_quote"])
         next_page = CANDIDATES+"?"+urlencode({"view":"provisional","offset":1,"limit":1,"generation":start["generation"]})
         assert send(next_page)[1]["candidates"][0]["candidate_id"] == CID2
