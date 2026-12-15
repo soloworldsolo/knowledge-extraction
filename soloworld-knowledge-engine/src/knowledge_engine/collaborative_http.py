@@ -21,6 +21,9 @@ _REVIEW = re.compile(r"/v1/admin/revisions/([a-f0-9]{64})/([a-f0-9]{64})/candida
 _IDENTITY = re.compile(r"/v1/revisions/([a-f0-9]{64})/([a-f0-9]{64})/identity-links")
 _ADMIN_IDENTITY = re.compile(r"/v1/admin/revisions/([a-f0-9]{64})/([a-f0-9]{64})/identity-links")
 _WORKSPACE_CANDIDATES = re.compile(r"/v1/workspace/revisions/([a-f0-9]{64})/([a-f0-9]{64})/candidates")
+_APPROVED_RECEIPT = re.compile(
+    r"/v1/workspace/revisions/([a-f0-9]{64})/([a-f0-9]{64})/candidates/(cand-[a-f0-9]{16})/approved-receipt"
+)
 _TOKEN = re.compile(r"Bearer ([A-Za-z0-9+/_.~=-]{1,16384})", re.I)
 
 
@@ -44,7 +47,14 @@ def _workspace_options(query, *, candidates=False):
     return values
 
 
-def create_server(address, workspace, verify_token, *, poll_interval=None, review_catalogue=False):
+def _receipt_version(query):
+    if not re.fullmatch(r"version=[1-9][0-9]{0,9}", query):
+        raise WorkspaceError(422, "Specify one reviewed candidate version")
+    return int(query.removeprefix("version="))
+
+
+def create_server(address, workspace, verify_token, *, poll_interval=None, review_catalogue=False,
+                  approved_receipts=False):
     """Bind loopback; poll_interval=None leaves scheduling to explicit poll_once."""
     if address[0] != "127.0.0.1":
         raise ValueError("Bind collaborative API only to 127.0.0.1")
@@ -128,6 +138,9 @@ def create_server(address, workspace, verify_token, *, poll_interval=None, revie
                 elif method == "GET" and review_catalogue is True and (hit := _WORKSPACE_CANDIDATES.fullmatch(path.path)):
                     result = self._workspace_read(subject, workspace.workspace_candidates, *hit.groups(),
                                                   **_workspace_options(path.query, candidates=True))
+                elif method == "GET" and approved_receipts is True and (hit := _APPROVED_RECEIPT.fullmatch(path.path)):
+                    result = self._workspace_read(subject, workspace.approved_candidate_receipt, *hit.groups(),
+                                                  version=_receipt_version(path.query))
                 elif method == "GET" and path.path == "/v1/revisions" and not path.query:
                     result = {"revisions": workspace.revisions(subject)}
                 elif method == "GET" and (hit := _CANDIDATES.fullmatch(path.path)):
@@ -267,7 +280,8 @@ def main():
     except (KeyError, ValueError, OSError):
         raise SystemExit("Incomplete or invalid private Knowledge Extraction configuration") from None
     with create_server(("127.0.0.1",port),workspace,verify,poll_interval=interval,
-                       review_catalogue=env.get("KE_REVIEW_WORKSPACE_CATALOGUE") == "1") as server:
+                       review_catalogue=env.get("KE_REVIEW_WORKSPACE_CATALOGUE") == "1",
+                       approved_receipts=env.get("KE_APPROVED_CANDIDATE_RECEIPTS") == "1") as server:
         try:
             server.serve_forever()
         except KeyboardInterrupt:
