@@ -13,7 +13,7 @@ from urllib.request import HTTPRedirectHandler, ProxyHandler, Request, build_ope
 _SHA = re.compile(r"[0-9a-f]{64}")
 _MAX_RESPONSE = 33 * 1024 * 1024
 _MAX_PAGES = 10_000
-_MAX_RECONCILIATION_RESPONSE = 16 * 1024
+_MAX_RECONCILIATION_RESPONSE = 32 * 1024
 
 
 class EvidenceError(ValueError):
@@ -28,6 +28,12 @@ class _NoRedirect(HTTPRedirectHandler):
 def _require(condition, message):
     if not condition:
         raise EvidenceError(message)
+
+
+def canonical_sha256(value):
+    """Hash the bounded, typed JSON wire subset (no floats in these protocols)."""
+    blob = json.dumps(value, ensure_ascii=False, allow_nan=False, sort_keys=True, separators=(",", ":"))
+    return hashlib.sha256(blob.encode("utf-8")).hexdigest()
 
 
 def _id(value):
@@ -101,9 +107,9 @@ class EvidenceClient:
         for index in range(attempts):
             try:
                 with self._opener.open(request, timeout=self._timeout) as response:
-                    response_limit = _MAX_RECONCILIATION_RESPONSE if path == "/reconcile" else _MAX_RESPONSE
-                    if path == "/reconcile":
-                        _require(response.status == 200, "Invalid reconciliation HTTP status")
+                    response_limit = _MAX_RECONCILIATION_RESPONSE if path in {"/reconcile","/activation-state"} else _MAX_RESPONSE
+                    if path in {"/reconcile","/activation-state"}:
+                        _require(response.status == 200, "Invalid authority HTTP status")
                     raw = response.read(response_limit + 1)
                     if response.headers.get_content_type() != "application/json":
                         raise EvidenceError("Evidence response is not JSON")
@@ -201,8 +207,8 @@ class EvidenceClient:
         return manifest, pages
 
     def reconcile(self, document_id, revision_id, snapshot_sha256, pages, *,
-                  expected_activation_lineage=None):
-        """Read bounded freshness diagnostics, never authorization to admit evidence."""
+                  expected_activation_lineage=None, source_sha256=None, spans=None, original_id=None):
+        """Read freshness diagnostics or opt in to exact, bounded source admission."""
         body = {"document_id": _id(document_id), "revision_id": _id(revision_id),
                 "snapshot_sha256": _id(snapshot_sha256), "pages": []}
         if expected_activation_lineage is not None:
@@ -218,16 +224,48 @@ class EvidenceClient:
             seen.add(page)
             body["pages"].append({"physical_page": page, "page_sha256": _id(row["page_sha256"])})
 
+        if source_sha256 is not None or spans is not None:
+            body["source_sha256"] = _id(source_sha256)
+            _require(type(spans) is list and len(spans) <= 32, "Invalid reconciliation spans")
+            for span in spans:
+                _require(type(span) is dict and span.keys() == {
+                    "physical_page", "char_start", "char_end", "quote_sha256"}
+                    and type(span["physical_page"]) is int and span["physical_page"] in seen
+                    and type(span["char_start"]) is int and type(span["char_end"]) is int
+                    and 0 <= span["char_start"] < span["char_end"] <= 262144,
+                    "Invalid reconciliation span")
+                _id(span["quote_sha256"])
+            body["spans"] = spans
+            _require(expected_activation_lineage is not None, "Admission requires pinned continuity")
+            body.update(admission_schema=1, original_id=_id(original_id),
+                        purpose="exact_spans" if spans else "full_revision")
+        else:
+            _require(original_id is None, "Original scope requires guarded admission")
         result = self._request("/reconcile", body)
         required = {"revision_current", "activation_continuity", "withhold", "pages"}
-        _require(required <= result.keys() <= required | {"activation_lineage"}
-                 and result["revision_current"] is True and result["withhold"] is True,
+        _require(required <= result.keys() <= required | {"activation_lineage", "original_id",
+                                                                            "binding", "binding_sha256"}
+                 and result["revision_current"] is True and type(result["withhold"]) is bool,
                  "Invalid reconciliation outcome")
         lineage = _id(result["activation_lineage"]) if "activation_lineage" in result else None
         continuity = result["activation_continuity"]
         wanted = ("unverified" if lineage is None or expected_activation_lineage is None else
                   "verified" if lineage == expected_activation_lineage else "changed")
         _require(continuity == wanted, "Inconsistent reconciliation continuity outcome")
+        allowed = result["withhold"] is False
+        _require("original_id" not in result or (not allowed and lineage is not None
+                                                 and bool(_id(result["original_id"]))),
+                 "Invalid diagnostic original identity")
+        _require(("binding" in result) is allowed and ("binding_sha256" in result) is allowed,
+                 "Unexpected reconciliation binding")
+        _require(not allowed or (source_sha256 is not None and wanted == "verified"
+                                 and all(item in body for item in ("expected_activation_lineage", "spans"))),
+                 "Unexpected reconciliation admission")
+        if allowed:
+            binding = result["binding"]
+            _require(type(binding) is dict and canonical_sha256(binding) == canonical_sha256(body)
+                     and result["binding_sha256"] == canonical_sha256(body),
+                     "Mismatched reconciliation admission binding")
         code = {"verified": "ADMISSION_NOT_AUTHORIZED", "changed": "ACTIVATION_CHANGED",
                 "unverified": "ACTIVATION_UNVERIFIED"}[wanted]
         rows = result["pages"]
@@ -239,9 +277,19 @@ class EvidenceClient:
                      and type(row["physical_page"]) is int
                      and row["physical_page"] == supplied["physical_page"]
                      and type(row["digest_matches"]) is bool
-                     and type(row["extraction_eligible"]) is bool and row["withhold"] is True
+                     and type(row["extraction_eligible"]) is bool and row["withhold"] is result["withhold"]
                      and type(row["reasons"]) is list, "Invalid reconciliation page response")
             why = row["reasons"]
+            if allowed:
+                _require(row["digest_matches"] and row["extraction_eligible"] and not why,
+                         "Inconsistent reconciliation admission")
+                continue
+            if source_sha256 is not None:
+                # A failed admission is authoritative withholding. No diagnostic
+                # reason may turn it into permission or trigger a fallback.
+                _require(0 < len(why) <= 8 and all(type(c) is str and re.fullmatch(r"[A-Z_]{1,48}", c)
+                                                    for c in why), "Invalid withholding reasons")
+                continue
             if "PAGE_NOT_FOUND" in why:
                 expected_reasons = ["PAGE_NOT_FOUND"] + ([] if wanted == "unverified" else [code])
                 _require(not row["digest_matches"] and not row["extraction_eligible"],
@@ -255,6 +303,20 @@ class EvidenceClient:
                 expected_reasons.append(code)
             _require(why == expected_reasons, "Inconsistent reconciliation page reasons")
         return result
+
+    def activation_state(self, *, document_id, original_id, source_sha256, revision_id,
+                         snapshot_sha256, activation_lineage):
+        """Verify exact previously settled managed activation retirement, never readiness."""
+        expected = {"document_id":_id(document_id), "original_id":_id(original_id),
+                    "source_sha256":_id(source_sha256), "revision_id":_id(revision_id),
+                    "snapshot_sha256":_id(snapshot_sha256), "activation_lineage":_id(activation_lineage)}
+        outcome = self._request("/activation-state",expected)
+        _require(type(outcome) is dict and outcome.keys() == {"state","binding","binding_sha256"}
+                 and type(outcome["state"]) is str and outcome["state"] in ("retired","unknown")
+                 and type(outcome["binding"]) is dict and outcome["binding"] == expected
+                 and outcome["binding_sha256"] == canonical_sha256(expected),
+                 "Invalid activation retirement binding")
+        return outcome["state"]
 
     def search(self, document_id, revision_id, query, top_k=5):
         self._path(document_id, revision_id)

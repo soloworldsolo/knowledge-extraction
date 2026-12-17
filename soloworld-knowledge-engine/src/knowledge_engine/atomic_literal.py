@@ -150,6 +150,10 @@ def valid_text(s,cat):
 
 
 def legacy_adjust(items,page):
+    return _legacy_adjust(items,page)
+
+
+def _legacy_adjust(items,page,base=None):
     s=page["text"]
     adjusted=[]
     for row in items:
@@ -168,7 +172,7 @@ def legacy_adjust(items,page):
         adjusted.append(r)
     # Only specifically labelled or syntactically scoped durations and explicit full
     # person-counts. Do not re-open arbitrary number-plus-word grammar.
-    for m in old.mentions(page):
+    for m in (old.mentions(page) if base is None else base):
         if m["category"]!="quantity":
             continue
         v=m["literal"]; a=m["char_start"]
@@ -183,38 +187,32 @@ def legacy_adjust(items,page):
 
 
 def derive(page, *, expected_binding):
-    incumbent=old.bilingual_mentions(page,expected_binding=expected_binding)
+    incumbent,base=old._bilingual_and_base(page,expected_binding=expected_binding)
     s=page["text"]; findings={}
     def add(a,b,k,rule,quote=None,extra=None):
         x=literal_evidence(page,a,b,k,rule,quote)
         if extra:
             x.update(extra)
         return findings.setdefault((a,b,k),x)
-    for r in legacy_adjust(incumbent,page):
+    for r in _legacy_adjust(incumbent,page,base):
         add(r["char_start"],r["char_end"],r["category"],r.get("rule_id","ke012.literal"),
             (r["quote_start"],r["quote_end"]),dict(normalized=r.get("normalized"),printed_case_role=r.get("printed_case_role")))
     for m in TITLE.finditer(s):
         add(*m.span(),"designation","ke013.explicit_title")
     rows=parse_fields(s)
     # Field grammar for literal discovery is deliberately distinct from role/edge admission.
-    for a,z,sep,invalid,fields in rows:
+    for a,z,_,_,fields in rows:
         for f in fields:
-            x,y=f["a"],f["b"]; k=f["cat"]; v=s[x:y]; selected=None
+            x,y=f["a"],f["b"]; k=f["cat"]; v=s[x:y]
             allowed=CASE if k=="case" else {k}
-            pool=[it for (u,w,c),it in findings.items() if c in allowed and
-                  (x<=u<w<=y or (a<=u<=x<w==y))]
-            exact=[p for p in pool if p["char_start"]==x and p["char_end"]==y]
-            # Accept a label-bearing amount/ID only if the entire value slot is covered,
-            # never a partial amount or a range tail.
-            outer=[p for p in pool if p["char_start"]<=x and p["char_end"]==y]
-            if len(exact)==1:
-                selected=exact[0]
-            elif len(outer)==1:
-                selected=outer[0]
-            elif not pool and valid_text(v,k):
+            # Any overlapping incumbent in the original slot scope precludes
+            # emitting a second printed-slot observation, including partial values.
+            if any(c in allowed and (x<=u<w<=y or (a<=u<=x<w==y)) for u,w,c in findings):
+                continue
+            if valid_text(v,k):
                 if k=="case" and not re.search(r"(?:" + old.NUM_YEAR + r")$",v,re.I):
                     continue
-                selected=add(x,y,"case_identifier" if k=="case" else k,"ke013.printed_slot",(a,z))
+                add(x,y,"case_identifier" if k=="case" else k,"ke013.printed_slot",(a,z))
     obs=list(findings.values())
     for o in obs:
         if o["category"] in CASE:

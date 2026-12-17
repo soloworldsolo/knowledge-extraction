@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+import hmac
 import json
 import os
 from pathlib import Path
@@ -21,6 +22,11 @@ _REVIEW = re.compile(r"/v1/admin/revisions/([a-f0-9]{64})/([a-f0-9]{64})/candida
 _IDENTITY = re.compile(r"/v1/revisions/([a-f0-9]{64})/([a-f0-9]{64})/identity-links")
 _ADMIN_IDENTITY = re.compile(r"/v1/admin/revisions/([a-f0-9]{64})/([a-f0-9]{64})/identity-links")
 _WORKSPACE_CANDIDATES = re.compile(r"/v1/workspace/revisions/([a-f0-9]{64})/([a-f0-9]{64})/candidates")
+_APPROVED_RECEIPT = re.compile(
+    r"/v1/workspace/revisions/([a-f0-9]{64})/([a-f0-9]{64})/candidates/(cand-[a-f0-9]{16})/approved-receipt"
+)
+_LIFECYCLE = "/v1/workspace/guarded-receipt-lifecycle"
+_LIFECYCLE_KEY = re.compile(r"[A-Za-z0-9_-]{32,128}")
 _TOKEN = re.compile(r"Bearer ([A-Za-z0-9+/_.~=-]{1,16384})", re.I)
 
 
@@ -44,10 +50,21 @@ def _workspace_options(query, *, candidates=False):
     return values
 
 
-def create_server(address, workspace, verify_token, *, poll_interval=None, review_catalogue=False):
+def _receipt_version(query):
+    if not re.fullmatch(r"version=[1-9][0-9]{0,9}", query):
+        raise WorkspaceError(422, "Specify one reviewed candidate version")
+    return int(query.removeprefix("version="))
+
+
+def create_server(address, workspace, verify_token, *, poll_interval=None, review_catalogue=False,
+                  approved_receipts=False, lifecycle_key=None):
     """Bind loopback; poll_interval=None leaves scheduling to explicit poll_once."""
     if address[0] != "127.0.0.1":
         raise ValueError("Bind collaborative API only to 127.0.0.1")
+    if lifecycle_key is not None and (
+            not workspace._guarded_admission or type(lifecycle_key) is not str
+            or not _LIFECYCLE_KEY.fullmatch(lifecycle_key)):
+        raise ValueError("Receipt lifecycle requires separate guarded service configuration")
     if poll_interval is not None and (type(poll_interval) is not int or not 30 <= poll_interval <= 3600):
         raise ValueError("Polling interval must be 30–3600 seconds")
 
@@ -102,14 +119,24 @@ def create_server(address, workspace, verify_token, *, poll_interval=None, revie
                 raise WorkspaceError(422, "Expected a JSON object")
             return value
 
+        def _require_same_principal(self, subject):
+            if self._subject() != subject:
+                raise WorkspaceError(403, "Workspace permission changed; sign in again")
+
         def _workspace_read(self, subject, operation, *args, **params):
             try:
                 result = operation(subject, *args, **params)
             except (KeyError, TypeError, OverflowError):
                 raise WorkspaceError(503, "Workspace catalogue unavailable") from None
-            if self._subject() != subject:
-                raise WorkspaceError(403, "Workspace permission changed; sign in again")
+            self._require_same_principal(subject)
             return result
+
+        def _read(self, subject, operation, *args):
+            # Guarded read authorization is rechecked immediately before
+            # release, including direct incumbent-shaped URLs and history.
+            if workspace._guarded_admission:
+                return self._workspace_read(subject,operation,*args)
+            return operation(subject,*args)
 
         def _dispatch(self, method):
             try:
@@ -119,7 +146,21 @@ def create_server(address, workspace, verify_token, *, poll_interval=None, revie
                 path = urlsplit(self.path)
                 if path.scheme or path.netloc or path.fragment:
                     raise WorkspaceError(400, "Invalid request path")
+                if path.path == _LIFECYCLE:
+                    if lifecycle_key is None or method != "POST" or path.query:
+                        raise WorkspaceError(404,"Route not found")
+                    values = self.headers.get_all("X-KE-Lifecycle-Key",[])
+                    if (len(values) != 1 or not _LIFECYCLE_KEY.fullmatch(values[0])
+                            or self.headers.get_all("Authorization") or self.headers.get_all("Cookie")
+                            or self.headers.get_all("Origin")
+                            or not hmac.compare_digest(values[0],lifecycle_key)):
+                        raise WorkspaceError(403,"Receipt lifecycle permission denied")
+                    result = workspace.guarded_receipt_lifecycle(self._body())
+                    self._send(200,result)
+                    return
                 subject = self._subject()
+                review_auth = ({"reauthorize":lambda: self._require_same_principal(subject)}
+                               if workspace._guarded_admission else {})
                 if method == "GET" and path.path == "/v1/me" and not path.query:
                     result = workspace.principal(subject)
                 elif method == "GET" and review_catalogue is True and path.path == "/v1/workspace/revisions":
@@ -128,8 +169,11 @@ def create_server(address, workspace, verify_token, *, poll_interval=None, revie
                 elif method == "GET" and review_catalogue is True and (hit := _WORKSPACE_CANDIDATES.fullmatch(path.path)):
                     result = self._workspace_read(subject, workspace.workspace_candidates, *hit.groups(),
                                                   **_workspace_options(path.query, candidates=True))
+                elif method == "GET" and approved_receipts is True and (hit := _APPROVED_RECEIPT.fullmatch(path.path)):
+                    result = self._workspace_read(subject, workspace.approved_candidate_receipt, *hit.groups(),
+                                                  version=_receipt_version(path.query))
                 elif method == "GET" and path.path == "/v1/revisions" and not path.query:
-                    result = {"revisions": workspace.revisions(subject)}
+                    result = {"revisions": self._read(subject,workspace.revisions)}
                 elif method == "GET" and (hit := _CANDIDATES.fullmatch(path.path)):
                     try:
                         q = parse_qs(path.query, strict_parsing=True, max_num_fields=1)
@@ -137,25 +181,25 @@ def create_server(address, workspace, verify_token, *, poll_interval=None, revie
                         raise WorkspaceError(422, "Specify one supported candidate view") from None
                     if q.keys() != {"view"} or len(q["view"]) != 1:
                         raise WorkspaceError(422, "Specify one supported candidate view")
-                    result = {"candidates": workspace.candidates(subject, *hit.groups(), q["view"][0])}
+                    result = {"candidates": self._read(subject,workspace.candidates,*hit.groups(),q["view"][0])}
                 elif method == "GET" and path.path == "/v1/admin/audit" and not path.query:
-                    result = {"audit": workspace.audit(subject)}
+                    result = {"audit": self._read(subject,workspace.audit)}
                 elif method == "GET" and not path.query and (hit := _IDENTITY.fullmatch(path.path)):
-                    result = {"identity_links":workspace.identity_links(subject,*hit.groups())}
+                    result = {"identity_links":self._read(subject,workspace.identity_links,*hit.groups())}
                 elif method == "POST" and not path.query and (hit := _ADMIN_IDENTITY.fullmatch(path.path)):
                     if workspace.principal(subject)["role"] != "ADMINISTRATOR":
                         raise WorkspaceError(403, "Workspace permission denied")
                     data = self._body()
                     if data.keys() != {"left","right","reason"}:
                         raise WorkspaceError(422, "Invalid identity link fields")
-                    result = {"identity_link":workspace.link_identity(subject,*hit.groups(),**data)}
+                    result = {"identity_link":workspace.link_identity(subject,*hit.groups(),**data,**review_auth)}
                 elif method == "POST" and not path.query and (hit := _REVIEW.fullmatch(path.path)):
                     if workspace.principal(subject)["role"] != "ADMINISTRATOR":
                         raise WorkspaceError(403, "Workspace permission denied")
                     data = self._body()
                     expected = {"action","version","reason"}
                     if (not expected <= data.keys() or not data.keys() <= expected | {"edits","target","target_version"}
-                            or type(data["version"]) is not int or not 0 < data["version"]
+                            or type(data["version"]) is not int or not 0 < data["version"] <= 2147483647
                             or type(data["action"]) is not str):
                         raise WorkspaceError(422, "Invalid review fields")
                     if data["action"] == "edit":
@@ -163,13 +207,14 @@ def create_server(address, workspace, verify_token, *, poll_interval=None, revie
                     elif data["action"] == "merge":
                         allowed = expected | {"target","target_version"}
                         if (type(data.get("target")) is not str or not re.fullmatch(r"cand-[a-f0-9]{16}",data["target"])
-                                or type(data.get("target_version")) is not int or data["target_version"] < 1):
+                                or type(data.get("target_version")) is not int
+                                or not 1 <= data["target_version"] <= 2147483647):
                             raise WorkspaceError(422, "Invalid merge target/version")
                     else:
                         allowed = expected
                     if data.keys() != allowed:
                         raise WorkspaceError(422, "Invalid review fields")
-                    result = {"candidate":workspace.review(subject,*hit.groups(),**data)}
+                    result = {"candidate":workspace.review(subject,*hit.groups(),**data,**review_auth)}
                 else:
                     workspace.principal(subject)
                     raise WorkspaceError(404, "Route not found")
@@ -179,7 +224,7 @@ def create_server(address, workspace, verify_token, *, poll_interval=None, revie
             except WorkspaceError as exc:
                 self._send(exc.code, {"error":str(exc)})
                 return
-            except (OSError, TimeoutError, ValueError):
+            except (OSError, TimeoutError, ValueError, KeyError, TypeError, OverflowError):
                 self._send(503, {"error":"Workspace unavailable"})
                 return
             self._send(200, result)
@@ -252,22 +297,33 @@ def main():
     env = os.environ
     try:
         evidence = EvidenceClient(env["RAG_EVIDENCE_ORIGIN"], env["RAG_EVIDENCE_API_KEY"])
+        guarded_admission = env.get("KE_GUARDED_EVIDENCE_ADMISSION") == "1"
+        human_client = env["KE_OIDC_HUMAN_CLIENT_ID"] if guarded_admission else env.get("KE_OIDC_HUMAN_CLIENT_ID")
         verify = IntrospectionVerifier(env["KE_OIDC_INTROSPECTION_URL"], env["KE_OIDC_ISSUER"],
-            env["KE_OIDC_AUDIENCE"], env["KE_OIDC_CLIENT_ID"], env["KE_OIDC_CLIENT_SECRET"])
+            env["KE_OIDC_AUDIENCE"], env["KE_OIDC_CLIENT_ID"], env["KE_OIDC_CLIENT_SECRET"],
+            human_client_id=human_client)
         workspace = Workspace(Path(env["KE_WORKSPACE"]), evidence,
             engine_discovery(evidence,env["KE_LOCAL_MODEL"],env["KE_LOCAL_MODEL_URL"],
                              numeric_fidelity=env.get("KE_NUMERIC_EVIDENCE_FIDELITY") == "1",
                              canonical_anchor_recovery=env.get("KE_CANONICAL_ANCHOR_RECOVERY") == "1",
                              extraction_completeness=env.get("KE_EXTRACTION_COMPLETENESS") == "1"),
-            activation_reconciliation=env.get("KE_RAG_ACTIVATION_RECONCILIATION") == "1")
+            activation_reconciliation=env.get("KE_RAG_ACTIVATION_RECONCILIATION") == "1",
+            guarded_admission=guarded_admission, reviewer_issuer=env["KE_OIDC_ISSUER"])
         port = int(env["KE_COLLABORATIVE_PORT"])
         if not 1024 <= port <= 65535:
             raise ValueError("Set an explicit nonprivileged collaborative port")
         interval = int(env.get("KE_POLL_SECONDS", "60"))
+        lifecycle_key = env["KE_GUARDED_LIFECYCLE_API_KEY"] if env.get("KE_GUARDED_RECEIPT_LIFECYCLE") == "1" else None
+        if lifecycle_key is not None and (
+                not guarded_admission or not _LIFECYCLE_KEY.fullmatch(lifecycle_key)
+                or lifecycle_key in {env["RAG_EVIDENCE_API_KEY"],env["KE_OIDC_CLIENT_SECRET"]}):
+            raise ValueError("Set a distinct receipt lifecycle key")
     except (KeyError, ValueError, OSError):
         raise SystemExit("Incomplete or invalid private Knowledge Extraction configuration") from None
     with create_server(("127.0.0.1",port),workspace,verify,poll_interval=interval,
-                       review_catalogue=env.get("KE_REVIEW_WORKSPACE_CATALOGUE") == "1") as server:
+                       review_catalogue=env.get("KE_REVIEW_WORKSPACE_CATALOGUE") == "1",
+                       approved_receipts=env.get("KE_APPROVED_CANDIDATE_RECEIPTS") == "1",
+                       lifecycle_key=lifecycle_key) as server:
         try:
             server.serve_forever()
         except KeyboardInterrupt:
