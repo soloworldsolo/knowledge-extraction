@@ -125,14 +125,19 @@ def _private_output(path: Path, *, create: bool, empty: bool = False) -> None:
         raise EvidenceError("Use a new or empty private output directory")
 
 
+def _owner_private_regular(info: os.stat_result) -> bool:
+    """Share only the stat predicate, not file opening or durability policy."""
+    return (stat.S_ISREG(info.st_mode) and stat.S_IMODE(info.st_mode) == 0o600
+            and info.st_uid == os.geteuid())
+
+
 def _private_read(path: Path, *, max_bytes: int | None = None) -> bytes:
     from knowledge_engine.evidence_client import EvidenceError
 
     fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
     try:
         info = os.fstat(fd)
-        if (not stat.S_ISREG(info.st_mode) or stat.S_IMODE(info.st_mode) != 0o600
-                or info.st_uid != os.geteuid()):
+        if not _owner_private_regular(info):
             raise EvidenceError("Evidence files must be owner-private mode 0600")
         with os.fdopen(fd, "rb", closefd=False) as stream:
             if max_bytes is None:

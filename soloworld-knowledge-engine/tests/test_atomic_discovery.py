@@ -130,3 +130,47 @@ def test_case_and_tender_are_discovery_only():
     assert {"case_identifier", "tender_contract"} <= {row["category"] for row in result["discovery"]}
     assert all(r["id"] not in result["priority_review_ids"] for r in result["discovery"]
                if r["category"] in {"case_identifier", "tender_contract"})
+
+
+def test_literal_view_reuses_validated_scan_without_changing_results(monkeypatch):
+    from knowledge_engine import atomic_literal, structured_probe_v2
+
+    manifest, (page,) = inputs((
+        "⚖️ Date: 13/03/2021. Date: 03/04/2021. Date: 31/02/2021. "
+        "குற்ற எண் 77/2020. Term: 3 years. 5 people. "
+        "Name: Latha Raj | Designation: Judge", "extracted_unverified"
+    ))
+    binding = tuple(page[name] for name in ("document_id", "revision_id", "physical_page", "text_sha256"))
+    scan = structured_probe_v2.mentions
+    calls = []
+
+    def counted(actual):
+        calls.append(actual)
+        return scan(actual)
+
+    monkeypatch.setattr(structured_probe_v2, "mentions", counted)
+    bilingual = structured_probe_v2.bilingual_mentions(page, expected_binding=binding)
+    assert len(calls) == 1
+    calls.clear()
+    rows = atomic_literal.derive(page, expected_binding=binding)
+    assert len(calls) == 1
+    assert {("3 years", "ke013.explicit_duration_scope"), ("5 people", "ke013.explicit_people_count")} <= {
+        (row["literal"], row["rule_id"]) for row in rows
+    }
+    assert {row["literal"] for row in bilingual if row["category"] == "date"} >= {"13/03/2021", "03/04/2021"}
+    assert "31/02/2021" not in {row["literal"] for row in bilingual}
+    assert all(page["text"][row["char_start"]:row["char_end"]] == row["literal"] for row in rows)
+    assert discover(manifest, [page])["pages_admitted"] == 1
+    with pytest.raises(ValueError, match="binding mismatch"):
+        atomic_literal.derive(page, expected_binding=(*binding[:-1], "0" * 64))
+
+
+@pytest.mark.parametrize("text,first", [("அமைப்பு Stone", 1), ("A\u0301na Stone", 2), ("Alice2Stone", 6),
+                                        ("Alice_Stone", 6)])
+def test_unicode_native_word_rule_is_shared_without_rewriting_spans(text, first):
+    from knowledge_engine import atomic_name_boundary
+
+    manifest, (page,) = inputs((text, "extracted_unverified"))
+    person = receipt(page, text[first:], "gliner", "person", confidence=.82)
+    assert atomic_name_boundary.reviewed_boundary(text, first, len(text)) == "incomplete_native_token"
+    assert discover(manifest, [page], [person])["receipt_rejections"] == {"incomplete_boundary": 1}

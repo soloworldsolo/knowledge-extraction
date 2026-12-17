@@ -333,3 +333,23 @@ def test_identity_link_admin_only_and_no_factual_rewrite(example,request_http):
     assert request_http(read_path,ordinary)==(200,{"identity_links":[]})
     workspace._evidence.documents=lambda:{"documents":[]}
     assert request_http(read_path,ordinary)[0]==404
+
+def test_workspace_lock_checks_existing_private_regular_file(example, tmp_path):
+    workspace, _, _ = example
+    lock = tmp_path / "scratch-lock"
+    with workspace._locked(lock) as acquired:
+        assert acquired
+    assert lock.stat().st_mode & 0o777 == 0o600
+    lock.chmod(0o644)
+    with pytest.raises(WorkspaceError, match="Unsafe workspace lock") as rejected:
+        with workspace._locked(lock):
+            pytest.fail("Nonprivate lock was accepted")
+    assert rejected.value.code == 503
+    lock.chmod(0o600)
+    symlink = tmp_path / "scratch-link"
+    symlink.symlink_to(lock)
+    with pytest.raises(OSError):
+        with workspace._locked(symlink):
+            pytest.fail("A symlink became the workspace lock")
+    with workspace._locked(lock) as acquired:
+        assert acquired

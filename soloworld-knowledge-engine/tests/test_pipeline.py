@@ -201,3 +201,70 @@ def test_reports_incomplete_when_no_pass_succeeds(tmp_path):
     assert result["status"]=="incomplete"
     assert result["pages_processed"]==0
     assert result["pass_counts"]["A"]=={"attempted":1,"succeeded":0,"failed":1,"empty":0,"no_eligible_anchor":0}
+
+def test_private_read_and_no_overwrite_keep_existing_inode_boundaries(tmp_path):
+    from knowledge_engine.pipeline import _private_read, _write_atomic
+
+    source = tmp_path / "synthetic.txt"
+    _write_atomic(source, "original")
+    assert _private_read(source, max_bytes=8) == b"original"
+    with pytest.raises(EvidenceError, match="size limit"):
+        _private_read(source, max_bytes=7)
+    source.chmod(0o644)
+    with pytest.raises(EvidenceError, match="mode 0600"):
+        _private_read(source)
+    source.chmod(0o600)
+    symlink = tmp_path / "symlink"
+    symlink.symlink_to(source)
+    hardlink = tmp_path / "hardlink"
+    hardlink.hardlink_to(source)
+    with pytest.raises(OSError):
+        _private_read(symlink)
+    with pytest.raises(EvidenceError, match="mode 0600"):
+        _private_read(tmp_path)
+    for existing in (source, hardlink, symlink):
+        with pytest.raises(FileExistsError):
+            _write_atomic(existing, "must not replace")
+    assert sorted(p.name for p in tmp_path.iterdir()) == ["hardlink", "symlink", "synthetic.txt"]
+    assert source.read_bytes() == hardlink.read_bytes() == b"original"
+
+
+def test_cli_fresh_private_output_does_not_depend_on_archived_checkout(tmp_path, monkeypatch):
+    from knowledge_engine import cli
+
+    text = "Synthetic source — தமிழ்"
+    page_hash = hashlib.sha256(text.encode()).hexdigest()
+    manifest = {"document_id": "a"*64, "revision_id": "b"*64,
+                "source_sha256": "c"*64, "snapshot_sha256": "d"*64, "page_count": 1}
+    pages = [{"physical_page": 1, "text": text, "text_sha256": page_hash,
+              "extraction_status": "extracted_unverified", "geometry": None}]
+    monkeypatch.setattr(cli, "EvidenceClient", lambda *_: SimpleNamespace(read=lambda *_: (manifest, pages)))
+
+    def synthetic_pass(stage):
+        def run(pinned, output, *args, stats, **kwargs):
+            assert pinned[0]["text_sha256"] == page_hash
+            if stage == "A":
+                (output / "raw_extractions.jsonl").write_text('{"synthetic": true}\n', encoding="utf-8")
+            stats.append({"pass": stage, "status": "succeeded"})
+            return []
+        return run
+
+    monkeypatch.setattr(cli, "run_pass_a", synthetic_pass("A"))
+    monkeypatch.setattr(cli, "run_pass_b", synthetic_pass("B"))
+    out = tmp_path / "new-private"
+    args = ["run", "--document-id", manifest["document_id"], "--revision-id", manifest["revision_id"],
+            "--output", str(out), "--model-url", "http://127.0.0.1:19491"]
+    assert cli.main(args) == 0
+    names = {"claims.json", "contradictions.json", "entities.json", "knowledge_candidates.json",
+             "relationships.json", "timeline.json", "unverified_candidates.json"}
+    assert {p.name for p in out.iterdir()} == names | {
+        "pages.jsonl", "document_manifest.json", "raw_extractions.jsonl",
+        "benchmark_report.json", "knowledge_report.md", "knowledge_visualization.html",
+    }
+    assert out.stat().st_mode & 0o777 == 0o700
+    published = json.loads((out / "document_manifest.json").read_bytes())
+    assert published["pages_jsonl_sha256"] == hashlib.sha256((out / "pages.jsonl").read_bytes()).hexdigest()
+    assert published["snapshot_sha256"] == manifest["snapshot_sha256"]
+    assert all(json.loads((out / name).read_bytes()) == [] for name in names)
+    assert cli.main(args) == 1
+    assert (out / "pages.jsonl").stat().st_mode & 0o777 == 0o600

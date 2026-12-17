@@ -6,14 +6,17 @@ TITLE=re.compile(r"^(?:(?:mr|mrs|ms|dr|prof|smt)\.\s*|(?:shri|sri|smt|justice|in
 GENERIC=re.compile(r"^(?:the\s+)?(?:appellants?|respondents?|complainants?|petitioners?|accused|deceased|witness(?:es)?|judge|court)(?:\s*\(s\))?(?:\s+(?:nos?\.?\s*)?\d+(?:\s+(?:and|to)\s+\d+)*)?$",re.I)
 WITNESS_ID=re.compile(r"^(?:[pdr]\s*\.?\s*w\s*\.?)(?:\s*[-.]?\s*\d+)?$",re.I)
 KINSHIP=re.compile(r"\b(?:son|daughter|wife|husband|father|mother|widow)\s+of\b",re.I)
+def _is_word_character(c):
+    return c=="_" or unicodedata.category(c)[0] in "LMN"
+
+
 def reviewed_boundary(text,start,end):
     if type(start) is not int or type(end) is not int or not 0<=start<end<=len(text):
         return 'invalid_offsets'
     value=text[start:end]
     norm=' '.join(value.split())
     if not norm or value!=value.strip():return 'edge_whitespace'
-    def word(c):return c=='_' or unicodedata.category(c)[0] in 'LMN'
-    if (start and word(text[start-1])) or (end<len(text) and word(text[end])):
+    if (start and _is_word_character(text[start-1])) or (end<len(text) and _is_word_character(text[end])):
         return 'incomplete_native_token'
     if WITNESS_ID.fullmatch(norm):return 'witness_marker'
     if GENERIC.fullmatch(norm):return 'unnamed_role'

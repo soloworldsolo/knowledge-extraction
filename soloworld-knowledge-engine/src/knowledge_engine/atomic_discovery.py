@@ -4,9 +4,9 @@ from hashlib import sha256
 import json
 import re
 from typing import Iterable
-import unicodedata
 
 from . import atomic_identifier, atomic_literal, atomic_name_boundary
+from .atomic_name_boundary import _is_word_character
 from .evidence_client import EvidenceError, _reject_constant, _unique_keys
 from .numeric_evidence import _complete_token
 from .pipeline import _private_read, _write_atomic
@@ -59,18 +59,15 @@ def read_receipts(path, expected_sha256, manifest):
     return payload["receipts"]
 
 
-def _word(c):
-    return c == "_" or unicodedata.category(c)[0] in "LMN"
-
 
 def _inside_token(text, pos):
     if pos == 0 or pos == len(text):
         return False
     left, right = text[pos - 1], text[pos]
     glue = ".-'’‐‑"
-    return (_word(left) and _word(right)
-            or _word(left) and right in glue and pos + 1 < len(text) and _word(text[pos + 1])
-            or _word(right) and left in glue and pos >= 2 and _word(text[pos - 2]))
+    return (_is_word_character(left) and _is_word_character(right)
+            or _is_word_character(left) and right in glue and pos + 1 < len(text) and _is_word_character(text[pos + 1])
+            or _is_word_character(right) and left in glue and pos >= 2 and _is_word_character(text[pos - 2]))
 
 
 def _specialist_reason(row, text):
