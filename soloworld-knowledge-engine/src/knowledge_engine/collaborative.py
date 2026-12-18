@@ -113,7 +113,7 @@ def _safe_string(value, limit, *, blank=False):
 
 class Workspace:
     def __init__(self, directory, evidence, discover, *, clock=time, activation_reconciliation=False,
-                 guarded_admission=False, reviewer_issuer=None, occurrence_compatibility=False, case_gate=None):
+                 guarded_admission=False, reviewer_issuer=None, occurrence_compatibility=False, case_gate=None, evidence_resolution=None):
         if type(activation_reconciliation) is not bool:
             raise ValueError("Activation reconciliation must be explicitly enabled")
         if type(guarded_admission) is not bool or (guarded_admission and not activation_reconciliation):
@@ -140,6 +140,13 @@ class Workspace:
         self._guarded_admission = guarded_admission
         self._reviewer_issuer = reviewer_issuer
         self.directory = Path(directory)
+        self._evidence_resolution = evidence_resolution
+        if evidence_resolution is not None:
+            from knowledge_engine.experimental_authority import EvidenceResolutionConfiguration
+            if (type(evidence_resolution) is not EvidenceResolutionConfiguration
+                    or not occurrence_compatibility or evidence_resolution.workspace != self.directory):
+                raise ValueError("Evidence resolution requires the exact disposable guarded Workspace")
+            evidence_resolution.policy()
         _private_output(self.directory, create=True)
         self._evidence, self._discover, self._clock = evidence, discover, clock
         self._poll_mutex = threading.Lock()
@@ -1200,6 +1207,8 @@ class Workspace:
         if len(pending) != 1:
             return "withheld"
         key,item = pending[0]
+        if not self._resolution_pending_matches(item):
+            return "withheld"
         try:
             if not self._is_current(self._active(),key,item):
                 return "withheld"
@@ -1209,6 +1218,12 @@ class Workspace:
         row = {k:item[k] for k in ("document_id","revision_id","source_sha256","snapshot_sha256")}
         row["_occurrence_resume"] = True
         return self._execute_poll(row,key,item)
+
+    def _resolution_pending_matches(self,item):
+        if self._evidence_resolution is None:
+            return "evidence_resolution_expected" not in item
+        marker = item.get("evidence_resolution_expected")
+        return type(marker) is int and marker == 1
 
     def _validated_occurrence(self, bundle, candidate_input, item):
         from knowledge_engine.occurrence_compatibility import project
@@ -1223,7 +1238,75 @@ class Workspace:
         manifest,pages = self._evidence.read(item["document_id"],item["revision_id"],limit=32,max_pages=32)
         if any(manifest[k] != item[k] for k in ("document_id","revision_id","source_sha256","snapshot_sha256")):
             raise ValueError("Occurrence snapshot changed")
-        return project(bundle,candidate_input,item,pages)
+        private, selected = project(bundle,candidate_input,item,pages)
+        config = self._evidence_resolution
+        if config is not None:
+            from knowledge_engine.evidence_resolution import resolve
+            policy = config.policy()
+            # Consume detached primitives: optional research cannot change canonical rows.
+            detached = json.loads(json.dumps([bundle,candidate_input,item,pages],ensure_ascii=False,allow_nan=False))
+            envelope = {"schema":1,"source_binding_sha256":canonical_sha256(binding),
+                        "bundle_sha256":canonical_sha256(bundle),
+                        "resolver_sha256":config.resolver_sha256,
+                        "context_policy_sha256":canonical_sha256(policy)}
+            try:
+                resolved = resolve(*detached,context_policy=policy)
+                if type(resolved) is not dict or resolved.get("research_only") is not True:
+                    raise ValueError("Invalid private evidence resolution")
+                envelope["metadata"] = resolved
+                envelope["outcome"] = "resolved"
+                if len(json.dumps(envelope,ensure_ascii=False,allow_nan=False).encode()) > 256 * 1024:
+                    raise ValueError("Private evidence resolution capacity exceeded")
+            except (ValueError, TypeError, OverflowError):
+                # Deterministic stable refusal; stock candidates and quarantine remain untouched.
+                envelope.pop("metadata",None)
+                envelope["outcome"] = "withheld"
+            private["evidence_resolution"] = envelope
+        return private, selected
+
+    def _private_evidence_resolution(self, subject, document, revision):
+        """Authenticated private read; no public endpoint or semantic admission."""
+        if self._evidence_resolution is None:
+            return None
+        key = _revision_key(document,revision)
+        self._case_key_only(key)
+        self._authorize(subject)
+        active = self._active()
+        with self._transaction() as state:
+            item = state["revisions"].get(key)
+            if item is None or not self._is_current(active,key,item):
+                raise WorkspaceError(404,"Current revision not discovered")
+            final = item.get("occurrence_final")
+            if final is None:
+                return None
+            if (type(final) is not dict or final.get("stage") != "WORKSPACE_COMMITTED"
+                    or final.get("ack_pending") is not False):
+                raise WorkspaceError(409,"Private evidence resolution unavailable")
+            stored = final.get("private",{}).get("evidence_resolution")
+            if (stored is None and "evidence_resolution_sha256" not in final
+                    and "evidence_resolution_expected" not in item):
+                return None
+        try:
+            if (not self._resolution_pending_matches(item)
+                    or type(stored) is not dict or stored.get("outcome") != "resolved"
+                    or type(stored.get("schema")) is not int
+                    or stored["schema"] != 1
+                    or final.get("evidence_resolution_sha256") != canonical_sha256(stored)):
+                raise ValueError("Private evidence resolution receipt mismatch")
+            bundle = final["private"]["bundle"]
+            regenerated,_ = self._validated_occurrence(bundle,[r["engine"] for r in bundle["rows"]],item)
+            if regenerated != final["private"]:
+                raise ValueError("Private evidence resolution metadata changed")
+            exact = [row for row in item["candidates"].values()
+                     if row.get("eligible") is True and row["status"] != "rejected"]
+            self._require_admission(item,exact,exact_spans=True)
+            self._authorize(subject)
+            with self._transaction() as state:
+                if state["revisions"].get(key) != item:
+                    raise ValueError("Private evidence resolution changed")
+        except (ValueError, EvidenceError, OSError, KeyError, TypeError) as exc:
+            raise WorkspaceError(409,"Private evidence resolution unavailable") from exc
+        return stored
 
     def _guarded_run_identity(self, key, item):
         fields = [key, item.get("guarded_activation_lineage")]
@@ -1240,6 +1323,8 @@ class Workspace:
                     "evidence":record,"display":{}}
 
     def _commit_occurrence_final(self, key, expected):
+        if not self._resolution_pending_matches(expected):
+            return "withheld"
         block = expected["occurrence_final"]
         data = block["data"]
         if (expected.get("status") != "running" or expected.get("candidates") != {}
@@ -1270,10 +1355,14 @@ class Workspace:
                            completed_at=self._clock(), engine_durations_ms=data["durations"])
             current["occurrence_final"] = {"stage":"WORKSPACE_COMMITTED","ack_pending":True,
                 "sha256":block["sha256"], "private":data["private"],"candidate_sha256":canonical_sha256(projected)}
+            if "evidence_resolution" in private:
+                current["occurrence_final"]["evidence_resolution_sha256"] = canonical_sha256(private["evidence_resolution"])
             _save(self._state,state)
         return self._ack_occurrence_final(key,current)
 
     def _ack_occurrence_final(self, key, expected):
+        if not self._resolution_pending_matches(expected):
+            return "withheld"
         block = expected["occurrence_final"]
         try:
             if (not self._is_current(self._active(),key,expected)
@@ -1284,6 +1373,10 @@ class Workspace:
             private,selected = self._validated_occurrence(bundle,[m["engine"] for m in bundle["rows"]],expected)
             run = self._guarded_run_identity(key, expected)
             candidates = dict(self._occurrence_candidate_record(r,run) for r in selected)
+            if self._evidence_resolution is not None:
+                metadata = private.get("evidence_resolution")
+                if metadata is None or block.get("evidence_resolution_sha256") != canonical_sha256(metadata):
+                    return "withheld"
             if private != block["private"] or candidates != expected["candidates"]:
                 return "withheld"
             self._require_admission(expected,list(candidates.values()),exact_spans=True)
@@ -1352,6 +1445,8 @@ class Workspace:
                         completed_at=None, engine_durations_ms=None)
             if self._occurrence_compatibility and getattr(self._discover, "_experimental_checkpoint", None) is True:
                 item["occurrence_running"] = 1
+            if self._evidence_resolution is not None:
+                item["evidence_resolution_expected"] = 1
             state["revisions"][key] = item
             _save(self._state, state)
         return self._execute_poll(row,key,item)

@@ -1,5 +1,6 @@
 """Opt-in, disposable-only extraction guards; RAG proof is an observation."""
 import hashlib
+import json
 import os
 from pathlib import Path
 import re
@@ -121,3 +122,84 @@ def checkpoint_factory(directory, env, workspace, *, case_gate=None):
             binding["private_case"] = case_binding
         return DurableExtraction(directory / canonical_sha256(binding), binding, check)
     return build
+
+
+class EvidenceResolutionConfiguration:
+    """Owner-private, explicitly versioned disposable configuration only."""
+
+    def __init__(self, env, checkpoints):
+        self._env = env
+        self._checkpoints = checkpoints
+        self.workspace = Path(env["KE_WORKSPACE"])
+        self._resolver = Path(__file__).with_name("evidence_resolution.py")
+        self.resolver_sha256 = hashlib.sha256(self._resolver.read_bytes()).hexdigest()
+        self._policy_pin = env.get("KE_EXPERIMENTAL_EVIDENCE_RESOLUTION_POLICY_SHA256")
+        if self._policy_pin is not None and not HASH.fullmatch(self._policy_pin):
+            raise ValueError("Invalid reviewed context policy digest")
+        self.policy()
+
+    def policy(self):
+        if (self._env.get("KE_EXPERIMENTAL_EVIDENCE_RESOLUTION") != "1"
+                or configuration(self._env, True) != self._checkpoints
+                or Path(self._env["KE_WORKSPACE"]) != self.workspace
+                or self._env.get("KE_EXPERIMENTAL_EVIDENCE_RESOLUTION_POLICY_SHA256") != self._policy_pin
+                or hashlib.sha256(self._resolver.read_bytes()).hexdigest() != self.resolver_sha256):
+            raise ValueError("Evidence resolution configuration changed")
+        if self._policy_pin is None:
+            return None
+        flags = os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK
+        mode = os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW
+        parent = os.open(self.workspace.parent,mode)
+        try:
+            _private(os.fstat(parent),stat.S_ISDIR)
+            workspace = os.open(self.workspace.name,mode,dir_fd=parent)
+            try:
+                current = os.fstat(workspace)
+                _private(current,stat.S_ISDIR)
+                with os.fdopen(os.open(".ke-evidence-resolution-policy.json",flags,dir_fd=workspace),"rb") as stream:
+                    info = os.fstat(stream.fileno())
+                    _private(info,stat.S_ISREG)
+                    if info.st_nlink != 1 or not 1 <= info.st_size <= 256 * 1024:
+                        raise ValueError("Invalid reviewed context policy custody")
+                    data = stream.read(256 * 1024 + 1)
+                    after = os.fstat(stream.fileno())
+                    path_info = os.stat(".ke-evidence-resolution-policy.json",dir_fd=workspace,follow_symlinks=False)
+                    if (not os.path.samestat(info,after) or not os.path.samestat(info,path_info)
+                            or after.st_mtime_ns != info.st_mtime_ns or after.st_size != info.st_size
+                            or after.st_nlink != 1):
+                        raise ValueError("Reviewed context policy changed")
+                if (not os.path.samestat(current,os.stat(self.workspace,follow_symlinks=False))
+                        or not os.path.samestat(os.fstat(parent),os.stat(self.workspace.parent,follow_symlinks=False))):
+                    raise ValueError("Reviewed context policy directory changed")
+            finally:
+                os.close(workspace)
+        finally:
+            os.close(parent)
+        if len(data) != info.st_size or hashlib.sha256(data).hexdigest() != self._policy_pin:
+            raise ValueError("Reviewed context policy digest mismatch")
+
+        def unique(pairs):
+            result = dict(pairs)
+            if len(result) != len(pairs):
+                raise ValueError("Duplicate context policy member")
+            return result
+
+        def reject(_):
+            raise ValueError("Invalid reviewed context policy literal")
+
+        policy = json.loads(data.decode("utf-8"), object_pairs_hook=unique, parse_constant=reject)
+        if type(policy) is not dict:
+            raise ValueError("Invalid reviewed context policy")
+        return policy
+
+
+def resolution_configuration(env, guarded):
+    value = env.get("KE_EXPERIMENTAL_EVIDENCE_RESOLUTION", "0")
+    if value not in ("0", "1"):
+        raise ValueError("Invalid experimental evidence resolution flag")
+    if value == "0":
+        return None
+    checkpoints = configuration(env, guarded)
+    if checkpoints is None:
+        raise ValueError("Experimental evidence resolution requires durable extraction")
+    return EvidenceResolutionConfiguration(env, checkpoints)

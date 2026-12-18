@@ -16,7 +16,7 @@ from knowledge_engine.collaborative import (
 )
 from knowledge_engine.collaborative_auth import IdentityUnavailable, IntrospectionVerifier, Principal
 from knowledge_engine.evidence_client import EvidenceClient, _reject_constant, _unique_keys
-from knowledge_engine.experimental_authority import configuration, checkpoint_factory
+from knowledge_engine.experimental_authority import configuration, checkpoint_factory, resolution_configuration
 from knowledge_engine.case_authority import AuthorityMetrics, MeasuredEvidenceClient, case_configuration, write_metrics
 
 _CANDIDATES = re.compile(r"/v1/revisions/([a-f0-9]{64})/([a-f0-9]{64})/candidates")
@@ -300,6 +300,7 @@ def main():
     try:
         guarded_admission = env.get("KE_GUARDED_EVIDENCE_ADMISSION") == "1"
         checkpoints = configuration(env, guarded_admission)
+        resolution = resolution_configuration(env, guarded_admission)
         if checkpoints is not None and env.get("KE_RAG_ACTIVATION_RECONCILIATION") != "1":
             raise ValueError("Experimental extraction requires guarded reconciliation")
         metrics = AuthorityMetrics() if checkpoints is not None else None
@@ -320,7 +321,8 @@ def main():
             activation_reconciliation=env.get("KE_RAG_ACTIVATION_RECONCILIATION") == "1",
             guarded_admission=guarded_admission, reviewer_issuer=env["KE_OIDC_ISSUER"],
             **({"occurrence_compatibility": True} if checkpoints is not None else {}),
-            **({"case_gate": case_gate} if case_gate is not None else {}))
+            **({"case_gate": case_gate} if case_gate is not None else {}),
+            **({"evidence_resolution": resolution} if resolution is not None else {}))
         port = int(env["KE_COLLABORATIVE_PORT"])
         if not 1024 <= port <= 65535:
             raise ValueError("Set an explicit nonprivileged collaborative port")
