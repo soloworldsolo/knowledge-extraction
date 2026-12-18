@@ -111,11 +111,14 @@ def _safe_string(value, limit, *, blank=False):
 
 class Workspace:
     def __init__(self, directory, evidence, discover, *, clock=time, activation_reconciliation=False,
-                 guarded_admission=False, reviewer_issuer=None):
+                 guarded_admission=False, reviewer_issuer=None, occurrence_compatibility=False):
         if type(activation_reconciliation) is not bool:
             raise ValueError("Activation reconciliation must be explicitly enabled")
         if type(guarded_admission) is not bool or (guarded_admission and not activation_reconciliation):
             raise ValueError("Guarded admission requires activation reconciliation")
+        if type(occurrence_compatibility) is not bool or (occurrence_compatibility and not guarded_admission):
+            raise ValueError("Occurrence compatibility requires guarded admission")
+        self._occurrence_compatibility = occurrence_compatibility
         self._activation_reconciliation = activation_reconciliation
         if guarded_admission and (not _safe_string(reviewer_issuer, 512) or reviewer_issuer != reviewer_issuer.strip()
                                   or not reviewer_issuer.startswith("https://")):
@@ -199,6 +202,8 @@ class Workspace:
         return active
 
     def _is_current(self, active, key, item):
+        if not self._occurrence_compatibility and ("occurrence_final" in item or "occurrence_running" in item):
+            return False
         if "guarded_activation_lineage" in item and not self._guarded_admission:
             # Guarded approvals must never fall back to revision-only authority.
             return False
@@ -683,6 +688,8 @@ class Workspace:
         if len(candidates) != 1:
             return "unknown", None, None
         item = candidates[0]
+        if not self._occurrence_compatibility and ("occurrence_final" in item or "occurrence_running" in item):
+            return "unknown", None, None
         record = item["candidates"][candidate_id]
         # Archived approved rows still prove the exact prior human decision,
         # but only RAG can affirm retirement of that precise source.
@@ -993,6 +1000,13 @@ class Workspace:
             with self._locked(self._discover_lock, blocking=False) as acquired:
                 if not acquired:
                     return "busy"
+                if self._occurrence_compatibility:
+                    resumed = self._recover_occurrence_final()
+                    if resumed is not None:
+                        return resumed
+                    resumed = self._recover_occurrence_running()
+                    if resumed is not None:
+                        return resumed
                 return (self._poll_guarded() if self._activation_reconciliation and not self._guarded_admission
                         else self._poll())
         finally:
@@ -1066,6 +1080,110 @@ class Workspace:
                 outcome = "withheld" if exc.code == 409 else "upstream_unavailable"
         return None, outcome
 
+    def _recover_occurrence_final(self):
+        # Only owner-local immutable final preparation may be committed, never discovery.
+        with self._transaction() as state:
+            pending = [(key,item) for key,item in state["revisions"].items()
+                       if item.get("occurrence_final", {}).get("stage") == "FINAL_PREPARED"
+                       or item.get("occurrence_final", {}).get("ack_pending") is True]
+        if not pending:
+            return None
+        if len(pending) != 1:
+            return "withheld"
+        key,item = pending[0]
+        if item["occurrence_final"].get("stage") == "WORKSPACE_COMMITTED":
+            return self._ack_occurrence_final(key,item)
+        return self._commit_occurrence_final(key,item)
+
+    def _recover_occurrence_running(self):
+        # This marker is never written for legacy or historic interrupted runs.
+        if getattr(self._discover, "_experimental_checkpoint", None) is not True:
+            return None
+        with self._transaction() as state:
+            pending = [(k,v) for k,v in state["revisions"].items()
+                       if v.get("status") == "running" and v.get("occurrence_running") == 1]
+        if not pending:
+            return None
+        if len(pending) != 1:
+            return "withheld"
+        key,item = pending[0]
+        try:
+            if not self._is_current(self._active(),key,item):
+                return "withheld"
+            self._require_admission(item)
+        except WorkspaceError:
+            return "withheld"
+        row = {k:item[k] for k in ("document_id","revision_id","source_sha256","snapshot_sha256")}
+        row["_occurrence_resume"] = True
+        return self._execute_poll(row,key,item)
+
+    def _validated_occurrence(self, bundle, candidate_input, item):
+        from knowledge_engine.occurrence_compatibility import project
+        manifest,pages = self._evidence.read(item["document_id"],item["revision_id"],limit=32,max_pages=32)
+        if any(manifest[k] != item[k] for k in ("document_id","revision_id","source_sha256","snapshot_sha256")):
+            raise ValueError("Occurrence snapshot changed")
+        return project(bundle,candidate_input,item,pages)
+
+    @staticmethod
+    def _occurrence_candidate_record(raw, run_identity):
+        cid = "cand-" + canonical_sha256([run_identity,raw["candidate_id"]])[:16]
+        record = {k:raw[k] for k in _PUBLIC if k in raw}
+        record.update(candidate_id=cid,fact_validation_status="not_verified")
+        return cid,{"candidate_id":cid,"version":1,"status":"provisional","eligible":True,
+                    "evidence":record,"display":{}}
+
+    def _commit_occurrence_final(self, key, expected):
+        block = expected["occurrence_final"]
+        data = block["data"]
+        if (expected.get("status") != "running" or expected.get("candidates") != {}
+                or block.get("sha256") != canonical_sha256(data)):
+            return "withheld"
+        try:
+            if not self._is_current(self._active(), key, expected):
+                return "withheld"
+            bundle = data["private"]["bundle"]
+            private, selected = self._validated_occurrence(bundle,[r["engine"] for r in bundle["rows"]],expected)
+            run_identity = canonical_sha256([key,expected["guarded_activation_lineage"]])
+            projected = dict(self._occurrence_candidate_record(raw,run_identity) for raw in selected)
+            if private != data["private"] or projected != data["candidates"]:
+                return "withheld"
+            self._require_admission(expected, list(projected.values()), exact_spans=True)
+        except (WorkspaceError, ValueError, EvidenceError, OSError, KeyError, TypeError):
+            return "withheld"
+        with self._transaction() as state:
+            if state["revisions"].get(key) != expected:
+                return "withheld"
+            current = state["revisions"][key]
+            current.update(status=data["status"], candidates=data["candidates"],
+                           completed_at=self._clock(), engine_durations_ms=data["durations"])
+            current["occurrence_final"] = {"stage":"WORKSPACE_COMMITTED","ack_pending":True,
+                "sha256":block["sha256"], "private":data["private"],"candidate_sha256":canonical_sha256(projected)}
+            _save(self._state,state)
+        return self._ack_occurrence_final(key,current)
+
+    def _ack_occurrence_final(self, key, expected):
+        block = expected["occurrence_final"]
+        try:
+            if (not self._is_current(self._active(),key,expected)
+                    or block.get("ack_pending") is not True
+                    or canonical_sha256(expected["candidates"]) != block["candidate_sha256"]):
+                return "withheld"
+            bundle = block["private"]["bundle"]
+            private,selected = self._validated_occurrence(bundle,[m["engine"] for m in bundle["rows"]],expected)
+            run = canonical_sha256([key,expected["guarded_activation_lineage"]])
+            candidates = dict(self._occurrence_candidate_record(r,run) for r in selected)
+            if private != block["private"] or candidates != expected["candidates"]:
+                return "withheld"
+            self._require_admission(expected,list(candidates.values()),exact_spans=True)
+        except (WorkspaceError,ValueError,EvidenceError,OSError,KeyError,TypeError):
+            return "withheld"
+        with self._transaction() as state:
+            if state["revisions"].get(key) != expected:
+                return "withheld"
+            state["revisions"][key]["occurrence_final"]["ack_pending"] = False
+            _save(self._state,state)
+        return expected["status"]
+
     def _poll(self):
         try:
             roster = self._evidence.documents()["documents"]
@@ -1081,6 +1199,8 @@ class Workspace:
             recovered = False
             for item in state["revisions"].values():
                 if item["status"] == "running":
+                    if not self._occurrence_compatibility and ("occurrence_final" in item or "occurrence_running" in item):
+                        continue
                     item["status"] = "interrupted"
                     recovered = True
             if self._guarded_admission:
@@ -1106,14 +1226,24 @@ class Workspace:
                 item = {k:row[k] for k in ("document_id","revision_id","source_sha256","snapshot_sha256")}
             item.update(status="running", candidates={}, discovered_at=observed_at, started_at=self._clock(),
                         completed_at=None, engine_durations_ms=None)
+            if self._occurrence_compatibility and getattr(self._discover, "_experimental_checkpoint", None) is True:
+                item["occurrence_running"] = 1
             state["revisions"][key] = item
             _save(self._state, state)
+        return self._execute_poll(row,key,item)
+
+    def _execute_poll(self,row,key,item):
         status, results, durations = "failed", {}, {}
+        occurrence_private = None
         launched = perf_counter()
         try:
             run_identity = (canonical_sha256([key,item.get("guarded_activation_lineage")]) if self._guarded_admission
                             else hashlib.sha256(key.encode()).hexdigest())
-            outcome = self._discover(row, self.directory / run_identity)
+            discovery_row = row
+            if self._occurrence_compatibility:
+                discovery_row = dict(row,guarded_activation_lineage=item["guarded_activation_lineage"],
+                    guarded_original_id=item["guarded_original_id"])
+            outcome = self._discover(discovery_row, self.directory / run_identity)
             if outcome["status"] not in ("complete", "incomplete"):
                 raise ValueError("Unknown discovery status")
             measured = outcome.get("engine_durations_ms", {})
@@ -1123,7 +1253,12 @@ class Workspace:
             durations.update(measured)
             if len(outcome["candidates"]) > _MAX_REVISION_CANDIDATES:
                 raise ValueError("Candidate capacity exceeded")
-            for raw in outcome["candidates"]:
+            candidate_input = outcome["candidates"]
+            if self._occurrence_compatibility:
+                occurrence_private,candidate_input = self._validated_occurrence(outcome["occurrence_bundle"],candidate_input,item)
+                if outcome["status"] == "complete" and not any(g.get("stage") == "B" for g in outcome["occurrence_bundle"]["raw_provider_groups"]):
+                    raise ValueError("A-only occurrence result must remain incomplete")
+            for raw in candidate_input:
                 cid = raw.get("candidate_id")
                 if (type(cid) is not str or not _CANDIDATE.fullmatch(cid) or raw.get("document_id") != row["document_id"]
                         or raw.get("revision_id") != row["revision_id"]):
@@ -1149,6 +1284,32 @@ class Workspace:
                 status = outcome["status"]
         except (EvidenceError, OSError, ValueError, KeyError, ImportError):
             results = {}
+            if self._occurrence_compatibility and item.get("occurrence_running") == 1:
+                return "withheld"
+        except Exception as exc:
+            if self._occurrence_compatibility and item.get("occurrence_running") == 1:
+                from knowledge_engine.durable_extraction import DurableHold
+                # LangExtract wraps provider exceptions with an explicit cause.
+                # Do not infer a hold from arbitrary errors or implicit context.
+                cause = exc
+                visited = set()
+                while cause is not None and id(cause) not in visited and len(visited) < 12:
+                    if isinstance(cause, DurableHold):
+                        return "withheld"
+                    visited.add(id(cause))
+                    cause = cause.__cause__
+            raise
+        if self._occurrence_compatibility and status in ("complete","incomplete") and occurrence_private is not None:
+            durations["total"] = round((perf_counter()-launched)*1000,3)
+            data = {"private":occurrence_private,"candidates":results,"status":status,"durations":durations}
+            with self._transaction() as state:
+                if state["revisions"].get(key) != item:
+                    return "withheld"
+                expected = dict(item, occurrence_final={"stage":"FINAL_PREPARED",
+                                "sha256":canonical_sha256(data),"data":data})
+                state["revisions"][key] = expected
+                _save(self._state,state)
+            return self._commit_occurrence_final(key, expected)
         if self._guarded_admission:
             try:
                 self._require_admission(item,[c for c in results.values() if c["eligible"] is True])
@@ -1163,7 +1324,8 @@ class Workspace:
 
 
 def engine_discovery(evidence, model, model_url, *, page_limit=64, text_limit=2*1024*1024, timeout=120,
-                     numeric_fidelity=False, canonical_anchor_recovery=False, extraction_completeness=False):
+                     numeric_fidelity=False, canonical_anchor_recovery=False, extraction_completeness=False,
+                     checkpoint_factory=None):
     """Existing guarded revision/anchor handling, with reviewed startup runtime only."""
     from knowledge_engine.pipeline import validated_model_url
     model_url = validated_model_url(model_url)
@@ -1176,6 +1338,12 @@ def engine_discovery(evidence, model, model_url, *, page_limit=64, text_limit=2*
     if not _safe_string(model, 256):
         raise ValueError("Set an approved local model")
     def discover(row, path):
+        if checkpoint_factory is None:
+            return discover_body(row,path,None)
+        with checkpoint_factory(row,path) as checkpoint:
+            return discover_body(row,path,checkpoint)
+
+    def discover_body(row, path, checkpoint):
         document, revision = row["document_id"], row["revision_id"]
         class PinnedInput:
             def read(self, did, rid):
@@ -1188,16 +1356,30 @@ def engine_discovery(evidence, model, model_url, *, page_limit=64, text_limit=2*
                 return manifest, pages
         durations = {}
         stage = perf_counter()
-        manifest = ingest_revision(PinnedInput(), document, revision, path)
-        pages = load_pages(path, manifest)
+        if checkpoint is not None and (path/"document_manifest.json").exists():
+            manifest = json.loads(_private_read(path/"document_manifest.json"))
+            _,current_pages = PinnedInput().read(document,revision)
+            pages = load_pages(path,manifest)
+            if pages != [dict(p,document_id=document,revision_id=revision,
+                              page_number=p["physical_page"],char_length=len(p["text"])) for p in current_pages]:
+                raise EvidenceError("Checkpoint evidence changed")
+        else:
+            if checkpoint is not None and row.get("_occurrence_resume") is True:
+                raise EvidenceError("Interrupted intake requires an exact committed evidence manifest")
+            manifest = ingest_revision(PinnedInput(), document, revision, path)
+            pages = load_pages(path, manifest)
+        if checkpoint is not None:
+            checkpoint.stage("EVIDENCE_BOUND",{"manifest":manifest,"page_sha256s":[p["text_sha256"] for p in pages]})
         durations["evidence_input"] = round((perf_counter()-stage)*1000,3)
         stats = []
         stage = perf_counter()
         a = run_pass_a(pages, path, model, model_url=model_url, timeout=timeout, stats=stats,
-                       **({"completeness": True} if extraction_completeness else {}))
+                       **({"completeness": True} if extraction_completeness else {}),
+                       **({"checkpoint": checkpoint} if checkpoint is not None else {}))
         durations["pass_a"] = round((perf_counter()-stage)*1000,3)
         stage = perf_counter()
-        b = run_pass_b(pages, a, path, model, model_url=model_url, timeout=timeout, stats=stats)
+        b = run_pass_b(pages, a, path, model, model_url=model_url, timeout=timeout, stats=stats,
+                       **({"checkpoint": checkpoint} if checkpoint is not None else {}))
         durations["pass_b"] = round((perf_counter()-stage)*1000,3)
         stage = perf_counter()
         if numeric_fidelity or canonical_anchor_recovery:
@@ -1223,5 +1405,12 @@ def engine_discovery(evidence, model, model_url, *, page_limit=64, text_limit=2*
                     candidate["numeric_observation"] = observation
         report = write_outputs(path, manifest, pages, a, b, stats=stats)
         durations["report"] = round((perf_counter()-stage)*1000,3)
-        return {"status": report["status"], "candidates": a+b, "engine_durations_ms": durations}
+        result = {"status": report["status"], "candidates": a+b, "engine_durations_ms": durations}
+        if checkpoint is not None:
+            from knowledge_engine.occurrence_compatibility import build_bundle
+            groups = [dict(g,raw=g["raw"].decode("utf-8")) for g in checkpoint.raw_groups()]
+            result["occurrence_bundle"] = build_bundle(checkpoint.binding_data,groups,a+b,pages)
+        return result
+    if checkpoint_factory is not None:
+        discover._experimental_checkpoint = True
     return discover

@@ -233,7 +233,11 @@ def _record_attempt(stats, stage, page, status):
 def run_pass_a(pages: list[dict], output_dir: Path, model: str = "qwen3.5:latest",
                smoke: bool = False, timeout: int = 300, *,
                model_url: str | None = DEFAULT_MODEL_URL, stats: list | None = None,
-               completeness: bool = False) -> list[dict]:
+               completeness: bool = False, checkpoint=None) -> list[dict]:
+    if checkpoint and completeness:
+        raise ValueError("durable extraction does not support alternate completeness transport")
+    if checkpoint:
+        checkpoint.stage("INPUT_BOUND", pages)
     model_url = validated_model_url(model_url)
     import langextract as lx
     from knowledge_engine.extraction_completeness import GOOD, blank_receipt, provider_request, run_page
@@ -271,7 +275,8 @@ def run_pass_a(pages: list[dict], output_dir: Path, model: str = "qwen3.5:latest
                     if failed:
                         failure = "Incomplete Pass A source scope"
                 else:
-                    result = lx.extract(
+                    extract = lx.extract if checkpoint is None else lambda **kw: checkpoint.extract(lx, ["A", page["page_number"]], **kw)
+                    result = extract(
                         text_or_documents=page["text"],
                         prompt_description=DISCOVERY_PROMPT,
                         examples=examples,
@@ -336,6 +341,8 @@ def run_pass_a(pages: list[dict], output_dir: Path, model: str = "qwen3.5:latest
                         "char_interval": None if interval is None else {"start": interval.start_pos, "end": interval.end_pos},
                     }, ensure_ascii=False) + "\n")
             except Exception as exc:
+                if checkpoint:
+                    raise
                 failed = True
                 del candidates[initial_count:]
                 failure = f"{type(exc).__name__}: {exc}" if not completeness else "Pass A processing failed"
@@ -367,21 +374,21 @@ def run_pass_a(pages: list[dict], output_dir: Path, model: str = "qwen3.5:latest
                 stats[-1]["completeness"] = "unprocessed"
         _write_atomic(output_dir / "extraction_completeness.json",
                       json.dumps({"stage": "A", "pages": receipts}, ensure_ascii=False))
+    if checkpoint:
+        checkpoint.stage("PARSED_GROUPED", [{"group": g["group"], "page": g["page"], "sha256":g["sha256"]} for g in checkpoint.raw_groups() if g["stage"]=="A"])
+        checkpoint.stage("ORDERED_A_COMMITTED", candidates)
     return candidates
 
 
 def run_pass_b(pages: list[dict], candidates: list[dict], output_dir: Path,
                model: str = "qwen3.5:latest", timeout: int = 300, *,
-               model_url: str | None = DEFAULT_MODEL_URL, stats: list | None = None) -> list[dict]:
+               model_url: str | None = DEFAULT_MODEL_URL, stats: list | None = None,
+               checkpoint=None) -> list[dict]:
     model_url = validated_model_url(model_url)
     import langextract as lx
 
-    relationship_candidates = []
-    for page in pages:
-        if page.get("extraction_status") == "empty" or not page["text"].strip():
-            _record_attempt(stats, "B", page, "empty")
-            continue
-        candidates_on_page = [
+    def eligible(page):
+        return [
             c for c in candidates
             if c["page_number"] == page["page_number"]
             and c.get("validation_status") == "verified" and c.get("anchor_status") == "exact_unique_text"
@@ -390,15 +397,34 @@ def run_pass_b(pages: list[dict], candidates: list[dict], output_dir: Path,
             and page.get("extraction_status") == "extracted_unverified"
             and exact_match(page["text"], c.get("extracted_statement")) == (c.get("char_start"), c.get("char_end"))
         ]
+
+    if checkpoint:
+        plan = []
+        for page in pages:
+            candidates_on_page = eligible(page) if page.get("extraction_status") != "empty" and page["text"].strip() else []
+            chosen = candidates_on_page[:40]
+            plan.append({"page": page["page_number"], "page_sha256": page["text_sha256"], "chosen": chosen,
+                         "context": "\n".join(f"- {c['extracted_statement']}" for c in chosen)})
+        checkpoint.stage("B_INPUT_PLAN", plan)
+
+    relationship_candidates = []
+    for page in pages:
+        if page.get("extraction_status") == "empty" or not page["text"].strip():
+            _record_attempt(stats, "B", page, "empty")
+            continue
+        candidates_on_page = eligible(page)
         if not candidates_on_page:
             _record_attempt(stats, "B", page, "no_eligible_anchor")
             continue
         _record_attempt(stats, "B", page, "attempted")
         context = "\n".join(f"- {c['extracted_statement']}" for c in candidates_on_page[:40])
+        if checkpoint:
+            checkpoint.stage(f"B_INPUT_PLAN/{page['page_number']}", {"chosen": candidates_on_page[:40], "text": context})
         started = time.monotonic()
         initial_count = len(relationship_candidates)
         try:
-            result = lx.extract(
+            extract = lx.extract if checkpoint is None else lambda **kw: checkpoint.extract(lx, ["B", page["page_number"]], **kw)
+            result = extract(
                 text_or_documents=f"{page['text']}\n\nDiscovered statements:\n{context}",
                 prompt_description=RELATION_PROMPT,
                 examples=synthetic_examples(),
@@ -441,6 +467,8 @@ def run_pass_b(pages: list[dict], candidates: list[dict], output_dir: Path,
                 relationship_candidates.append(candidate)
             _record_attempt(stats, "B", page, "succeeded")
         except Exception as exc:
+            if checkpoint:
+                raise
             del relationship_candidates[initial_count:]
             _record_attempt(stats, "B", page, "failed")
             (output_dir / "failures.jsonl").open("a", encoding="utf-8").write(json.dumps({
@@ -448,5 +476,7 @@ def run_pass_b(pages: list[dict], candidates: list[dict], output_dir: Path,
                 "elapsed_seconds": round(time.monotonic() - started, 3),
                 "failure": f"{type(exc).__name__}: {exc}",
             }) + "\n")
+    if checkpoint:
+        checkpoint.stage("B_OUTPUTS", relationship_candidates)
     return relationship_candidates
 

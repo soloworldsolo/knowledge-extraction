@@ -1,0 +1,110 @@
+"""Opt-in, disposable-only extraction guards; RAG proof is an observation."""
+import hashlib
+import os
+from pathlib import Path
+import re
+import stat
+
+PERMIT = b"ke-disposable-v1\n"
+HASH = re.compile(r"[0-9a-f]{64}\Z")
+
+
+def configuration(env, guarded):
+    value = env.get("KE_EXPERIMENTAL_DURABLE_EXTRACTION", "0")
+    if value not in ("0", "1"):
+        raise ValueError("Invalid experimental extraction flag")
+    if value == "0":
+        return None
+    if not guarded:
+        raise ValueError("Experimental extraction requires guarded admission")
+    root = Path(env["KE_EXPERIMENTAL_DURABLE_ROOT"])
+    if not root.is_absolute() or root.resolve(strict=True) != root:
+        raise ValueError("Experimental root must be an existing canonical path")
+    ws = Path(env["KE_WORKSPACE"])
+    if ws != root / "workspace":
+        raise ValueError("Workspace must be explicitly owned by disposable root")
+    mode = os.O_RDONLY | os.O_NOFOLLOW | os.O_DIRECTORY
+    rootfd = os.open(root, mode)
+    try:
+        _private(os.fstat(rootfd), stat.S_ISDIR)
+        for name in ("workspace", "checkpoints"):
+            fd = os.open(name, mode, dir_fd=rootfd)
+            try:
+                _private(os.fstat(fd), stat.S_ISDIR)
+            finally:
+                os.close(fd)
+        fd = os.open(".ke-experimental-disposable", os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK,
+                     dir_fd=rootfd)
+        try:
+            status = os.fstat(fd)
+            _private(status, stat.S_ISREG)
+            if status.st_nlink != 1 or status.st_size != len(PERMIT) or os.read(fd, len(PERMIT)+1) != PERMIT:
+                raise ValueError("Invalid disposable permit")
+        finally:
+            os.close(fd)
+    finally:
+        os.close(rootfd)
+    return root / "checkpoints"
+
+
+def _private(status, kind):
+    if not kind(status.st_mode) or status.st_uid != os.getuid() or status.st_mode & 0o077:
+        raise ValueError("Invalid private disposable custody")
+
+
+def observe(workspace, item, candidates=(), *, exact_spans=False):
+    """Observe current exact RAG source authority using stock guarded Workspace.
+
+    Incarnation is the opaque activation lineage, not a locally invented
+    generation counter. Source service scope comes from EvidenceClient's
+    credential, NOT a human or case grant. No lease/consumable permit is issued.
+    """
+    if workspace._guarded_admission is not True or type(item) is not dict:
+        raise ValueError("Missing guarded source authority")
+    for key in ("document_id", "revision_id", "source_sha256", "snapshot_sha256",
+                "guarded_original_id", "guarded_activation_lineage"):
+        value = item.get(key)
+        if type(value) is not str or not HASH.fullmatch(value):
+            raise ValueError("Incomplete guarded source binding")
+    token = workspace._require_admission(item, candidates, exact_spans=exact_spans)
+    if token != item["guarded_activation_lineage"]:
+        raise ValueError("Current activation not observed")
+
+
+def checkpoint_factory(directory, env, workspace):
+    """Bind checkpoint scope to explicit externally verified runtime pins."""
+    from knowledge_engine.durable_extraction import DurableExtraction, DurableHold
+    from knowledge_engine.evidence_client import canonical_sha256
+    from knowledge_engine.collaborative import WorkspaceError
+
+    names = ("model_manifest_sha256", "parser_sha256")
+    pins = {name: env["KE_EXPERIMENTAL_" + name.upper()] for name in names}
+    if not all(HASH.fullmatch(v) for v in pins.values()):
+        raise ValueError("An externally verified model and parser digest are required")
+    parser = Path(__file__).with_name("pipeline.py")
+    if hashlib.sha256(parser.read_bytes()).hexdigest() != pins["parser_sha256"]:
+        raise ValueError("Experimental pipeline parser digest mismatch")
+    runtime = {**pins, "model": env["KE_LOCAL_MODEL"], "model_origin": env["KE_LOCAL_MODEL_URL"],
+               "source_origin": env["RAG_EVIDENCE_ORIGIN"], "issuer": env["KE_OIDC_ISSUER"],
+               "human_client": env["KE_OIDC_HUMAN_CLIENT_ID"]}
+    identity_fields = ("document_id", "revision_id", "source_sha256", "snapshot_sha256",
+                       "guarded_original_id", "guarded_activation_lineage")
+
+    def build(row, _path):
+        item = {k: row.get(k) for k in identity_fields}
+        if any(type(v) is not str or not HASH.fullmatch(v) for v in item.values()):
+            raise DurableHold("Missing exact guarded checkpoint identity")
+
+        def check(phase):
+            if phase not in ("inspect", "commit", "release", "recovery"):
+                raise DurableHold("Invalid checkpoint phase")
+            try:
+                if configuration(env, True) != directory:
+                    raise ValueError("Disposable configuration changed")
+                observe(workspace(), item)
+            except (OSError, ValueError, WorkspaceError):
+                raise DurableHold("Current checkpoint source authority withheld") from None
+
+        binding = {**item, **runtime}
+        return DurableExtraction(directory / canonical_sha256(binding), binding, check)
+    return build
