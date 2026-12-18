@@ -17,6 +17,7 @@ from knowledge_engine.collaborative import (
 from knowledge_engine.collaborative_auth import IdentityUnavailable, IntrospectionVerifier, Principal
 from knowledge_engine.evidence_client import EvidenceClient, _reject_constant, _unique_keys
 from knowledge_engine.experimental_authority import configuration, checkpoint_factory
+from knowledge_engine.case_authority import AuthorityMetrics, MeasuredEvidenceClient, case_configuration, write_metrics
 
 _CANDIDATES = re.compile(r"/v1/revisions/([a-f0-9]{64})/([a-f0-9]{64})/candidates")
 _REVIEW = re.compile(r"/v1/admin/revisions/([a-f0-9]{64})/([a-f0-9]{64})/candidates/(cand-[a-f0-9]{16})/review")
@@ -301,12 +302,15 @@ def main():
         checkpoints = configuration(env, guarded_admission)
         if checkpoints is not None and env.get("KE_RAG_ACTIVATION_RECONCILIATION") != "1":
             raise ValueError("Experimental extraction requires guarded reconciliation")
-        evidence = EvidenceClient(env["RAG_EVIDENCE_ORIGIN"], env["RAG_EVIDENCE_API_KEY"])
+        metrics = AuthorityMetrics() if checkpoints is not None else None
+        case_gate = case_configuration(env, checkpoints, metrics)
+        evidence = (MeasuredEvidenceClient(env["RAG_EVIDENCE_ORIGIN"], env["RAG_EVIDENCE_API_KEY"], metrics=metrics)
+                    if metrics is not None else EvidenceClient(env["RAG_EVIDENCE_ORIGIN"], env["RAG_EVIDENCE_API_KEY"]))
         human_client = env["KE_OIDC_HUMAN_CLIENT_ID"] if guarded_admission else env.get("KE_OIDC_HUMAN_CLIENT_ID")
         verify = IntrospectionVerifier(env["KE_OIDC_INTROSPECTION_URL"], env["KE_OIDC_ISSUER"],
             env["KE_OIDC_AUDIENCE"], env["KE_OIDC_CLIENT_ID"], env["KE_OIDC_CLIENT_SECRET"],
             human_client_id=human_client)
-        extended = ({"checkpoint_factory": checkpoint_factory(checkpoints, env, lambda: workspace)}
+        extended = ({"checkpoint_factory": checkpoint_factory(checkpoints, env, lambda: workspace, case_gate=case_gate)}
                     if checkpoints is not None else {})
         workspace = Workspace(Path(env["KE_WORKSPACE"]), evidence,
             engine_discovery(evidence,env["KE_LOCAL_MODEL"],env["KE_LOCAL_MODEL_URL"],
@@ -315,7 +319,8 @@ def main():
                              extraction_completeness=env.get("KE_EXTRACTION_COMPLETENESS") == "1", **extended),
             activation_reconciliation=env.get("KE_RAG_ACTIVATION_RECONCILIATION") == "1",
             guarded_admission=guarded_admission, reviewer_issuer=env["KE_OIDC_ISSUER"],
-            **({"occurrence_compatibility": True} if checkpoints is not None else {}))
+            **({"occurrence_compatibility": True} if checkpoints is not None else {}),
+            **({"case_gate": case_gate} if case_gate is not None else {}))
         port = int(env["KE_COLLABORATIVE_PORT"])
         if not 1024 <= port <= 65535:
             raise ValueError("Set an explicit nonprivileged collaborative port")
@@ -327,12 +332,16 @@ def main():
             raise ValueError("Set a distinct receipt lifecycle key")
     except (KeyError, ValueError, OSError):
         raise SystemExit("Incomplete or invalid private Knowledge Extraction configuration") from None
-    with create_server(("127.0.0.1",port),workspace,verify,poll_interval=interval,
-                       review_catalogue=env.get("KE_REVIEW_WORKSPACE_CATALOGUE") == "1",
-                       approved_receipts=env.get("KE_APPROVED_CANDIDATE_RECEIPTS") == "1",
-                       lifecycle_key=lifecycle_key) as server:
-        try:
-            server.serve_forever()
-        except KeyboardInterrupt:
-            pass
+    try:
+        with create_server(("127.0.0.1",port),workspace,verify,poll_interval=interval,
+                           review_catalogue=env.get("KE_REVIEW_WORKSPACE_CATALOGUE") == "1",
+                           approved_receipts=env.get("KE_APPROVED_CANDIDATE_RECEIPTS") == "1",
+                           lifecycle_key=lifecycle_key) as server:
+            try:
+                server.serve_forever()
+            except KeyboardInterrupt:
+                pass
+    finally:
+        if metrics is not None:
+            write_metrics(checkpoints, metrics)
     return 0
