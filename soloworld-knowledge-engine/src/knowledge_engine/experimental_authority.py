@@ -124,10 +124,15 @@ def checkpoint_factory(directory, env, workspace, *, case_gate=None):
     return build
 
 
+_COMPACT_FLAG = "KE_EXPERIMENTAL_COMPACT_EVIDENCE_RESOLUTION"
+_COMPACT_SHA256 = "f7081bd1471c961ce12bf4b6a725cab6b3a0b86398103ee8ad3abcd845b0a3d1"
+
+
 class EvidenceResolutionConfiguration:
     """Owner-private, explicitly versioned disposable configuration only."""
 
-    def __init__(self, env, checkpoints):
+    def __init__(self, env, checkpoints, compact=False):
+        self._compact = compact
         self._env = env
         self._checkpoints = checkpoints
         self.workspace = Path(env["KE_WORKSPACE"])
@@ -138,13 +143,29 @@ class EvidenceResolutionConfiguration:
             raise ValueError("Invalid reviewed context policy digest")
         self.policy()
 
+    @property
+    def compact(self):
+        return self._compact
+
+    def compact_module(self):
+        path = Path(__file__).with_name("evidence_resolution_compact.py")
+        if not self._compact or hashlib.sha256(path.read_bytes()).hexdigest() != _COMPACT_SHA256:
+            raise ValueError("Experimental compact evidence resolution codec unavailable")
+        from knowledge_engine import evidence_resolution_compact
+        if Path(evidence_resolution_compact.__file__) != path:
+            raise ValueError("Experimental compact evidence resolution module changed")
+        return evidence_resolution_compact, _COMPACT_SHA256
+
     def policy(self):
         if (self._env.get("KE_EXPERIMENTAL_EVIDENCE_RESOLUTION") != "1"
+                or self._env.get(_COMPACT_FLAG, "0") != ("1" if self._compact else "0")
                 or configuration(self._env, True) != self._checkpoints
                 or Path(self._env["KE_WORKSPACE"]) != self.workspace
                 or self._env.get("KE_EXPERIMENTAL_EVIDENCE_RESOLUTION_POLICY_SHA256") != self._policy_pin
                 or hashlib.sha256(self._resolver.read_bytes()).hexdigest() != self.resolver_sha256):
             raise ValueError("Evidence resolution configuration changed")
+        if self._compact:
+            self.compact_module()
         if self._policy_pin is None:
             return None
         flags = os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK
@@ -197,9 +218,12 @@ def resolution_configuration(env, guarded):
     value = env.get("KE_EXPERIMENTAL_EVIDENCE_RESOLUTION", "0")
     if value not in ("0", "1"):
         raise ValueError("Invalid experimental evidence resolution flag")
+    compact = env.get(_COMPACT_FLAG, "0")
+    if compact not in ("0", "1") or (compact == "1" and value == "0"):
+        raise ValueError("Invalid experimental compact evidence resolution flag")
     if value == "0":
         return None
     checkpoints = configuration(env, guarded)
     if checkpoints is None:
         raise ValueError("Experimental evidence resolution requires durable extraction")
-    return EvidenceResolutionConfiguration(env, checkpoints)
+    return EvidenceResolutionConfiguration(env, checkpoints, compact=compact == "1")

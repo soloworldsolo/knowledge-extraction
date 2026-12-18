@@ -1223,7 +1223,8 @@ class Workspace:
         if self._evidence_resolution is None:
             return "evidence_resolution_expected" not in item
         marker = item.get("evidence_resolution_expected")
-        return type(marker) is int and marker == 1
+        return (type(marker) is int
+                and (marker == 1 or (marker == 2 and self._evidence_resolution.compact)))
 
     @staticmethod
     def _evidence_locator_policy():
@@ -1236,6 +1237,35 @@ class Workspace:
     def _evidence_locator_policy_matches(cls, policy):
         return (type(policy) is dict and type(policy.get("version")) is int
                 and policy == cls._evidence_locator_policy())
+
+    def _compact_resolution_wrapper(self, envelope, bundle):
+        codec,codec_hash = self._evidence_resolution.compact_module()
+        wrapper = {k:v for k,v in envelope.items() if k != "metadata"}
+        wrapper.update(schema=2,codec_sha256=codec_hash,outcome="withheld")
+        if envelope["outcome"] == "resolved":
+            native = codec.native_encode({"schema":1,"bundle":bundle})
+            native_hash = codec.sha(native)
+            logical_hash = codec.sha(codec.canonical(envelope))
+            package = codec.pack(envelope,native,expected_native_sha256=native_hash,
+                                 expected_envelope_sha256=logical_hash)
+            wrapper.update(outcome="resolved",native_projection_sha256=native_hash,
+                           logical_envelope_sha256=logical_hash,package_sha256=codec.sha(package),
+                           package=codec.parse(package,codec.CAP))
+        if len(codec.spaced(wrapper)) > codec.CAP:
+            raise ValueError("Private compact evidence resolution capacity exceeded")
+        return wrapper
+
+    def _decode_compact_resolution(self, wrapper, bundle):
+        codec,codec_hash = self._evidence_resolution.compact_module()
+        if (wrapper.get("codec_sha256") != codec_hash
+                or type(wrapper.get("package")) is not dict
+                or len(codec.spaced(wrapper)) > codec.CAP):
+            raise ValueError("Private compact evidence resolution unavailable")
+        native = codec.native_encode({"schema":1,"bundle":bundle})
+        return codec.unpack(codec.native_encode(wrapper["package"]),native,
+                            expected_native_sha256=wrapper["native_projection_sha256"],
+                            expected_envelope_sha256=wrapper["logical_envelope_sha256"],
+                            expected_package_sha256=wrapper["package_sha256"])
 
     def _validated_occurrence(self, bundle, candidate_input, item):
         from knowledge_engine.occurrence_compatibility import project
@@ -1262,18 +1292,26 @@ class Workspace:
                         "resolver_sha256":config.resolver_sha256,
                         "locator_policy":self._evidence_locator_policy(),
                         "context_policy_sha256":canonical_sha256(policy)}
+            use_compact = (config.compact and type(item.get("evidence_resolution_expected")) is int
+                           and item["evidence_resolution_expected"] == 2)
             try:
                 resolved = resolve(*detached,context_policy=policy)
                 if type(resolved) is not dict or resolved.get("research_only") is not True:
                     raise ValueError("Invalid private evidence resolution")
                 envelope["metadata"] = resolved
                 envelope["outcome"] = "resolved"
-                if len(json.dumps(envelope,ensure_ascii=False,allow_nan=False).encode()) > 256 * 1024:
+                if use_compact:
+                    envelope = self._compact_resolution_wrapper(envelope,bundle)
+                elif len(json.dumps(envelope,ensure_ascii=False,allow_nan=False).encode()) > 256 * 1024:
                     raise ValueError("Private evidence resolution capacity exceeded")
-            except (ValueError, TypeError, OverflowError):
+            except (ValueError, TypeError, OverflowError, RecursionError) as exc:
+                if not use_compact and isinstance(exc,RecursionError):
+                    raise
                 # Deterministic stable refusal; stock candidates and quarantine remain untouched.
                 envelope.pop("metadata",None)
                 envelope["outcome"] = "withheld"
+                if use_compact:
+                    envelope = self._compact_resolution_wrapper(envelope,bundle)
             private["evidence_resolution"] = envelope
         return private, selected
 
@@ -1295,7 +1333,10 @@ class Workspace:
             if (type(final) is not dict or final.get("stage") != "WORKSPACE_COMMITTED"
                     or final.get("ack_pending") is not False):
                 raise WorkspaceError(409,"Private evidence resolution unavailable")
-            stored = final.get("private",{}).get("evidence_resolution")
+            private_record = final.get("private")
+            if type(private_record) is not dict:
+                raise WorkspaceError(409,"Private evidence resolution unavailable")
+            stored = private_record.get("evidence_resolution")
             if (stored is None and "evidence_resolution_sha256" not in final
                     and "evidence_resolution_expected" not in item):
                 return None
@@ -1303,24 +1344,30 @@ class Workspace:
             if (not self._resolution_pending_matches(item)
                     or type(stored) is not dict or stored.get("outcome") != "resolved"
                     or type(stored.get("schema")) is not int
-                    or stored["schema"] != 1
+                    or stored["schema"] != item.get("evidence_resolution_expected")
                     or not self._evidence_locator_policy_matches(stored.get("locator_policy"))
                     or final.get("evidence_resolution_sha256") != canonical_sha256(stored)):
                 raise ValueError("Private evidence resolution receipt mismatch")
             bundle = final["private"]["bundle"]
             regenerated,_ = self._validated_occurrence(bundle,[r["engine"] for r in bundle["rows"]],item)
-            if regenerated != final["private"]:
+            if (regenerated != final["private"]
+                    or (stored["schema"] == 2 and canonical_sha256(regenerated) != canonical_sha256(final["private"]))):
                 raise ValueError("Private evidence resolution metadata changed")
             exact = [row for row in item["candidates"].values()
                      if row.get("eligible") is True and row["status"] != "rejected"]
             self._require_admission(item,exact,exact_spans=True)
+            if stored["schema"] == 2:
+                view = self._decode_compact_resolution(stored,bundle)
+                self._require_admission(item,exact,exact_spans=True)
+            else:
+                view = stored
             self._authorize(subject)
             with self._transaction() as state:
                 if state["revisions"].get(key) != item:
                     raise ValueError("Private evidence resolution changed")
         except (ValueError, EvidenceError, OSError, KeyError, TypeError) as exc:
             raise WorkspaceError(409,"Private evidence resolution unavailable") from exc
-        return stored
+        return view
 
     def _guarded_run_identity(self, key, item):
         fields = [key, item.get("guarded_activation_lineage")]
@@ -1351,7 +1398,9 @@ class Workspace:
             private, selected = self._validated_occurrence(bundle,[r["engine"] for r in bundle["rows"]],expected)
             run_identity = self._guarded_run_identity(key, expected)
             projected = dict(self._occurrence_candidate_record(raw,run_identity) for raw in selected)
-            if private != data["private"] or projected != data["candidates"]:
+            if (private != data["private"] or projected != data["candidates"]
+                    or (expected.get("evidence_resolution_expected") == 2
+                        and canonical_sha256(private) != canonical_sha256(data["private"]))):
                 return "withheld"
             self._require_admission(expected, list(projected.values()), exact_spans=True)
         except (WorkspaceError, ValueError, EvidenceError, OSError, KeyError, TypeError):
@@ -1393,7 +1442,9 @@ class Workspace:
                         or not self._evidence_locator_policy_matches(metadata.get("locator_policy"))
                         or block.get("evidence_resolution_sha256") != canonical_sha256(metadata)):
                     return "withheld"
-            if private != block["private"] or candidates != expected["candidates"]:
+            if (private != block["private"] or candidates != expected["candidates"]
+                    or (expected.get("evidence_resolution_expected") == 2
+                        and canonical_sha256(private) != canonical_sha256(block["private"]))):
                 return "withheld"
             self._require_admission(expected,list(candidates.values()),exact_spans=True)
         except (WorkspaceError,ValueError,EvidenceError,OSError,KeyError,TypeError):
@@ -1462,7 +1513,7 @@ class Workspace:
             if self._occurrence_compatibility and getattr(self._discover, "_experimental_checkpoint", None) is True:
                 item["occurrence_running"] = 1
             if self._evidence_resolution is not None:
-                item["evidence_resolution_expected"] = 1
+                item["evidence_resolution_expected"] = 2 if self._evidence_resolution.compact else 1
             state["revisions"][key] = item
             _save(self._state, state)
         return self._execute_poll(row,key,item)
