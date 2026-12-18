@@ -1,11 +1,12 @@
 """Native Workspace seams; read-only frozen inputs, synthetic source authority."""
 import json
+import unicodedata
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
 import pytest
 
-from knowledge_engine.collaborative import Workspace, WorkspaceError, Principal, USER, _save
+from knowledge_engine.collaborative import Workspace, WorkspaceError, Principal, USER, _save, canonical_sha256
 from knowledge_engine.experimental_authority import resolution_configuration, PERMIT
 from knowledge_engine import evidence_resolution
 from test_occurrence_compatibility import Evidence, RAW_SHA, PAGE_SHA, sha
@@ -71,6 +72,40 @@ def test_private_metadata_authority_restart_and_default_off(workspace_inputs):
         _save(on._state,state)
     with pytest.raises(WorkspaceError):
         on._private_evidence_resolution(principal,*fields(scope))
+
+def test_locator_policy_matches_exact_runtime_and_tier_order():
+    policy=Workspace._evidence_locator_policy()
+    assert type(policy["version"]) is int and policy["version"]==1
+    assert policy["primary"]=="B" and policy["auditor"]=="C-unconditional"
+    assert policy["tiers"]==[tier[0] for tier in evidence_resolution._TIERS]
+    assert policy["unicode_version"]==unicodedata.unidata_version
+    assert Workspace._evidence_locator_policy_matches(policy)
+    for changed in ({**policy,"version":True}, {**policy,"version":2},
+                    {**policy,"unicode_version":"0.0.0"}, {**policy,"auditor":"C-selective"},
+                    {**policy,"tiers":list(reversed(policy["tiers"]))}, None):
+        assert not Workspace._evidence_locator_policy_matches(changed)
+
+
+@pytest.mark.parametrize(("name","value"),[
+    ("version",True),("version",2),("unicode_version","0.0.0"),
+    ("primary","C"),("auditor","C-selective"),("tiers",["whitespace","exact"]),
+])
+def test_private_read_withholds_rehashed_wrong_locator_pin(workspace_inputs,name,value):
+    _,scope,_,startup=workspace_inputs
+    ws=startup(True)
+    assert ws.poll_once()=="incomplete"
+    principal=Principal("fixture-user",USER)
+    assert ws._private_evidence_resolution(principal,*fields(scope))["outcome"]=="resolved"
+    with ws._transaction() as state:
+        final=next(iter(state["revisions"].values()))["occurrence_final"]
+        envelope=final["private"]["evidence_resolution"]
+        envelope["locator_policy"][name]=value
+        final["evidence_resolution_sha256"]=canonical_sha256(envelope)
+        _save(ws._state,state)
+    with pytest.raises(WorkspaceError) as held:
+        ws._private_evidence_resolution(principal,*fields(scope))
+    assert held.value.code==409
+
 
 def test_pending_enabled_record_does_not_downgrade(workspace_inputs,monkeypatch):
     _,_,_,startup=workspace_inputs

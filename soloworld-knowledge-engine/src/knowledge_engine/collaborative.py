@@ -1225,6 +1225,18 @@ class Workspace:
         marker = item.get("evidence_resolution_expected")
         return type(marker) is int and marker == 1
 
+    @staticmethod
+    def _evidence_locator_policy():
+        return {"version":1,"primary":"B","auditor":"C-unconditional",
+                "tiers":["exact","whitespace","whitespace+entity",
+                         "whitespace+case","whitespace+case+entity"],
+                "unicode_version":unicodedata.unidata_version}
+
+    @classmethod
+    def _evidence_locator_policy_matches(cls, policy):
+        return (type(policy) is dict and type(policy.get("version")) is int
+                and policy == cls._evidence_locator_policy())
+
     def _validated_occurrence(self, bundle, candidate_input, item):
         from knowledge_engine.occurrence_compatibility import project
         self._require_case_item(item)
@@ -1248,6 +1260,7 @@ class Workspace:
             envelope = {"schema":1,"source_binding_sha256":canonical_sha256(binding),
                         "bundle_sha256":canonical_sha256(bundle),
                         "resolver_sha256":config.resolver_sha256,
+                        "locator_policy":self._evidence_locator_policy(),
                         "context_policy_sha256":canonical_sha256(policy)}
             try:
                 resolved = resolve(*detached,context_policy=policy)
@@ -1291,6 +1304,7 @@ class Workspace:
                     or type(stored) is not dict or stored.get("outcome") != "resolved"
                     or type(stored.get("schema")) is not int
                     or stored["schema"] != 1
+                    or not self._evidence_locator_policy_matches(stored.get("locator_policy"))
                     or final.get("evidence_resolution_sha256") != canonical_sha256(stored)):
                 raise ValueError("Private evidence resolution receipt mismatch")
             bundle = final["private"]["bundle"]
@@ -1375,7 +1389,9 @@ class Workspace:
             candidates = dict(self._occurrence_candidate_record(r,run) for r in selected)
             if self._evidence_resolution is not None:
                 metadata = private.get("evidence_resolution")
-                if metadata is None or block.get("evidence_resolution_sha256") != canonical_sha256(metadata):
+                if (metadata is None
+                        or not self._evidence_locator_policy_matches(metadata.get("locator_policy"))
+                        or block.get("evidence_resolution_sha256") != canonical_sha256(metadata)):
                     return "withheld"
             if private != block["private"] or candidates != expected["candidates"]:
                 return "withheld"
