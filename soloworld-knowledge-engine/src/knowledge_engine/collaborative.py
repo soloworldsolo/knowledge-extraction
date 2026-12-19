@@ -113,7 +113,7 @@ def _safe_string(value, limit, *, blank=False):
 
 class Workspace:
     def __init__(self, directory, evidence, discover, *, clock=time, activation_reconciliation=False,
-                 guarded_admission=False, reviewer_issuer=None, occurrence_compatibility=False, case_gate=None, evidence_resolution=None, regional_admission=None):
+                 guarded_admission=False, reviewer_issuer=None, occurrence_compatibility=False, case_gate=None, evidence_resolution=None, regional_admission=None, regional_preparation=False):
         if type(activation_reconciliation) is not bool:
             raise ValueError("Activation reconciliation must be explicitly enabled")
         if type(guarded_admission) is not bool or (guarded_admission and not activation_reconciliation):
@@ -137,6 +137,9 @@ class Workspace:
             self._case_digest = canonical_sha256(binding)
             self._case_source = {key: binding[key] for key in _CASE_SOURCE}
             self._case_key = _revision_key(binding["document_id"], binding["revision_id"])
+        if type(regional_preparation) is not bool or (regional_preparation and regional_admission is None):
+            raise ValueError("Regional preparation requires explicitly enrolled regional admission")
+        self._regional_preparation = regional_preparation
         self._regional_admission = regional_admission
         if regional_admission is not None:
             from knowledge_engine.regional_admission import RegionalAdmissionPin
@@ -430,6 +433,26 @@ class Workspace:
             return after
         except (EvidenceError, WorkspaceError, OSError, TypeError, ValueError, AttributeError, KeyError):
             raise WorkspaceError(409, "Current regional admission is withheld") from None
+
+    def prepare_regional(self, subject):
+        if not self._regional_preparation:
+            raise WorkspaceError(404, "Regional preparation is unavailable")
+        from knowledge_engine.durable_extraction import DurableHold
+        from knowledge_engine.regional_preparation import persist_preparation
+        try:
+            return persist_preparation(self, subject, self._regional_admission)
+        except (DurableHold, OSError, ValueError, TypeError, KeyError, RecursionError):
+            raise WorkspaceError(409, "Current regional preparation is withheld") from None
+
+    def inspect_regional_fixture(self, subject, proposals):
+        if not self._regional_preparation:
+            raise WorkspaceError(404, "Regional preparation is unavailable")
+        from knowledge_engine.regional_preparation import screen_synthetic
+        first = self.admit_regional(subject)
+        verdicts = screen_synthetic(first, self._regional_admission, proposals)
+        if canonical_sha256(self.admit_regional(subject)) != canonical_sha256(first):
+            raise WorkspaceError(409, "Regional fixture scope changed")
+        return verdicts
 
     def revisions(self, subject):
         self.principal(subject)
