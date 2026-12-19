@@ -130,6 +130,38 @@ class EvidenceClient:
             time.sleep(0.1 * (2 ** index))
         raise AssertionError("Unreachable request state")
 
+    def admit_regional(self, pin):
+        """Read the explicit new protocol once; never try legacy /v1 on refusal."""
+        from knowledge_engine.regional_admission import MAX_WIRE_BYTES, RegionalAdmissionPin, verify_response
+        _require(type(pin) is RegionalAdmissionPin and urlsplit(self._origin).scheme == "https",
+                 "Regional evidence needs exact authenticated HTTPS")
+        url = (self._origin + f"/v2/poppler-evidence/{pin.case_id}/{pin.document_id}/{pin.revision_id}"
+               + f"/ke-admission?scope_sha256={pin.scope_sha256}")
+        request = Request(url, headers={"Accept": "application/json", "Accept-Encoding": "identity",
+                                        "X-API-Key": self._key}, method="GET")
+        try:
+            with self._opener.open(request, timeout=self._timeout) as response:
+                _require(response.status == 200 and response.geturl() == url
+                         and response.headers.get_content_type() == "application/json"
+                         and response.headers.get_all("Cache-Control") == ["no-store"]
+                         and response.headers.get_all("Content-Encoding") in (None, ["identity"]),
+                         "Regional evidence HTTP response is withheld")
+                length = response.headers.get_all("Content-Length")
+                _require(type(length) is list and len(length) == 1
+                         and re.fullmatch(r"[1-9][0-9]{0,6}", length[0])
+                         and int(length[0]) <= MAX_WIRE_BYTES, "Regional evidence length is withheld")
+                raw = response.read(MAX_WIRE_BYTES + 1)
+                _require(len(raw) == int(length[0]), "Regional evidence body is withheld")
+            result = json.loads(raw.decode("utf-8"), object_pairs_hook=_unique_keys,
+                                parse_constant=_reject_constant)
+            return verify_response(result, pin)
+        except HTTPError as exc:
+            exc.close()
+            raise EvidenceError("Regional evidence is withheld") from None
+        except (URLError, TimeoutError, ConnectionError, OSError, UnicodeError, RecursionError,
+                ValueError, TypeError, AttributeError, KeyError):
+            raise EvidenceError("Regional evidence is withheld") from None
+
     @staticmethod
     def _path(document_id, revision_id):
         return f"/documents/{_id(document_id)}/revisions/{_id(revision_id)}"

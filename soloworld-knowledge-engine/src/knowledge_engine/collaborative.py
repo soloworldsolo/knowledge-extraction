@@ -41,6 +41,8 @@ _RECEIPT_LIFECYCLE_HASHES = frozenset({"receipt_sha256", "original_id", "documen
                                       "revision_id", "source_sha256", "snapshot_sha256",
                                       "activation_lineage"})
 _RECEIPT_LIFECYCLE_KEYS = _RECEIPT_LIFECYCLE_HASHES | {"candidate_id", "version"}
+_CASE_SOURCE = ("document_id", "revision_id", "source_sha256", "snapshot_sha256",
+                "guarded_original_id", "guarded_activation_lineage")
 _WORKSPACE_PAGE_BYTES = 48 * 1024
 _WORKSPACE_KINDS = {"entity", "relationship", "action", "statement", "event"}
 _REVISION_VIEW = ("document_id", "revision_id", "source_sha256", "snapshot_sha256", "status",
@@ -111,18 +113,53 @@ def _safe_string(value, limit, *, blank=False):
 
 class Workspace:
     def __init__(self, directory, evidence, discover, *, clock=time, activation_reconciliation=False,
-                 guarded_admission=False, reviewer_issuer=None):
+                 guarded_admission=False, reviewer_issuer=None, occurrence_compatibility=False, case_gate=None, evidence_resolution=None, regional_admission=None, regional_preparation=False):
         if type(activation_reconciliation) is not bool:
             raise ValueError("Activation reconciliation must be explicitly enabled")
         if type(guarded_admission) is not bool or (guarded_admission and not activation_reconciliation):
             raise ValueError("Guarded admission requires activation reconciliation")
+        if type(occurrence_compatibility) is not bool or (occurrence_compatibility and not guarded_admission):
+            raise ValueError("Occurrence compatibility requires guarded admission")
+        self._occurrence_compatibility = occurrence_compatibility
         self._activation_reconciliation = activation_reconciliation
         if guarded_admission and (not _safe_string(reviewer_issuer, 512) or reviewer_issuer != reviewer_issuer.strip()
                                   or not reviewer_issuer.startswith("https://")):
             raise ValueError("Guarded admission requires the exact trusted reviewer issuer")
+        self._case_gate = case_gate
+        self._case_digest = None
+        if case_gate is not None:
+            binding = case_gate.binding
+            if (not occurrence_compatibility or type(binding) is not dict
+                    or binding.get("issuer") != reviewer_issuer
+                    or any(type(binding.get(key)) is not str or not _HASH.fullmatch(binding[key])
+                           for key in _CASE_SOURCE)):
+                raise ValueError("Case workspace requires an exact guarded source and issuer")
+            self._case_digest = canonical_sha256(binding)
+            self._case_source = {key: binding[key] for key in _CASE_SOURCE}
+            self._case_key = _revision_key(binding["document_id"], binding["revision_id"])
+        if type(regional_preparation) is not bool or (regional_preparation and regional_admission is None):
+            raise ValueError("Regional preparation requires explicitly enrolled regional admission")
+        self._regional_preparation = regional_preparation
+        self._regional_admission = regional_admission
+        if regional_admission is not None:
+            from knowledge_engine.regional_admission import RegionalAdmissionPin
+            from knowledge_engine.case_authority import CaseAuthorityGate, MeasuredEvidenceClient
+            from knowledge_engine.evidence_client import EvidenceClient
+            if (type(regional_admission) is not RegionalAdmissionPin or type(case_gate) is not CaseAuthorityGate
+                    or type(evidence) not in (EvidenceClient, MeasuredEvidenceClient)
+                    or not guarded_admission or not activation_reconciliation):
+                raise ValueError("Regional admission requires an explicitly enrolled guarded case")
+            regional_admission.matches_case(binding)
         self._guarded_admission = guarded_admission
         self._reviewer_issuer = reviewer_issuer
         self.directory = Path(directory)
+        self._evidence_resolution = evidence_resolution
+        if evidence_resolution is not None:
+            from knowledge_engine.experimental_authority import EvidenceResolutionConfiguration
+            if (type(evidence_resolution) is not EvidenceResolutionConfiguration
+                    or not occurrence_compatibility or evidence_resolution.workspace != self.directory):
+                raise ValueError("Evidence resolution requires the exact disposable guarded Workspace")
+            evidence_resolution.policy()
         _private_output(self.directory, create=True)
         self._evidence, self._discover, self._clock = evidence, discover, clock
         self._poll_mutex = threading.Lock()
@@ -159,6 +196,8 @@ class Workspace:
         _private_output(self.directory, create=False)
         with self._locked(self._lock):
             initial = {"schema": 2, "revisions": {}, "audit": []}
+            if self._case_gate is not None:
+                initial["case_scope_sha256"] = self._case_digest
             state = _private_state(self._state, initial)
             if (type(state) is not dict or state.get("schema") != 2
                     or "roles" in state or type(state.get("revisions")) is not dict
@@ -168,22 +207,68 @@ class Workspace:
             state.setdefault("retired_guarded", {})
             if type(state["identity_links"]) is not dict or type(state["retired_guarded"]) is not dict:
                 raise WorkspaceError(503, "Workspace state unavailable")
+            if self._case_gate is None:
+                if "case_scope_sha256" in state:
+                    raise WorkspaceError(503, "Workspace scope unavailable")
+            elif (state.get("case_scope_sha256") != self._case_digest
+                  or not state["revisions"].keys() <= {self._case_key}
+                  or not state["identity_links"].keys() <= {self._case_key}
+                  or any(not self._case_item_matches(row) for row in
+                         (*state["revisions"].values(), *state["retired_guarded"].values()))):
+                raise WorkspaceError(503, "Workspace scope unavailable")
             yield state
 
-    @staticmethod
-    def _authorize(principal, admin=False):
+    def _case_item_matches(self, row):
+        return type(row) is dict and all(row.get(k) == self._case_source[k] for k in _CASE_SOURCE)
+
+    def _case_call(self, method, value):
+        try:
+            if canonical_sha256(self._case_gate.binding) != self._case_digest:
+                raise ValueError("Scope changed")
+            return getattr(self._case_gate, method)(value)
+        except (OSError, ValueError, TypeError, KeyError, AttributeError):
+            raise WorkspaceError(403, "Case workspace authority unavailable") from None
+
+    def _require_case_item(self, item):
+        if self._case_gate is not None:
+            if not self._case_item_matches(item):
+                raise WorkspaceError(409, "Current evidence is withheld")
+            self._case_call("require_item", item)
+
+    def _case_key_only(self, key):
+        if self._case_gate is not None and key != self._case_key:
+            raise WorkspaceError(404, "Current revision not discovered")
+
+    def _authorize(self, principal, admin=False):
         if (type(principal) is not Principal or not _safe_string(principal.subject, 256)
                 or principal.role not in ((ADMINISTRATOR,) if admin else (USER, ADMINISTRATOR))):
             raise WorkspaceError(403, "Workspace permission denied")
+        if self._case_gate is not None:
+            self._case_call("require_principal", principal)
         return principal.role
 
     def principal(self, principal):
         role = self._authorize(principal)
         return {"subject": principal.subject, "role": role}
 
+    def _scoped_roster(self):
+        if self._regional_admission is not None:
+            raise WorkspaceError(409, "Regional evidence is not a legacy roster")
+        if self._case_gate is not None:
+            self._require_case_item(self._case_source)
+        rows = self._evidence.documents()["documents"]
+        if type(rows) is list and len(rows) <= 1000 and self._case_gate is not None:
+            selected = [row for row in rows if type(row) is dict
+                        and row.get("document_id") == self._case_source["document_id"]]
+            if len(selected) > 1:
+                raise WorkspaceError(503, "Ambiguous case source roster")
+            rows = [row for row in selected if all(row.get(k) == self._case_source[k] for k in _CASE_SOURCE[:4])
+                    and self._case_call("filter_row", row) is True]
+        return rows
+
     def _active(self):
         try:
-            rows = self._evidence.documents()["documents"]
+            rows = self._scoped_roster()
         except (EvidenceError, KeyError, OSError):
             raise WorkspaceError(503, "Current RagPipeline revisions unavailable") from None
         if type(rows) is not list or len(rows) > 1000:
@@ -199,6 +284,8 @@ class Workspace:
         return active
 
     def _is_current(self, active, key, item):
+        if not self._occurrence_compatibility and ("occurrence_final" in item or "occurrence_running" in item):
+            return False
         if "guarded_activation_lineage" in item and not self._guarded_admission:
             # Guarded approvals must never fall back to revision-only authority.
             return False
@@ -212,6 +299,11 @@ class Workspace:
         """
         try:
             document, revision = item["document_id"], item["revision_id"]
+            if self._case_gate is not None:
+                self._case_key_only(_revision_key(document, revision))
+                if any(item.get(k) != self._case_source[k] for k in _CASE_SOURCE[:4]):
+                    raise WorkspaceError(409, "Current evidence is withheld")
+                self._require_case_item(self._case_source)
             manifest, pages = self._evidence.read(document, revision, limit=32, max_pages=32)
             if not (type(manifest) is dict and type(pages) is list and 1 <= len(pages) <= 32
                     and type(manifest.get("page_count")) is int and manifest["page_count"] == len(pages)
@@ -308,11 +400,59 @@ class Workspace:
             raise WorkspaceError(503, "Current evidence unavailable") from None
 
     def _require_admission(self, item, candidates=(), *, exact_spans=False):
+        if self._regional_admission is not None:
+            raise WorkspaceError(409, "Regional evidence is withheld from legacy admission")
         if self._guarded_admission:
-            return self._observe_activation(item, candidates, admit=True, exact_spans=exact_spans)
+            self._require_case_item(item)
+            result = self._observe_activation(item, candidates, admit=True, exact_spans=exact_spans)
+            self._require_case_item(item)
+            return result
         if self._activation_reconciliation:
             self._observe_activation(item, candidates)
             raise WorkspaceError(409, "Current evidence is withheld")
+
+    def admit_regional(self, subject):
+        """Read-only proof for approved excerpts. Never stage a legacy extraction job."""
+        pin = self._regional_admission
+        if pin is None:
+            raise WorkspaceError(404, "Regional admission is unavailable")
+        from knowledge_engine.regional_admission import verify_response
+        try:
+            def require_current():
+                self._authorize(subject)
+                self._require_case_item(self._case_source)
+                pin.matches_case(self._case_gate.binding)
+
+            require_current()
+            before = verify_response(self._evidence.admit_regional(pin), pin)
+            require_current()
+            after = verify_response(self._evidence.admit_regional(pin), pin)
+            require_current()
+            if canonical_sha256(before) != canonical_sha256(after):
+                raise EvidenceError("Regional evidence scope changed")
+            return after
+        except (EvidenceError, WorkspaceError, OSError, TypeError, ValueError, AttributeError, KeyError):
+            raise WorkspaceError(409, "Current regional admission is withheld") from None
+
+    def prepare_regional(self, subject):
+        if not self._regional_preparation:
+            raise WorkspaceError(404, "Regional preparation is unavailable")
+        from knowledge_engine.durable_extraction import DurableHold
+        from knowledge_engine.regional_preparation import persist_preparation
+        try:
+            return persist_preparation(self, subject, self._regional_admission)
+        except (DurableHold, OSError, ValueError, TypeError, KeyError, RecursionError):
+            raise WorkspaceError(409, "Current regional preparation is withheld") from None
+
+    def inspect_regional_fixture(self, subject, proposals):
+        if not self._regional_preparation:
+            raise WorkspaceError(404, "Regional preparation is unavailable")
+        from knowledge_engine.regional_preparation import screen_synthetic
+        first = self.admit_regional(subject)
+        verdicts = screen_synthetic(first, self._regional_admission, proposals)
+        if canonical_sha256(self.admit_regional(subject)) != canonical_sha256(first):
+            raise WorkspaceError(409, "Regional fixture scope changed")
+        return verdicts
 
     def revisions(self, subject):
         self.principal(subject)
@@ -324,6 +464,8 @@ class Workspace:
             rows, outcome = self._guarded_roster(active)
             if rows is None or outcome in ("not_provisioned", "partially_withheld"):
                 raise WorkspaceError(409, "Current evidence is withheld")
+            if self._case_gate is not None:
+                self._authorize(subject)
             return rows
         with self._transaction() as state:
             self._authorize(subject)
@@ -332,6 +474,7 @@ class Workspace:
 
     def candidates(self, subject, document, revision, disposition):
         key = _revision_key(document, revision)
+        self._case_key_only(key)
         if disposition not in ("provisional", "unresolved", "approved"):
             raise WorkspaceError(422, "Invalid candidate view")
         self.principal(subject)
@@ -357,6 +500,8 @@ class Workspace:
         projected = [self._workspace_candidate(value, document, revision) for value in visible]
         if len(json.dumps({"candidates":projected},ensure_ascii=False,allow_nan=False).encode("utf-8")) > _WORKSPACE_PAGE_BYTES:
             raise WorkspaceError(413, "Use the bounded workspace candidate view")
+        if self._case_gate is not None:
+            self._authorize(subject)
         return projected
 
     @staticmethod
@@ -450,6 +595,8 @@ class Workspace:
             rows, outcome = self._guarded_roster(active)
             if self._active() != active:
                 raise WorkspaceError(409, "Workspace catalogue authority changed; retry")
+            if self._case_gate is not None:
+                self._authorize(subject)
             return self._catalogue_page(subject, "revisions", rows, scope=outcome, state=outcome, **page)
         with self._transaction() as state:
             self._authorize(subject)
@@ -489,6 +636,7 @@ class Workspace:
 
     def workspace_candidates(self, subject, document, revision, *, disposition, kind, query, **page):
         key = _revision_key(document, revision)
+        self._case_key_only(key)
         if (disposition not in ("provisional","unresolved","approved","rejected")
                 or (kind is not None and kind not in _WORKSPACE_KINDS)
                 or (query is not None and not _safe_string(query, 120))):
@@ -527,6 +675,8 @@ class Workspace:
             with self._transaction() as state:
                 if state["revisions"].get(key) != item:
                     raise WorkspaceError(409, "Workspace candidate authority changed; retry")
+        if self._case_gate is not None:
+            self._authorize(subject)
         return selected
 
     @staticmethod
@@ -611,6 +761,7 @@ class Workspace:
 
     def approved_candidate_receipt(self, subject, document, revision, candidate_id, *, version):
         key = _revision_key(document, revision)
+        self._case_key_only(key)
         if (type(candidate_id) is not str or not _CANDIDATE.fullmatch(candidate_id)
                 or type(version) is not int or not 1 <= version <= 2147483647):
             raise WorkspaceError(422, "Invalid reviewed source coordinates")
@@ -643,6 +794,8 @@ class Workspace:
         result = {"receipt":receipt}
         if len(json.dumps(result, ensure_ascii=False, allow_nan=False).encode("utf-8")) > _WORKSPACE_PAGE_BYTES:
             raise WorkspaceError(413, "Reviewed source receipt exceeds its transport bound")
+        if self._case_gate is not None:
+            self._authorize(subject)
         return result
 
     @staticmethod
@@ -683,6 +836,8 @@ class Workspace:
         if len(candidates) != 1:
             return "unknown", None, None
         item = candidates[0]
+        if not self._occurrence_compatibility and ("occurrence_final" in item or "occurrence_running" in item):
+            return "unknown", None, None
         record = item["candidates"][candidate_id]
         # Archived approved rows still prove the exact prior human decision,
         # but only RAG can affirm retirement of that precise source.
@@ -701,7 +856,7 @@ class Workspace:
 
     def guarded_receipt_lifecycle(self, expected):
         """An authenticated service observation, not a human-authorized read or mutation."""
-        if not self._guarded_admission:
+        if not self._guarded_admission or self._case_gate is not None:
             raise WorkspaceError(404,"Route not found")
         if (type(expected) is not dict or expected.keys() != _RECEIPT_LIFECYCLE_KEYS
                 or any(type(expected[k]) is not str or not _HASH.fullmatch(expected[k])
@@ -768,6 +923,7 @@ class Workspace:
 
     def identity_links(self, subject, document, revision):
         key = _revision_key(document, revision)
+        self._case_key_only(key)
         self.principal(subject)
         active = self._active()
         with self._transaction() as state:
@@ -802,10 +958,13 @@ class Workspace:
         with self._transaction() as state:
             if state["revisions"].get(key) != item or state["identity_links"].get(key,{}) != registry:
                 raise WorkspaceError(409, "Workspace identity authority changed; retry")
+        if self._case_gate is not None:
+            self._authorize(subject)
         return visible
 
     def link_identity(self, subject, document, revision, *, left, right, reason, reauthorize=None):
         key = _revision_key(document, revision)
+        self._case_key_only(key)
         self._authorize(subject, admin=True)
         if not _safe_string(reason,1000):
             raise WorkspaceError(422, "A review reason is required")
@@ -831,6 +990,8 @@ class Workspace:
             if reauthorize is not None:
                 reauthorize()
         with self._transaction() as state:
+            if self._case_gate is not None:
+                self._authorize(subject, admin=True)
             item = state["revisions"].get(key)
             if item is None or not self._is_current(active,key,item):
                 raise WorkspaceError(404, "Current revision not discovered")
@@ -874,6 +1035,7 @@ class Workspace:
     def review(self, subject, document, revision, candidate_id, action, version, reason, *, edits=None,
                target=None, target_version=None, reauthorize=None):
         key = _revision_key(document, revision)
+        self._case_key_only(key)
         if not _safe_string(reason, 1000):
             raise WorkspaceError(422, "A review reason is required")
         if type(version) is not int or not 1 <= version <= _MAX_CANDIDATE_VERSION:
@@ -986,6 +1148,8 @@ class Workspace:
             return c
 
     def poll_once(self):
+        if self._regional_admission is not None:
+            return "withheld"
         """Advance no more than one unseen ready revision. No automatic failure retry."""
         if not self._poll_mutex.acquire(blocking=False):
             return "busy"
@@ -993,6 +1157,18 @@ class Workspace:
             with self._locked(self._discover_lock, blocking=False) as acquired:
                 if not acquired:
                     return "busy"
+                if self._case_gate is not None:
+                    try:
+                        self._require_case_item(self._case_source)
+                    except WorkspaceError:
+                        return "withheld"
+                if self._occurrence_compatibility:
+                    resumed = self._recover_occurrence_final()
+                    if resumed is not None:
+                        return resumed
+                    resumed = self._recover_occurrence_running()
+                    if resumed is not None:
+                        return resumed
                 return (self._poll_guarded() if self._activation_reconciliation and not self._guarded_admission
                         else self._poll())
         finally:
@@ -1063,13 +1239,296 @@ class Workspace:
                 self._require_admission(item)
                 return (row, key, item), "ready"
             except WorkspaceError as exc:
-                outcome = "withheld" if exc.code == 409 else "upstream_unavailable"
+                outcome = "withheld" if exc.code in (403, 409) else "upstream_unavailable"
         return None, outcome
+
+    def _recover_occurrence_final(self):
+        # Only owner-local immutable final preparation may be committed, never discovery.
+        with self._transaction() as state:
+            pending = [(key,item) for key,item in state["revisions"].items()
+                       if item.get("occurrence_final", {}).get("stage") == "FINAL_PREPARED"
+                       or item.get("occurrence_final", {}).get("ack_pending") is True]
+        if not pending:
+            return None
+        if len(pending) != 1:
+            return "withheld"
+        key,item = pending[0]
+        if item["occurrence_final"].get("stage") == "WORKSPACE_COMMITTED":
+            return self._ack_occurrence_final(key,item)
+        return self._commit_occurrence_final(key,item)
+
+    def _recover_occurrence_running(self):
+        # This marker is never written for legacy or historic interrupted runs.
+        if getattr(self._discover, "_experimental_checkpoint", None) is not True:
+            return None
+        with self._transaction() as state:
+            pending = [(k,v) for k,v in state["revisions"].items()
+                       if v.get("status") == "running" and v.get("occurrence_running") == 1]
+        if not pending:
+            return None
+        if len(pending) != 1:
+            return "withheld"
+        key,item = pending[0]
+        if not self._resolution_pending_matches(item):
+            return "withheld"
+        try:
+            if not self._is_current(self._active(),key,item):
+                return "withheld"
+            self._require_admission(item)
+        except WorkspaceError:
+            return "withheld"
+        row = {k:item[k] for k in ("document_id","revision_id","source_sha256","snapshot_sha256")}
+        row["_occurrence_resume"] = True
+        return self._execute_poll(row,key,item)
+
+    def _resolution_pending_matches(self,item):
+        if self._evidence_resolution is None:
+            return "evidence_resolution_expected" not in item
+        marker = item.get("evidence_resolution_expected")
+        return (type(marker) is int
+                and (marker == 1 or (marker == 2 and self._evidence_resolution.compact)))
+
+    @staticmethod
+    def _evidence_locator_policy():
+        return {"version":1,"primary":"B","auditor":"C-unconditional",
+                "tiers":["exact","whitespace","whitespace+entity",
+                         "whitespace+case","whitespace+case+entity"],
+                "unicode_version":unicodedata.unidata_version}
+
+    @classmethod
+    def _evidence_locator_policy_matches(cls, policy):
+        return (type(policy) is dict and type(policy.get("version")) is int
+                and policy == cls._evidence_locator_policy())
+
+    def _compact_resolution_wrapper(self, envelope, bundle):
+        codec,codec_hash = self._evidence_resolution.compact_module()
+        wrapper = {k:v for k,v in envelope.items() if k != "metadata"}
+        wrapper.update(schema=2,codec_sha256=codec_hash,outcome="withheld")
+        if envelope["outcome"] == "resolved":
+            native = codec.native_encode({"schema":1,"bundle":bundle})
+            native_hash = codec.sha(native)
+            logical_hash = codec.sha(codec.canonical(envelope))
+            package = codec.pack(envelope,native,expected_native_sha256=native_hash,
+                                 expected_envelope_sha256=logical_hash)
+            wrapper.update(outcome="resolved",native_projection_sha256=native_hash,
+                           logical_envelope_sha256=logical_hash,package_sha256=codec.sha(package),
+                           package=codec.parse(package,codec.CAP))
+        if len(codec.spaced(wrapper)) > codec.CAP:
+            raise ValueError("Private compact evidence resolution capacity exceeded")
+        return wrapper
+
+    def _decode_compact_resolution(self, wrapper, bundle):
+        codec,codec_hash = self._evidence_resolution.compact_module()
+        if (wrapper.get("codec_sha256") != codec_hash
+                or type(wrapper.get("package")) is not dict
+                or len(codec.spaced(wrapper)) > codec.CAP):
+            raise ValueError("Private compact evidence resolution unavailable")
+        native = codec.native_encode({"schema":1,"bundle":bundle})
+        return codec.unpack(codec.native_encode(wrapper["package"]),native,
+                            expected_native_sha256=wrapper["native_projection_sha256"],
+                            expected_envelope_sha256=wrapper["logical_envelope_sha256"],
+                            expected_package_sha256=wrapper["package_sha256"])
+
+    def _validated_occurrence(self, bundle, candidate_input, item):
+        from knowledge_engine.occurrence_compatibility import project
+        self._require_case_item(item)
+        binding = bundle["binding"]
+        if self._case_gate is not None:
+            if ("private_case" not in binding
+                    or canonical_sha256(binding["private_case"]) != self._case_digest):
+                raise ValueError("Occurrence case scope unavailable")
+        elif "private_case" in binding:
+            raise ValueError("Occurrence case scope unavailable")
+        manifest,pages = self._evidence.read(item["document_id"],item["revision_id"],limit=32,max_pages=32)
+        if any(manifest[k] != item[k] for k in ("document_id","revision_id","source_sha256","snapshot_sha256")):
+            raise ValueError("Occurrence snapshot changed")
+        private, selected = project(bundle,candidate_input,item,pages)
+        config = self._evidence_resolution
+        if config is not None:
+            from knowledge_engine.evidence_resolution import resolve
+            policy = config.policy()
+            # Consume detached primitives: optional research cannot change canonical rows.
+            detached = json.loads(json.dumps([bundle,candidate_input,item,pages],ensure_ascii=False,allow_nan=False))
+            envelope = {"schema":1,"source_binding_sha256":canonical_sha256(binding),
+                        "bundle_sha256":canonical_sha256(bundle),
+                        "resolver_sha256":config.resolver_sha256,
+                        "locator_policy":self._evidence_locator_policy(),
+                        "context_policy_sha256":canonical_sha256(policy)}
+            use_compact = (config.compact and type(item.get("evidence_resolution_expected")) is int
+                           and item["evidence_resolution_expected"] == 2)
+            try:
+                resolved = resolve(*detached,context_policy=policy)
+                if type(resolved) is not dict or resolved.get("research_only") is not True:
+                    raise ValueError("Invalid private evidence resolution")
+                envelope["metadata"] = resolved
+                envelope["outcome"] = "resolved"
+                if use_compact:
+                    envelope = self._compact_resolution_wrapper(envelope,bundle)
+                elif len(json.dumps(envelope,ensure_ascii=False,allow_nan=False).encode()) > 256 * 1024:
+                    raise ValueError("Private evidence resolution capacity exceeded")
+            except (ValueError, TypeError, OverflowError, RecursionError) as exc:
+                if not use_compact and isinstance(exc,RecursionError):
+                    raise
+                # Deterministic stable refusal; stock candidates and quarantine remain untouched.
+                envelope.pop("metadata",None)
+                envelope["outcome"] = "withheld"
+                if use_compact:
+                    envelope = self._compact_resolution_wrapper(envelope,bundle)
+            private["evidence_resolution"] = envelope
+        return private, selected
+
+    def _private_evidence_resolution(self, subject, document, revision):
+        """Authenticated private read; no public endpoint or semantic admission."""
+        if self._evidence_resolution is None:
+            return None
+        key = _revision_key(document,revision)
+        self._case_key_only(key)
+        self._authorize(subject)
+        active = self._active()
+        with self._transaction() as state:
+            item = state["revisions"].get(key)
+            if item is None or not self._is_current(active,key,item):
+                raise WorkspaceError(404,"Current revision not discovered")
+            final = item.get("occurrence_final")
+            if final is None:
+                return None
+            if (type(final) is not dict or final.get("stage") != "WORKSPACE_COMMITTED"
+                    or final.get("ack_pending") is not False):
+                raise WorkspaceError(409,"Private evidence resolution unavailable")
+            private_record = final.get("private")
+            if type(private_record) is not dict:
+                raise WorkspaceError(409,"Private evidence resolution unavailable")
+            stored = private_record.get("evidence_resolution")
+            if (stored is None and "evidence_resolution_sha256" not in final
+                    and "evidence_resolution_expected" not in item):
+                return None
+        try:
+            if (not self._resolution_pending_matches(item)
+                    or type(stored) is not dict or stored.get("outcome") != "resolved"
+                    or type(stored.get("schema")) is not int
+                    or stored["schema"] != item.get("evidence_resolution_expected")
+                    or not self._evidence_locator_policy_matches(stored.get("locator_policy"))
+                    or final.get("evidence_resolution_sha256") != canonical_sha256(stored)):
+                raise ValueError("Private evidence resolution receipt mismatch")
+            bundle = final["private"]["bundle"]
+            regenerated,_ = self._validated_occurrence(bundle,[r["engine"] for r in bundle["rows"]],item)
+            if (regenerated != final["private"]
+                    or (stored["schema"] == 2 and canonical_sha256(regenerated) != canonical_sha256(final["private"]))):
+                raise ValueError("Private evidence resolution metadata changed")
+            exact = [row for row in item["candidates"].values()
+                     if row.get("eligible") is True and row["status"] != "rejected"]
+            self._require_admission(item,exact,exact_spans=True)
+            if stored["schema"] == 2:
+                view = self._decode_compact_resolution(stored,bundle)
+                self._require_admission(item,exact,exact_spans=True)
+            else:
+                view = stored
+            self._authorize(subject)
+            with self._transaction() as state:
+                if state["revisions"].get(key) != item:
+                    raise ValueError("Private evidence resolution changed")
+        except (ValueError, EvidenceError, OSError, KeyError, TypeError) as exc:
+            raise WorkspaceError(409,"Private evidence resolution unavailable") from exc
+        return view
+
+    def _guarded_run_identity(self, key, item):
+        fields = [key, item.get("guarded_activation_lineage")]
+        if self._case_gate is not None:
+            fields.append(self._case_digest)
+        return canonical_sha256(fields)
+
+    @staticmethod
+    def _occurrence_candidate_record(raw, run_identity):
+        cid = "cand-" + canonical_sha256([run_identity,raw["candidate_id"]])[:16]
+        record = {k:raw[k] for k in _PUBLIC if k in raw}
+        record.update(candidate_id=cid,fact_validation_status="not_verified")
+        return cid,{"candidate_id":cid,"version":1,"status":"provisional","eligible":True,
+                    "evidence":record,"display":{}}
+
+    def _commit_occurrence_final(self, key, expected):
+        if not self._resolution_pending_matches(expected):
+            return "withheld"
+        block = expected["occurrence_final"]
+        data = block["data"]
+        if (expected.get("status") != "running" or expected.get("candidates") != {}
+                or block.get("sha256") != canonical_sha256(data)):
+            return "withheld"
+        try:
+            if not self._is_current(self._active(), key, expected):
+                return "withheld"
+            bundle = data["private"]["bundle"]
+            private, selected = self._validated_occurrence(bundle,[r["engine"] for r in bundle["rows"]],expected)
+            run_identity = self._guarded_run_identity(key, expected)
+            projected = dict(self._occurrence_candidate_record(raw,run_identity) for raw in selected)
+            if (private != data["private"] or projected != data["candidates"]
+                    or (expected.get("evidence_resolution_expected") == 2
+                        and canonical_sha256(private) != canonical_sha256(data["private"]))):
+                return "withheld"
+            self._require_admission(expected, list(projected.values()), exact_spans=True)
+        except (WorkspaceError, ValueError, EvidenceError, OSError, KeyError, TypeError):
+            return "withheld"
+        with self._transaction() as state:
+            if state["revisions"].get(key) != expected:
+                return "withheld"
+            if self._case_gate is not None:
+                try:
+                    self._require_case_item(expected)
+                except WorkspaceError:
+                    return "withheld"
+            current = state["revisions"][key]
+            current.update(status=data["status"], candidates=data["candidates"],
+                           completed_at=self._clock(), engine_durations_ms=data["durations"])
+            current["occurrence_final"] = {"stage":"WORKSPACE_COMMITTED","ack_pending":True,
+                "sha256":block["sha256"], "private":data["private"],"candidate_sha256":canonical_sha256(projected)}
+            if "evidence_resolution" in private:
+                current["occurrence_final"]["evidence_resolution_sha256"] = canonical_sha256(private["evidence_resolution"])
+            _save(self._state,state)
+        return self._ack_occurrence_final(key,current)
+
+    def _ack_occurrence_final(self, key, expected):
+        if not self._resolution_pending_matches(expected):
+            return "withheld"
+        block = expected["occurrence_final"]
+        try:
+            if (not self._is_current(self._active(),key,expected)
+                    or block.get("ack_pending") is not True
+                    or canonical_sha256(expected["candidates"]) != block["candidate_sha256"]):
+                return "withheld"
+            bundle = block["private"]["bundle"]
+            private,selected = self._validated_occurrence(bundle,[m["engine"] for m in bundle["rows"]],expected)
+            run = self._guarded_run_identity(key, expected)
+            candidates = dict(self._occurrence_candidate_record(r,run) for r in selected)
+            if self._evidence_resolution is not None:
+                metadata = private.get("evidence_resolution")
+                if (metadata is None
+                        or not self._evidence_locator_policy_matches(metadata.get("locator_policy"))
+                        or block.get("evidence_resolution_sha256") != canonical_sha256(metadata)):
+                    return "withheld"
+            if (private != block["private"] or candidates != expected["candidates"]
+                    or (expected.get("evidence_resolution_expected") == 2
+                        and canonical_sha256(private) != canonical_sha256(block["private"]))):
+                return "withheld"
+            self._require_admission(expected,list(candidates.values()),exact_spans=True)
+        except (WorkspaceError,ValueError,EvidenceError,OSError,KeyError,TypeError):
+            return "withheld"
+        with self._transaction() as state:
+            if state["revisions"].get(key) != expected:
+                return "withheld"
+            if self._case_gate is not None:
+                try:
+                    self._require_case_item(expected)
+                except WorkspaceError:
+                    return "withheld"
+            state["revisions"][key]["occurrence_final"]["ack_pending"] = False
+            _save(self._state,state)
+        return expected["status"]
 
     def _poll(self):
         try:
-            roster = self._evidence.documents()["documents"]
+            roster = self._scoped_roster()
             observed_at = self._clock()
+        except WorkspaceError:
+            return "withheld"
         except (EvidenceError, OSError):
             return "upstream_unavailable"
         if type(roster) is not list or len(roster) > 1000:
@@ -1081,6 +1540,8 @@ class Workspace:
             recovered = False
             for item in state["revisions"].values():
                 if item["status"] == "running":
+                    if not self._occurrence_compatibility and ("occurrence_final" in item or "occurrence_running" in item):
+                        continue
                     item["status"] = "interrupted"
                     recovered = True
             if self._guarded_admission:
@@ -1089,6 +1550,11 @@ class Workspace:
                         _save(self._state, state)
                     return guarded_outcome
                 row, key, item = guarded_pick
+                if self._case_gate is not None:
+                    try:
+                        self._require_case_item(item)
+                    except WorkspaceError:
+                        return "withheld"
                 if key in state["revisions"]:
                     old = state["revisions"][key]
                     old_id = canonical_sha256([key,old.get("guarded_activation_lineage"),old.get("guarded_original_id")])
@@ -1106,14 +1572,27 @@ class Workspace:
                 item = {k:row[k] for k in ("document_id","revision_id","source_sha256","snapshot_sha256")}
             item.update(status="running", candidates={}, discovered_at=observed_at, started_at=self._clock(),
                         completed_at=None, engine_durations_ms=None)
+            if self._occurrence_compatibility and getattr(self._discover, "_experimental_checkpoint", None) is True:
+                item["occurrence_running"] = 1
+            if self._evidence_resolution is not None:
+                item["evidence_resolution_expected"] = 2 if self._evidence_resolution.compact else 1
             state["revisions"][key] = item
             _save(self._state, state)
+        return self._execute_poll(row,key,item)
+
+    def _execute_poll(self,row,key,item):
         status, results, durations = "failed", {}, {}
+        occurrence_private = None
         launched = perf_counter()
         try:
-            run_identity = (canonical_sha256([key,item.get("guarded_activation_lineage")]) if self._guarded_admission
+            run_identity = (self._guarded_run_identity(key,item) if self._guarded_admission
                             else hashlib.sha256(key.encode()).hexdigest())
-            outcome = self._discover(row, self.directory / run_identity)
+            discovery_row = row
+            if self._occurrence_compatibility:
+                discovery_row = dict(row,guarded_activation_lineage=item["guarded_activation_lineage"],
+                    guarded_original_id=item["guarded_original_id"])
+            self._require_case_item(item)
+            outcome = self._discover(discovery_row, self.directory / run_identity)
             if outcome["status"] not in ("complete", "incomplete"):
                 raise ValueError("Unknown discovery status")
             measured = outcome.get("engine_durations_ms", {})
@@ -1123,7 +1602,12 @@ class Workspace:
             durations.update(measured)
             if len(outcome["candidates"]) > _MAX_REVISION_CANDIDATES:
                 raise ValueError("Candidate capacity exceeded")
-            for raw in outcome["candidates"]:
+            candidate_input = outcome["candidates"]
+            if self._occurrence_compatibility:
+                occurrence_private,candidate_input = self._validated_occurrence(outcome["occurrence_bundle"],candidate_input,item)
+                if outcome["status"] == "complete" and not any(g.get("stage") == "B" for g in outcome["occurrence_bundle"]["raw_provider_groups"]):
+                    raise ValueError("A-only occurrence result must remain incomplete")
+            for raw in candidate_input:
                 cid = raw.get("candidate_id")
                 if (type(cid) is not str or not _CANDIDATE.fullmatch(cid) or raw.get("document_id") != row["document_id"]
                         or raw.get("revision_id") != row["revision_id"]):
@@ -1149,6 +1633,32 @@ class Workspace:
                 status = outcome["status"]
         except (EvidenceError, OSError, ValueError, KeyError, ImportError):
             results = {}
+            if self._occurrence_compatibility and item.get("occurrence_running") == 1:
+                return "withheld"
+        except Exception as exc:
+            if self._occurrence_compatibility and item.get("occurrence_running") == 1:
+                from knowledge_engine.durable_extraction import DurableHold
+                # LangExtract wraps provider exceptions with an explicit cause.
+                # Do not infer a hold from arbitrary errors or implicit context.
+                cause = exc
+                visited = set()
+                while cause is not None and id(cause) not in visited and len(visited) < 12:
+                    if isinstance(cause, DurableHold):
+                        return "withheld"
+                    visited.add(id(cause))
+                    cause = cause.__cause__
+            raise
+        if self._occurrence_compatibility and status in ("complete","incomplete") and occurrence_private is not None:
+            durations["total"] = round((perf_counter()-launched)*1000,3)
+            data = {"private":occurrence_private,"candidates":results,"status":status,"durations":durations}
+            with self._transaction() as state:
+                if state["revisions"].get(key) != item:
+                    return "withheld"
+                expected = dict(item, occurrence_final={"stage":"FINAL_PREPARED",
+                                "sha256":canonical_sha256(data),"data":data})
+                state["revisions"][key] = expected
+                _save(self._state,state)
+            return self._commit_occurrence_final(key, expected)
         if self._guarded_admission:
             try:
                 self._require_admission(item,[c for c in results.values() if c["eligible"] is True])
@@ -1163,7 +1673,8 @@ class Workspace:
 
 
 def engine_discovery(evidence, model, model_url, *, page_limit=64, text_limit=2*1024*1024, timeout=120,
-                     numeric_fidelity=False, canonical_anchor_recovery=False, extraction_completeness=False):
+                     numeric_fidelity=False, canonical_anchor_recovery=False, extraction_completeness=False,
+                     checkpoint_factory=None):
     """Existing guarded revision/anchor handling, with reviewed startup runtime only."""
     from knowledge_engine.pipeline import validated_model_url
     model_url = validated_model_url(model_url)
@@ -1176,6 +1687,12 @@ def engine_discovery(evidence, model, model_url, *, page_limit=64, text_limit=2*
     if not _safe_string(model, 256):
         raise ValueError("Set an approved local model")
     def discover(row, path):
+        if checkpoint_factory is None:
+            return discover_body(row,path,None)
+        with checkpoint_factory(row,path) as checkpoint:
+            return discover_body(row,path,checkpoint)
+
+    def discover_body(row, path, checkpoint):
         document, revision = row["document_id"], row["revision_id"]
         class PinnedInput:
             def read(self, did, rid):
@@ -1188,16 +1705,30 @@ def engine_discovery(evidence, model, model_url, *, page_limit=64, text_limit=2*
                 return manifest, pages
         durations = {}
         stage = perf_counter()
-        manifest = ingest_revision(PinnedInput(), document, revision, path)
-        pages = load_pages(path, manifest)
+        if checkpoint is not None and (path/"document_manifest.json").exists():
+            manifest = json.loads(_private_read(path/"document_manifest.json"))
+            _,current_pages = PinnedInput().read(document,revision)
+            pages = load_pages(path,manifest)
+            if pages != [dict(p,document_id=document,revision_id=revision,
+                              page_number=p["physical_page"],char_length=len(p["text"])) for p in current_pages]:
+                raise EvidenceError("Checkpoint evidence changed")
+        else:
+            if checkpoint is not None and row.get("_occurrence_resume") is True:
+                raise EvidenceError("Interrupted intake requires an exact committed evidence manifest")
+            manifest = ingest_revision(PinnedInput(), document, revision, path)
+            pages = load_pages(path, manifest)
+        if checkpoint is not None:
+            checkpoint.stage("EVIDENCE_BOUND",{"manifest":manifest,"page_sha256s":[p["text_sha256"] for p in pages]})
         durations["evidence_input"] = round((perf_counter()-stage)*1000,3)
         stats = []
         stage = perf_counter()
         a = run_pass_a(pages, path, model, model_url=model_url, timeout=timeout, stats=stats,
-                       **({"completeness": True} if extraction_completeness else {}))
+                       **({"completeness": True} if extraction_completeness else {}),
+                       **({"checkpoint": checkpoint} if checkpoint is not None else {}))
         durations["pass_a"] = round((perf_counter()-stage)*1000,3)
         stage = perf_counter()
-        b = run_pass_b(pages, a, path, model, model_url=model_url, timeout=timeout, stats=stats)
+        b = run_pass_b(pages, a, path, model, model_url=model_url, timeout=timeout, stats=stats,
+                       **({"checkpoint": checkpoint} if checkpoint is not None else {}))
         durations["pass_b"] = round((perf_counter()-stage)*1000,3)
         stage = perf_counter()
         if numeric_fidelity or canonical_anchor_recovery:
@@ -1223,5 +1754,12 @@ def engine_discovery(evidence, model, model_url, *, page_limit=64, text_limit=2*
                     candidate["numeric_observation"] = observation
         report = write_outputs(path, manifest, pages, a, b, stats=stats)
         durations["report"] = round((perf_counter()-stage)*1000,3)
-        return {"status": report["status"], "candidates": a+b, "engine_durations_ms": durations}
+        result = {"status": report["status"], "candidates": a+b, "engine_durations_ms": durations}
+        if checkpoint is not None:
+            from knowledge_engine.occurrence_compatibility import build_bundle
+            groups = [dict(g,raw=g["raw"].decode("utf-8")) for g in checkpoint.raw_groups()]
+            result["occurrence_bundle"] = build_bundle(checkpoint.binding_data,groups,a+b,pages)
+        return result
+    if checkpoint_factory is not None:
+        discover._experimental_checkpoint = True
     return discover
