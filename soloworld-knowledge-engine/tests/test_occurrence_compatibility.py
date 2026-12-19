@@ -1,6 +1,5 @@
 """Executable focused synthetic controls; exact public-source fixture optional."""
 import copy
-import hashlib
 import json
 import os
 from pathlib import Path
@@ -10,11 +9,7 @@ from tempfile import TemporaryDirectory
 from knowledge_engine.collaborative import Workspace
 from knowledge_engine.occurrence_compatibility import project
 
-RAW_SHA = "6658b176ad0ec668f89b56b0d0d86a2a25e1b3b88290c1ffcad534e1f566cef0"
-PAGE_SHA = "72a581a7b4e414e68914ab5c1c92d3324223fb81adfaf3250572b7fe088b6b46"
-
-def sha(b):
-    return hashlib.sha256(b).hexdigest()
+from exact_replay_fixture import load_exact_replay_bytes, sha
 
 
 class Evidence:
@@ -54,10 +49,8 @@ class ExactFixture(unittest.TestCase):
     def setUp(self):
         self.root = TemporaryDirectory()
         self.addCleanup(self.root.cleanup)
-        raw = Path(os.environ["KE_OCCURRENCE_FROZEN"]).read_bytes()
-        page_bytes = Path(os.environ["KE_OCCURRENCE_PAGES"]).read_bytes()
-        self.assertEqual(sha(raw),RAW_SHA)
-        self.assertEqual(sha(page_bytes),PAGE_SHA)
+        raw, page_bytes = load_exact_replay_bytes(
+            os.environ["KE_OCCURRENCE_FROZEN"], os.environ["KE_OCCURRENCE_PAGES"])
         self.bundle = json.loads(raw)
         self.pages = list(map(json.loads,page_bytes.splitlines()))
         self.scope = {k:self.bundle["binding"][k] for k in ("document_id","revision_id","source_sha256","snapshot_sha256")}
