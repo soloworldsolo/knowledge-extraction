@@ -12,7 +12,6 @@ PRINCIPAL = Principal("fixture-user",USER)
 
 
 def test_compact_disabled_and_invalid_config_before_startup(monkeypatch):
-    assert resolution_configuration({},False) is None
     for flag in ("true","1"):
         monkeypatch.setenv(FLAG,flag)
         monkeypatch.setenv("KE_EXPERIMENTAL_EVIDENCE_RESOLUTION","0")

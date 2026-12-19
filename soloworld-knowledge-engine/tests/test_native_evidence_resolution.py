@@ -9,16 +9,15 @@ import pytest
 from knowledge_engine.collaborative import Workspace, WorkspaceError, Principal, USER, _save, canonical_sha256
 from knowledge_engine.experimental_authority import resolution_configuration, PERMIT
 from knowledge_engine import evidence_resolution
-from test_occurrence_compatibility import Evidence, RAW_SHA, PAGE_SHA, sha
+from exact_replay_fixture import load_exact_replay_bytes, sha
+from test_occurrence_compatibility import Evidence
 
 @pytest.fixture
 def workspace_inputs(tmp_path):
     old=Path("/private/tmp/ARCH016B1013-StockCompat.DKP0HX")
     if not old.is_dir():
         pytest.skip("Benchmark replay fixture absent")
-    raw=(old/"ledger/occurrences.json").read_bytes()
-    pages=(old/"pages.jsonl").read_bytes()
-    assert sha(raw)==RAW_SHA and sha(pages)==PAGE_SHA
+    raw, pages = load_exact_replay_bytes(old / "ledger/occurrences.json", old / "pages.jsonl")
     b=json.loads(raw)
     keys=("document_id","revision_id","source_sha256","snapshot_sha256")
     scope={k:b["binding"][k] for k in keys}
