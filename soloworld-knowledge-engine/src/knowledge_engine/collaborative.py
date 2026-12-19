@@ -113,7 +113,7 @@ def _safe_string(value, limit, *, blank=False):
 
 class Workspace:
     def __init__(self, directory, evidence, discover, *, clock=time, activation_reconciliation=False,
-                 guarded_admission=False, reviewer_issuer=None, occurrence_compatibility=False, case_gate=None, evidence_resolution=None):
+                 guarded_admission=False, reviewer_issuer=None, occurrence_compatibility=False, case_gate=None, evidence_resolution=None, regional_admission=None):
         if type(activation_reconciliation) is not bool:
             raise ValueError("Activation reconciliation must be explicitly enabled")
         if type(guarded_admission) is not bool or (guarded_admission and not activation_reconciliation):
@@ -137,6 +137,16 @@ class Workspace:
             self._case_digest = canonical_sha256(binding)
             self._case_source = {key: binding[key] for key in _CASE_SOURCE}
             self._case_key = _revision_key(binding["document_id"], binding["revision_id"])
+        self._regional_admission = regional_admission
+        if regional_admission is not None:
+            from knowledge_engine.regional_admission import RegionalAdmissionPin
+            from knowledge_engine.case_authority import CaseAuthorityGate, MeasuredEvidenceClient
+            from knowledge_engine.evidence_client import EvidenceClient
+            if (type(regional_admission) is not RegionalAdmissionPin or type(case_gate) is not CaseAuthorityGate
+                    or type(evidence) not in (EvidenceClient, MeasuredEvidenceClient)
+                    or not guarded_admission or not activation_reconciliation):
+                raise ValueError("Regional admission requires an explicitly enrolled guarded case")
+            regional_admission.matches_case(binding)
         self._guarded_admission = guarded_admission
         self._reviewer_issuer = reviewer_issuer
         self.directory = Path(directory)
@@ -239,6 +249,8 @@ class Workspace:
         return {"subject": principal.subject, "role": role}
 
     def _scoped_roster(self):
+        if self._regional_admission is not None:
+            raise WorkspaceError(409, "Regional evidence is not a legacy roster")
         if self._case_gate is not None:
             self._require_case_item(self._case_source)
         rows = self._evidence.documents()["documents"]
@@ -385,6 +397,8 @@ class Workspace:
             raise WorkspaceError(503, "Current evidence unavailable") from None
 
     def _require_admission(self, item, candidates=(), *, exact_spans=False):
+        if self._regional_admission is not None:
+            raise WorkspaceError(409, "Regional evidence is withheld from legacy admission")
         if self._guarded_admission:
             self._require_case_item(item)
             result = self._observe_activation(item, candidates, admit=True, exact_spans=exact_spans)
@@ -393,6 +407,29 @@ class Workspace:
         if self._activation_reconciliation:
             self._observe_activation(item, candidates)
             raise WorkspaceError(409, "Current evidence is withheld")
+
+    def admit_regional(self, subject):
+        """Read-only proof for approved excerpts. Never stage a legacy extraction job."""
+        pin = self._regional_admission
+        if pin is None:
+            raise WorkspaceError(404, "Regional admission is unavailable")
+        from knowledge_engine.regional_admission import verify_response
+        try:
+            def require_current():
+                self._authorize(subject)
+                self._require_case_item(self._case_source)
+                pin.matches_case(self._case_gate.binding)
+
+            require_current()
+            before = verify_response(self._evidence.admit_regional(pin), pin)
+            require_current()
+            after = verify_response(self._evidence.admit_regional(pin), pin)
+            require_current()
+            if canonical_sha256(before) != canonical_sha256(after):
+                raise EvidenceError("Regional evidence scope changed")
+            return after
+        except (EvidenceError, WorkspaceError, OSError, TypeError, ValueError, AttributeError, KeyError):
+            raise WorkspaceError(409, "Current regional admission is withheld") from None
 
     def revisions(self, subject):
         self.principal(subject)
@@ -1088,6 +1125,8 @@ class Workspace:
             return c
 
     def poll_once(self):
+        if self._regional_admission is not None:
+            return "withheld"
         """Advance no more than one unseen ready revision. No automatic failure retry."""
         if not self._poll_mutex.acquire(blocking=False):
             return "busy"
