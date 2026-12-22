@@ -112,6 +112,27 @@ class ActiveConfigurationTests(TestCase):
                 with self.subTest(name=name, value=bad):
                     self.refused({**ENV, name: bad})
 
+    def test_collaborative_page_limit_reaches_evidence_reader_before_model_or_local_output(self):
+        from tempfile import TemporaryDirectory
+        from knowledge_engine.collaborative import engine_discovery
+        from knowledge_engine.evidence_client import EvidenceError
+        calls = []
+
+        class Evidence:
+            def read(self, document, revision, *, max_pages):
+                calls.append((document, revision, max_pages))
+                raise EvidenceError("Evidence revision exceeds page limit")
+
+        row = {"document_id": "a" * 64, "revision_id": "b" * 64}
+        discover = engine_discovery(Evidence(), "fixture-only", "http://127.0.0.1:9", page_limit=64)
+        with TemporaryDirectory() as scratch:
+            path = Path(scratch) / "not-created"
+            with patch("knowledge_engine.collaborative.run_pass_a", unexpected), \
+                    self.assertRaisesRegex(EvidenceError, "exceeds page limit"):
+                discover(row, path)
+            self.assertFalse(path.exists())
+        self.assertEqual(calls, [(row["document_id"], row["revision_id"], 64)])
+
     def run_synthetic(self, settings, expected_enabled):
         calls = []
         @contextmanager

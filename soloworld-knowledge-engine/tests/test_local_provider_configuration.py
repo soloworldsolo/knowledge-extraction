@@ -46,6 +46,25 @@ class LocalProviderConfigurationTests(TestCase):
                             function(*args, model=model, model_url=origin, checkpoint=checkpoint)
         checkpoint.stage.assert_not_called()
 
+    def test_invalid_cli_and_direct_pipeline_timeout_before_io_or_provider(self):
+        settings = {"KE_LOCAL_MODEL": "fixture-only", "KE_LOCAL_MODEL_URL": "http://127.0.0.1:9"}
+        with patch.dict("os.environ", settings, clear=True), patch.object(cli, "EvidenceClient") as evidence, \
+                redirect_stderr(io.StringIO()):
+            for invalid in ("-1", "0", "601"):
+                with self.subTest(timeout=invalid):
+                    self.assertEqual(cli.main(["run"] + self.base + ["--timeout", invalid]), 1)
+            evidence.assert_not_called()
+        checkpoint = Mock()
+        with patch.dict("sys.modules", {"langextract": None}):
+            for function, args in ((pipeline.run_pass_a, ([],None)), (pipeline.run_pass_b,([],[],None))):
+                for invalid in (True, 0, -1, 601, 1.5, None):
+                    with self.subTest(function=function.__name__, timeout=invalid), self.assertRaises(ValueError):
+                        function(*args, model="fixture-only", model_url=settings["KE_LOCAL_MODEL_URL"],
+                                 timeout=invalid, checkpoint=checkpoint)
+        checkpoint.stage.assert_not_called()
+        self.assertEqual(pipeline.validated_provider_timeout(1), 1)
+        self.assertEqual(pipeline.validated_provider_timeout(600), 600)
+
     def test_model_free_commands_do_not_require_model(self):
         with patch.dict("os.environ", {}, clear=True):
             with patch.object(cli, "configured_model") as config:

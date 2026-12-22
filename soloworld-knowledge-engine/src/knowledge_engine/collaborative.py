@@ -1701,7 +1701,7 @@ def engine_discovery(evidence, model, model_url, *, page_limit=64, text_limit=2*
         document, revision = row["document_id"], row["revision_id"]
         class PinnedInput:
             def read(self, did, rid):
-                manifest, pages = evidence.read(did, rid)
+                manifest, pages = evidence.read(did, rid, max_pages=page_limit)
                 if any(manifest[k] != row[k] for k in ("source_sha256", "snapshot_sha256")):
                     raise EvidenceError("Scheduled revision no longer matches the published identity")
                 if (len(pages) > page_limit

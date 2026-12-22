@@ -190,7 +190,8 @@ def test_cross_chunk_quote_cannot_gain_exact_or_recovered_witness(tmp_path, tran
     identity = {"document_id": D, "revision_id": R, "source_sha256": "c"*64,
                 "snapshot_sha256": "d"*64, "available": True, "page_count": 1, "source_name": "fixture"}
     class Evidence:
-        def read(self, *args):
+        def read(self, *args, max_pages):
+            assert max_pages == 64
             return identity, [p]
     monkeypatch.setattr("knowledge_engine.collaborative.run_pass_b", lambda *_args, **_kwargs: [])
     discover = engine_discovery(Evidence(), "gemma4:e2b", "http://127.0.0.1:11434",

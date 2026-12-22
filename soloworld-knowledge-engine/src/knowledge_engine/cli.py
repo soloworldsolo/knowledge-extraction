@@ -9,7 +9,7 @@ from pathlib import Path
 from knowledge_engine.evidence_client import EvidenceClient, EvidenceError
 from knowledge_engine.outputs import write_outputs
 from knowledge_engine.pipeline import (ingest_revision, load_pages,
-                                       run_pass_a, run_pass_b, validated_model_url)
+                                       run_pass_a, run_pass_b, validated_model_url, validated_provider_timeout)
 
 
 
@@ -59,6 +59,7 @@ def main(argv: list[str] | None = None) -> int:
         if args.command in {"run", "smoke"}:
             try:
                 model, model_url = configured_model(args.model, args.model_url)
+                validated_provider_timeout(args.timeout)
             except ValueError as exc:
                 raise EvidenceError(str(exc)) from None
         client = EvidenceClient(args.evidence_origin, os.getenv("RAG_EVIDENCE_API_KEY"))

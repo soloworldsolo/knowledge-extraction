@@ -138,7 +138,8 @@ def test_worker_status_and_existing_approval_contract(tmp_path, quote, enabled, 
     class Evidence:
         def documents(self):
             return {"documents": [identity]}
-        def read(self, *keys):
+        def read(self, *keys, max_pages):
+            assert max_pages == 64
             return identity, [page]
 
     evidence = Evidence()

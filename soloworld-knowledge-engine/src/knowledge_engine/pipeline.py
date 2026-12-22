@@ -23,6 +23,13 @@ def validated_model_name(value: str) -> str:
     return value
 
 
+def validated_provider_timeout(value: int) -> int:
+    """Bound each standalone extraction call; collaborative discovery is separately capped at 300."""
+    if type(value) is not int or not 1 <= value <= 600:
+        raise ValueError("Extraction timeout must be 1–600 seconds")
+    return value
+
+
 def validated_model_url(value: str) -> str:
     """Allow an explicitly configured HTTPS or loopback inference origin."""
     if type(value) is not str or not value or any(
@@ -245,6 +252,7 @@ def run_pass_a(pages: list[dict], output_dir: Path, model: str,
                completeness: bool = False, checkpoint=None) -> list[dict]:
     model = validated_model_name(model)
     model_url = validated_model_url(model_url)
+    timeout = validated_provider_timeout(timeout)
     if checkpoint and completeness:
         raise ValueError("durable extraction does not support alternate completeness transport")
     if checkpoint:
@@ -396,6 +404,7 @@ def run_pass_b(pages: list[dict], candidates: list[dict], output_dir: Path,
                checkpoint=None) -> list[dict]:
     model = validated_model_name(model)
     model_url = validated_model_url(model_url)
+    timeout = validated_provider_timeout(timeout)
     import langextract as lx
 
     def eligible(page):
