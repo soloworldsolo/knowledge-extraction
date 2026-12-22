@@ -12,6 +12,16 @@ from knowledge_engine.pipeline import (ingest_revision, load_pages,
                                        run_pass_a, run_pass_b, validated_model_url)
 
 
+
+def configured_model(value: str | None, url: str | None) -> tuple[str, str]:
+    if not value or not 1 <= len(value) <= 256 or any(
+            not 33 <= ord(char) <= 126 or char in '@%?#\\' for char in value) or '://' in value:
+        raise ValueError("Set a valid KE_LOCAL_MODEL or pass --model explicitly")
+    if not url:
+        raise ValueError("Set KE_LOCAL_MODEL_URL or pass --model-url explicitly")
+    return value, validated_model_url(url)
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="knowledge-engine")
     parser.add_argument("--evidence-origin", default=os.getenv("RAG_EVIDENCE_ORIGIN"),
@@ -30,9 +40,10 @@ def main(argv: list[str] | None = None) -> int:
         command.add_argument("--revision-id", required=True)
         command.add_argument("--output", type=Path, required=True)
         if name != "ingest":
-            command.add_argument("--model", default="qwen3.5:latest")
-            command.add_argument("--model-url", required=True,
-                                 help="Ollama inference origin; set explicitly for disposable evaluation")
+            command.add_argument("--model", default=os.getenv("KE_LOCAL_MODEL"),
+                                 help="Explicit model override; otherwise set KE_LOCAL_MODEL")
+            command.add_argument("--model-url", default=os.getenv("KE_LOCAL_MODEL_URL"),
+                                 help="Explicit inference origin override; otherwise set KE_LOCAL_MODEL_URL")
             command.add_argument("--timeout", type=int, default=600 if name == "smoke" else 300)
 
     discover = sub.add_parser("discover", help="Explicit provisional atomic discovery, without inference")
@@ -44,6 +55,12 @@ def main(argv: list[str] | None = None) -> int:
 
     args = parser.parse_args(argv)
     try:
+        model = model_url = None
+        if args.command in {"run", "smoke"}:
+            try:
+                model, model_url = configured_model(args.model, args.model_url)
+            except ValueError as exc:
+                raise EvidenceError(str(exc)) from None
         client = EvidenceClient(args.evidence_origin, os.getenv("RAG_EVIDENCE_API_KEY"))
         if args.command == "documents":
             print(json.dumps(client.documents(), ensure_ascii=False, indent=2))
@@ -69,12 +86,6 @@ def main(argv: list[str] | None = None) -> int:
                               "priority_review": len(result["priority_review_ids"]),
                               "receipt_rejections": result["receipt_rejections"]}))
             return 0
-        model_url = None
-        if args.command != "ingest":
-            try:
-                model_url = validated_model_url(args.model_url)
-            except ValueError as exc:
-                raise EvidenceError(str(exc)) from None
         output = Path(args.output)
         manifest = ingest_revision(client, args.document_id, args.revision_id, output)
         if args.command == "ingest":
@@ -83,9 +94,9 @@ def main(argv: list[str] | None = None) -> int:
         pages = load_pages(output, manifest)
         smoke = args.command == "smoke"
         stats = []
-        candidates = run_pass_a(pages, output, args.model, smoke=smoke, timeout=args.timeout,
+        candidates = run_pass_a(pages, output, model, smoke=smoke, timeout=args.timeout,
                                 model_url=model_url, stats=stats)
-        relationships = [] if smoke else run_pass_b(pages, candidates, output, args.model,
+        relationships = [] if smoke else run_pass_b(pages, candidates, output, model,
                                                      timeout=args.timeout, model_url=model_url, stats=stats)
         benchmark = write_outputs(output, manifest, pages, candidates, relationships, smoke=smoke, stats=stats)
         print(json.dumps({"manifest": manifest["source_name"], "revision_id": manifest["revision_id"],

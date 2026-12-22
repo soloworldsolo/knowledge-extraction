@@ -5,6 +5,11 @@ on:
       - '.github/workflows/evidence-origin-validation.yml'
       - 'soloworld-knowledge-engine/src/knowledge_engine/evidence_client.py'
       - 'soloworld-knowledge-engine/tests/test_evidence_origin_validation.py'
+      - 'soloworld-knowledge-engine/src/knowledge_engine/collaborative_http.py'
+      - 'soloworld-knowledge-engine/src/knowledge_engine/collaborative_auth.py'
+      - 'soloworld-knowledge-engine/src/knowledge_engine/cli.py'
+      - 'soloworld-knowledge-engine/tests/test_collaborative_read_only.py'
+      - 'soloworld-knowledge-engine/tests/test_local_provider_configuration.py'
   workflow_dispatch:
 permissions:
   contents: read
@@ -23,14 +28,21 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.14'
-      - name: Discover and run model-free evidence origin tests
+      - name: Discover and run model-free local configuration contracts
         run: |
           python - <<'PY'
           import unittest
-          suite = unittest.defaultTestLoader.discover("tests", pattern="test_evidence_origin_validation.py")
-          count = suite.countTestCases()
-          assert count > 0, "Origin validation tests were not discovered"
-          print(f"Discovered {count} evidence origin tests", flush=True)
+          suite = unittest.TestSuite()
+          for name in (
+              "test_evidence_origin_validation.py",
+              "test_collaborative_read_only.py",
+              "test_local_provider_configuration.py",
+          ):
+              part = unittest.defaultTestLoader.discover("tests", pattern=name)
+              count = part.countTestCases()
+              assert count > 0, f"No tests discovered for {name}"
+              print(f"Discovered {count} tests for {name}", flush=True)
+              suite.addTests(part)
           result = unittest.TextTestRunner(verbosity=2).run(suite)
           raise SystemExit(0 if result.wasSuccessful() else 1)
           PY
