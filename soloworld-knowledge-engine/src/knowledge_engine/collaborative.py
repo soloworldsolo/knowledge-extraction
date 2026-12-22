@@ -1672,20 +1672,26 @@ class Workspace:
         return status
 
 
-def engine_discovery(evidence, model, model_url, *, page_limit=64, text_limit=2*1024*1024, timeout=120,
-                     numeric_fidelity=False, canonical_anchor_recovery=False, extraction_completeness=False,
-                     checkpoint_factory=None):
-    """Existing guarded revision/anchor handling, with reviewed startup runtime only."""
+def validate_discovery_endpoint(model, model_url):
+    """Validate the configured local model endpoint without creating or calling a provider."""
     from knowledge_engine.pipeline import validated_model_url
     model_url = validated_model_url(model_url)
     if not model_url.startswith(("http://127.0.0.1:", "http://[::1]:", "http://localhost:")):
         raise ValueError("Collaborative discovery requires an explicit local Ollama endpoint")
+    if not _safe_string(model, 256):
+        raise ValueError("Set an approved local model")
+    return model_url
+
+
+def engine_discovery(evidence, model, model_url, *, page_limit=64, text_limit=2*1024*1024, timeout=120,
+                     numeric_fidelity=False, canonical_anchor_recovery=False, extraction_completeness=False,
+                     checkpoint_factory=None):
+    """Existing guarded revision/anchor handling, with reviewed startup runtime only."""
+    model_url = validate_discovery_endpoint(model, model_url)
     if (type(page_limit) is not int or not 1 <= page_limit <= 128
             or type(text_limit) is not int or not 0 < text_limit <= 2*1024*1024
             or type(timeout) is not int or not 1 <= timeout <= 300):
         raise ValueError("Invalid collaborative discovery bounds")
-    if not _safe_string(model, 256):
-        raise ValueError("Set an approved local model")
     def discover(row, path):
         if checkpoint_factory is None:
             return discover_body(row,path,None)

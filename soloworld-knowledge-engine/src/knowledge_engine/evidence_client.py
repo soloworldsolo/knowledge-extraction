@@ -86,7 +86,7 @@ class EvidenceClient:
             raise EvidenceError("Invalid evidence origin") from exc
         _require(
             endpoint.scheme in {"http", "https"} and endpoint.hostname and port != 0
-            and endpoint.username is None and endpoint.password is None
+            and endpoint.username is None and endpoint.password is None and not endpoint.netloc.endswith(":")
             and endpoint.path in {"", "/"} and not endpoint.query and not endpoint.fragment
             and (endpoint.scheme == "https" or endpoint.hostname in {"127.0.0.1", "::1", "localhost"}),
             "Use an HTTPS or loopback HTTP evidence origin without credentials",

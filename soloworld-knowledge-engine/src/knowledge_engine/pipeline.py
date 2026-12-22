@@ -17,7 +17,8 @@ DEFAULT_MODEL_URL = None
 
 def validated_model_url(value: str) -> str:
     """Allow an explicitly configured HTTPS or loopback inference origin."""
-    if type(value) is not str or not value or any(ord(c) <= 32 or ord(c) == 127 for c in value):
+    if type(value) is not str or not value or any(
+            c.isspace() or ord(c) < 32 or 127 <= ord(c) <= 159 or c in "?#" for c in value):
         raise ValueError("Invalid model origin")
     try:
         url = urlsplit(value)
@@ -25,7 +26,7 @@ def validated_model_url(value: str) -> str:
     except ValueError as exc:
         raise ValueError("Invalid model origin") from exc
     if (url.scheme not in {"http", "https"} or not url.hostname or port == 0
-            or url.username is not None or url.password is not None
+            or url.username is not None or url.password is not None or url.netloc.endswith(":")
             or url.path not in {"", "/"} or url.query or url.fragment
             or (url.scheme == "http" and url.hostname not in {"127.0.0.1", "::1", "localhost"})):
         raise ValueError("Use an HTTPS or loopback HTTP model origin without credentials")

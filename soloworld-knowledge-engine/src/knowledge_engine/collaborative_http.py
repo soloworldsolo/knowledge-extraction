@@ -12,7 +12,7 @@ import threading
 from urllib.parse import parse_qs, urlsplit
 
 from knowledge_engine.collaborative import (
-    Workspace, WorkspaceError, engine_discovery,
+    Workspace, WorkspaceError, engine_discovery, validate_discovery_endpoint,
 )
 from knowledge_engine.collaborative_auth import IdentityUnavailable, IntrospectionVerifier, Principal
 from knowledge_engine.evidence_client import EvidenceClient, _reject_constant, _unique_keys
@@ -303,50 +303,96 @@ def create_server(address, workspace, verify_token, *, poll_interval=None, revie
     return Server()
 
 
+_ACTIVE_SWITCHES = (
+    "KE_GUARDED_EVIDENCE_ADMISSION",
+    "KE_RAG_ACTIVATION_RECONCILIATION",
+    "KE_NUMERIC_EVIDENCE_FIDELITY",
+    "KE_CANONICAL_ANCHOR_RECOVERY",
+    "KE_EXTRACTION_COMPLETENESS",
+    "KE_GUARDED_RECEIPT_LIFECYCLE",
+    "KE_REVIEW_WORKSPACE_CATALOGUE",
+    "KE_APPROVED_CANDIDATE_RECEIPTS",
+)
+
+
+def _configured_port(env):
+    raw_port = env["KE_COLLABORATIVE_PORT"]
+    if not re.fullmatch(r"[1-9][0-9]{3,4}", raw_port):
+        raise ValueError("Set an explicit nonprivileged collaborative port")
+    port = int(raw_port)
+    if not 1024 <= port <= 65535:
+        raise ValueError("Set an explicit nonprivileged collaborative port")
+    return port
+
+
+def _active_options(env):
+    """Validate operator switches and server configuration before opening a workspace."""
+    flags = {}
+    for name in _ACTIVE_SWITCHES:
+        value = env.get(name, "0")
+        if value not in ("0", "1"):
+            raise ValueError("Invalid collaborative feature configuration")
+        flags[name] = value == "1"
+    guarded = flags["KE_GUARDED_EVIDENCE_ADMISSION"]
+    reconcile = flags["KE_RAG_ACTIVATION_RECONCILIATION"]
+    if guarded and not reconcile:
+        raise ValueError("Guarded admission requires activation reconciliation")
+    port = _configured_port(env)
+    raw_interval = env.get("KE_POLL_SECONDS", "60")
+    if not re.fullmatch(r"[1-9][0-9]{1,3}", raw_interval):
+        raise ValueError("Polling interval must be 30–3600 seconds")
+    interval = int(raw_interval)
+    if not 30 <= interval <= 3600:
+        raise ValueError("Polling interval must be 30–3600 seconds")
+    workspace = env["KE_WORKSPACE"]
+    if not workspace or workspace != workspace.strip():
+        raise ValueError("Set an explicit private workspace")
+    lifecycle_key = env["KE_GUARDED_LIFECYCLE_API_KEY"] if flags["KE_GUARDED_RECEIPT_LIFECYCLE"] else None
+    if lifecycle_key is not None and (
+            not guarded or not _LIFECYCLE_KEY.fullmatch(lifecycle_key)
+            or lifecycle_key in {env["RAG_EVIDENCE_API_KEY"], env["KE_OIDC_CLIENT_SECRET"]}):
+        raise ValueError("Set a distinct receipt lifecycle key")
+    return flags, port, interval, Path(workspace), lifecycle_key
+
+
 def main():
     """Explicit startup configuration; no public listener or implicit endpoints."""
     env = os.environ
     try:
-        guarded_admission = env.get("KE_GUARDED_EVIDENCE_ADMISSION") == "1"
+        flags, port, interval, workspace_path, lifecycle_key = _active_options(env)
+        guarded_admission = flags["KE_GUARDED_EVIDENCE_ADMISSION"]
+        model, model_url = env["KE_LOCAL_MODEL"], env["KE_LOCAL_MODEL_URL"]
+        validate_discovery_endpoint(model, model_url)
         checkpoints = configuration(env, guarded_admission)
         resolution = resolution_configuration(env, guarded_admission)
-        if checkpoints is not None and env.get("KE_RAG_ACTIVATION_RECONCILIATION") != "1":
+        if checkpoints is not None and not flags["KE_RAG_ACTIVATION_RECONCILIATION"]:
             raise ValueError("Experimental extraction requires guarded reconciliation")
         metrics = AuthorityMetrics() if checkpoints is not None else None
-        case_gate = case_configuration(env, checkpoints, metrics)
         evidence = (MeasuredEvidenceClient(env["RAG_EVIDENCE_ORIGIN"], env["RAG_EVIDENCE_API_KEY"], metrics=metrics)
                     if metrics is not None else EvidenceClient(env["RAG_EVIDENCE_ORIGIN"], env["RAG_EVIDENCE_API_KEY"]))
         human_client = env["KE_OIDC_HUMAN_CLIENT_ID"] if guarded_admission else env.get("KE_OIDC_HUMAN_CLIENT_ID")
         verify = IntrospectionVerifier(env["KE_OIDC_INTROSPECTION_URL"], env["KE_OIDC_ISSUER"],
             env["KE_OIDC_AUDIENCE"], env["KE_OIDC_CLIENT_ID"], env["KE_OIDC_CLIENT_SECRET"],
             human_client_id=human_client)
+        case_gate = case_configuration(env, checkpoints, metrics)
         extended = ({"checkpoint_factory": checkpoint_factory(checkpoints, env, lambda: workspace, case_gate=case_gate)}
                     if checkpoints is not None else {})
-        workspace = Workspace(Path(env["KE_WORKSPACE"]), evidence,
-            engine_discovery(evidence,env["KE_LOCAL_MODEL"],env["KE_LOCAL_MODEL_URL"],
-                             numeric_fidelity=env.get("KE_NUMERIC_EVIDENCE_FIDELITY") == "1",
-                             canonical_anchor_recovery=env.get("KE_CANONICAL_ANCHOR_RECOVERY") == "1",
-                             extraction_completeness=env.get("KE_EXTRACTION_COMPLETENESS") == "1", **extended),
-            activation_reconciliation=env.get("KE_RAG_ACTIVATION_RECONCILIATION") == "1",
+        workspace = Workspace(workspace_path, evidence,
+            engine_discovery(evidence, model, model_url,
+                             numeric_fidelity=flags["KE_NUMERIC_EVIDENCE_FIDELITY"],
+                             canonical_anchor_recovery=flags["KE_CANONICAL_ANCHOR_RECOVERY"],
+                             extraction_completeness=flags["KE_EXTRACTION_COMPLETENESS"], **extended),
+            activation_reconciliation=flags["KE_RAG_ACTIVATION_RECONCILIATION"],
             guarded_admission=guarded_admission, reviewer_issuer=env["KE_OIDC_ISSUER"],
             **({"occurrence_compatibility": True} if checkpoints is not None else {}),
             **({"case_gate": case_gate} if case_gate is not None else {}),
             **({"evidence_resolution": resolution} if resolution is not None else {}))
-        port = int(env["KE_COLLABORATIVE_PORT"])
-        if not 1024 <= port <= 65535:
-            raise ValueError("Set an explicit nonprivileged collaborative port")
-        interval = int(env.get("KE_POLL_SECONDS", "60"))
-        lifecycle_key = env["KE_GUARDED_LIFECYCLE_API_KEY"] if env.get("KE_GUARDED_RECEIPT_LIFECYCLE") == "1" else None
-        if lifecycle_key is not None and (
-                not guarded_admission or not _LIFECYCLE_KEY.fullmatch(lifecycle_key)
-                or lifecycle_key in {env["RAG_EVIDENCE_API_KEY"],env["KE_OIDC_CLIENT_SECRET"]}):
-            raise ValueError("Set a distinct receipt lifecycle key")
     except (KeyError, ValueError, OSError):
         raise SystemExit("Incomplete or invalid private Knowledge Extraction configuration") from None
     try:
         with create_server(("127.0.0.1",port),workspace,verify,poll_interval=interval,
-                           review_catalogue=env.get("KE_REVIEW_WORKSPACE_CATALOGUE") == "1",
-                           approved_receipts=env.get("KE_APPROVED_CANDIDATE_RECEIPTS") == "1",
+                           review_catalogue=flags["KE_REVIEW_WORKSPACE_CATALOGUE"],
+                           approved_receipts=flags["KE_APPROVED_CANDIDATE_RECEIPTS"],
                            lifecycle_key=lifecycle_key) as server:
             try:
                 server.serve_forever()
@@ -361,12 +407,7 @@ def main_read_only():
     """Explicit local readiness behind the existing HTTPS relay; no workspace access."""
     env = os.environ
     try:
-        raw_port = env["KE_COLLABORATIVE_PORT"]
-        if not re.fullmatch(r"[1-9][0-9]{3,4}", raw_port):
-            raise ValueError("Set an explicit nonprivileged collaborative port")
-        port = int(raw_port)
-        if not 1024 <= port <= 65535:
-            raise ValueError("Set an explicit nonprivileged collaborative port")
+        port = _configured_port(env)
     except (KeyError, ValueError, OSError):
         raise SystemExit("Incomplete or invalid private Knowledge Extraction configuration") from None
     with create_server(("127.0.0.1",port),None,None,read_only=True) as server:
