@@ -59,10 +59,13 @@ def _receipt_version(query):
 
 
 def create_server(address, workspace, verify_token, *, poll_interval=None, review_catalogue=False,
-                  approved_receipts=False, lifecycle_key=None):
+                  approved_receipts=False, lifecycle_key=None, read_only=False):
     """Bind loopback; poll_interval=None leaves scheduling to explicit poll_once."""
     if address[0] != "127.0.0.1":
         raise ValueError("Bind collaborative API only to 127.0.0.1")
+    if type(read_only) is not bool or (read_only and (workspace is not None or poll_interval is not None
+            or review_catalogue or approved_receipts or lifecycle_key is not None)):
+        raise ValueError("Read-only startup cannot enable workspace or polling")
     if lifecycle_key is not None and (
             not workspace._guarded_admission or type(lifecycle_key) is not str
             or not _LIFECYCLE_KEY.fullmatch(lifecycle_key)):
@@ -141,6 +144,12 @@ def create_server(address, workspace, verify_token, *, poll_interval=None, revie
             return operation(subject,*args)
 
         def _dispatch(self, method):
+            if read_only:
+                if method == "GET" and self.path == "/health":
+                    self._send(200, {"status":"ok","mode":"read-only"})
+                else:
+                    self._send(404, {"error":"Route not found"})
+                return
             try:
                 bound = 2048 if review_catalogue is True and self.path.startswith("/v1/workspace/") else 1024
                 if len(self.path) > bound:
@@ -346,4 +355,26 @@ def main():
     finally:
         if metrics is not None:
             write_metrics(checkpoints, metrics)
+    return 0
+
+def main_read_only():
+    """Explicit local readiness behind the existing HTTPS relay; no workspace access."""
+    env = os.environ
+    try:
+        raw_port = env["KE_COLLABORATIVE_PORT"]
+        if not re.fullmatch(r"[1-9][0-9]{3,4}", raw_port):
+            raise ValueError("Set an explicit nonprivileged collaborative port")
+        port = int(raw_port)
+        if not 1024 <= port <= 65535:
+            raise ValueError("Set an explicit nonprivileged collaborative port")
+        verify = IntrospectionVerifier(env["KE_OIDC_INTROSPECTION_URL"], env["KE_OIDC_ISSUER"],
+            env["KE_OIDC_AUDIENCE"], env["KE_OIDC_CLIENT_ID"], env["KE_OIDC_CLIENT_SECRET"],
+            human_client_id=env["KE_OIDC_HUMAN_CLIENT_ID"])
+    except (KeyError, ValueError, OSError):
+        raise SystemExit("Incomplete or invalid private Knowledge Extraction configuration") from None
+    with create_server(("127.0.0.1",port),None,verify,read_only=True) as server:
+        try:
+            server.serve_forever()
+        except KeyboardInterrupt:
+            pass
     return 0
