@@ -157,10 +157,10 @@ def test_main_dispatch_configuration(monkeypatch, disposable, enabled):
            "KE_GUARDED_EVIDENCE_ADMISSION":"1","KE_RAG_ACTIVATION_RECONCILIATION":"1",
            "KE_LOCAL_MODEL":"gemma4:e2b","KE_LOCAL_MODEL_URL":"http://127.0.0.1:9",
            "RAG_EVIDENCE_ORIGIN":"http://127.0.0.1:9","RAG_EVIDENCE_API_KEY":"fixture-evidence",
-           "KE_OIDC_HUMAN_CLIENT_ID":"fixture-human","KE_OIDC_CLIENT_ID":"fixture-oidc",
+           "KE_OIDC_HUMAN_CLIENT_ID":"fixture-human","KE_OIDC_CLIENT_ID":"fixture",
            "KE_OIDC_AUDIENCE":"fixture","KE_OIDC_CLIENT_SECRET":"fixture-oidc-secret",
-           "KE_OIDC_ISSUER":"https://fixture.invalid",
-           "KE_OIDC_INTROSPECTION_URL":"https://fixture.invalid/introspect","KE_COLLABORATIVE_PORT":"12345"}
+           "KE_OIDC_ISSUER":"https://fixture.invalid/realms/test",
+           "KE_OIDC_INTROSPECTION_URL":"https://fixture.invalid/realms/test/protocol/openid-connect/token/introspect","KE_COLLABORATIVE_PORT":"12345"}
     if enabled:
         env["KE_EXPERIMENTAL_DURABLE_EXTRACTION"] = "1"
     calls = []
