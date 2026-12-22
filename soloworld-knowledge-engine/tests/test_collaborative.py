@@ -161,7 +161,8 @@ def test_discovery_failure_not_replayed_and_next_revision_eligible(example):
 
 def test_engine_rechecks_scheduled_snapshot_before_writing(tmp_path):
     class Wrong:
-        def read(self,d,r):
+        def read(self,d,r,*,max_pages):
+            assert max_pages == 64
             return dict(REV,snapshot_sha256="1"*64), []
     discover=engine_discovery(Wrong(),"fixture-model","http://127.0.0.1:19491")
     target=tmp_path/"result"

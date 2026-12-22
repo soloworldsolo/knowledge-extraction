@@ -119,7 +119,8 @@ def test_worker_witness_cannot_seed_relationship_or_bypass_review(tmp_path, flag
     class Evidence:
         def documents(self):
             return {"documents": [identity]}
-        def read(self, *args):
+        def read(self, *args, max_pages):
+            assert max_pages == 64
             return identity, [page]
 
     evidence = Evidence()

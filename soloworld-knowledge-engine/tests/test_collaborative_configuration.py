@@ -84,6 +84,12 @@ class ActiveConfigurationTests(TestCase):
         self.refused({**{key: value for key, value in ENV.items() if key != "KE_OIDC_HUMAN_CLIENT_ID"},
                       "KE_GUARDED_EVIDENCE_ADMISSION": "1", "KE_RAG_ACTIVATION_RECONCILIATION": "1"})
 
+    def test_invalid_model_names_rejected_before_workspace_or_clients(self):
+        for bad in ("bad model", "remote@provider", "http://remote.invalid/model",
+                    "literal%20model", "model#fragment", "model?flag", "model\\path", "மாதிரி"):
+            with self.subTest(model=bad):
+                self.refused({**ENV, "KE_LOCAL_MODEL": bad}, before_clients=True)
+
     def test_invalid_model_evidence_and_oidc_endpoints_never_observe_authority(self):
         for name, bad_values in {
             "KE_LOCAL_MODEL": ("", " ", "\n"),
@@ -105,6 +111,27 @@ class ActiveConfigurationTests(TestCase):
             for bad in bad_values:
                 with self.subTest(name=name, value=bad):
                     self.refused({**ENV, name: bad})
+
+    def test_collaborative_page_limit_reaches_evidence_reader_before_model_or_local_output(self):
+        from tempfile import TemporaryDirectory
+        from knowledge_engine.collaborative import engine_discovery
+        from knowledge_engine.evidence_client import EvidenceError
+        calls = []
+
+        class Evidence:
+            def read(self, document, revision, *, max_pages):
+                calls.append((document, revision, max_pages))
+                raise EvidenceError("Evidence revision exceeds page limit")
+
+        row = {"document_id": "a" * 64, "revision_id": "b" * 64}
+        discover = engine_discovery(Evidence(), "fixture-only", "http://127.0.0.1:9", page_limit=64)
+        with TemporaryDirectory() as scratch:
+            path = Path(scratch) / "not-created"
+            with patch("knowledge_engine.collaborative.run_pass_a", unexpected), \
+                    self.assertRaisesRegex(EvidenceError, "exceeds page limit"):
+                discover(row, path)
+            self.assertFalse(path.exists())
+        self.assertEqual(calls, [(row["document_id"], row["revision_id"], 64)])
 
     def run_synthetic(self, settings, expected_enabled):
         calls = []

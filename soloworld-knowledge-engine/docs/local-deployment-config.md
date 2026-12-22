@@ -19,7 +19,7 @@ is served, as `{"status":"ok","mode":"read-only"}`; workspace reads,
 writes, inference, lifecycle, and polling are not available in this mode.
 Health confirms transport readiness, not a successful OIDC sign-in.
 No provider or evidence client is initialized and no workspace is opened.
-Ordinary collaborative startup is unchanged.
+Ordinary collaborative startup exposes the same exact `GET /health` route with `{"status":"ok","mode":"active","scope":"process-only"}`. This is process liveness only, not identity, authorized case, evidence, storage or model readiness; it does not perform authority or provider checks. The isolated gate-off readiness check still requires `mode=read-only`. No protected route is made public.
 
 ## Active configuration validation and custody
 
