@@ -38,6 +38,42 @@ class ReadOnlyStartupTests(TestCase):
                 self.assertFalse(runner.is_alive())
             self.assertIsNone(server._poll)
 
+    def test_active_health_is_process_only_and_never_authorizes_private_routes(self):
+        # Real HTTP boundary with no workspace/authority/provider side effects.
+        calls = []
+        def verify(token):
+            calls.append(token)
+            return None
+
+        with http.create_server(("127.0.0.1", 0), object(), verify) as server:
+            runner = threading.Thread(target=server.serve_forever, kwargs={"poll_interval": .01})
+            runner.start()
+            try:
+                connection = HTTPConnection("127.0.0.1", server.server_port, timeout=2)
+                try:
+                    connection.request("GET", "/health")
+                    response = connection.getresponse()
+                    self.assertEqual(response.status, 200)
+                    self.assertEqual(response.getheader("Cache-Control"), "no-store")
+                    self.assertEqual(json.loads(response.read()),
+                                     {"status":"ok","mode":"active","scope":"process-only"})
+                    self.assertEqual(calls, [])
+                    for method, path in (("GET", "/health?q=1"), ("POST", "/health"),
+                                         ("GET", "/v1/me"), ("GET", "/v1/workspace/revisions"),
+                                         ("POST", "/v1/admin/audit")):
+                        connection.request(method, path, headers={"Authorization": "Bearer synthetic"})
+                        response = connection.getresponse()
+                        self.assertEqual(response.status, 401)
+                        response.read()
+                    self.assertEqual(calls, ["synthetic"] * 5)
+                finally:
+                    connection.close()
+            finally:
+                server.shutdown()
+                runner.join(2)
+                self.assertFalse(runner.is_alive())
+            self.assertIsNone(server._poll)
+
     def test_actual_main_ignores_write_and_provider_configuration(self):
         calls=[]
         @contextmanager

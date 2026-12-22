@@ -84,6 +84,12 @@ class ActiveConfigurationTests(TestCase):
         self.refused({**{key: value for key, value in ENV.items() if key != "KE_OIDC_HUMAN_CLIENT_ID"},
                       "KE_GUARDED_EVIDENCE_ADMISSION": "1", "KE_RAG_ACTIVATION_RECONCILIATION": "1"})
 
+    def test_invalid_model_names_rejected_before_workspace_or_clients(self):
+        for bad in ("bad model", "remote@provider", "http://remote.invalid/model",
+                    "literal%20model", "model#fragment", "model?flag", "model\\path", "மாதிரி"):
+            with self.subTest(model=bad):
+                self.refused({**ENV, "KE_LOCAL_MODEL": bad}, before_clients=True)
+
     def test_invalid_model_evidence_and_oidc_endpoints_never_observe_authority(self):
         for name, bad_values in {
             "KE_LOCAL_MODEL": ("", " ", "\n"),

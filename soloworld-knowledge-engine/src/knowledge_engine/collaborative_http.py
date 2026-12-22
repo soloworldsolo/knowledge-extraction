@@ -150,6 +150,11 @@ def create_server(address, workspace, verify_token, *, poll_interval=None, revie
                 else:
                     self._send(404, {"error":"Route not found"})
                 return
+            # Active process liveness, not a case/evidence/model readiness claim.
+            # Do not contact identity authority, workspace or providers here.
+            if method == "GET" and self.path == "/health":
+                self._send(200, {"status":"ok","mode":"active","scope":"process-only"})
+                return
             try:
                 bound = 2048 if review_catalogue is True and self.path.startswith("/v1/workspace/") else 1024
                 if len(self.path) > bound:

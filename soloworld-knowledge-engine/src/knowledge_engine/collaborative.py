@@ -1674,12 +1674,11 @@ class Workspace:
 
 def validate_discovery_endpoint(model, model_url):
     """Validate the configured local model endpoint without creating or calling a provider."""
-    from knowledge_engine.pipeline import validated_model_url
+    from knowledge_engine.pipeline import validated_model_name, validated_model_url
+    validated_model_name(model)
     model_url = validated_model_url(model_url)
     if not model_url.startswith(("http://127.0.0.1:", "http://[::1]:", "http://localhost:")):
         raise ValueError("Collaborative discovery requires an explicit local Ollama endpoint")
-    if not _safe_string(model, 256):
-        raise ValueError("Set an approved local model")
     return model_url
 
 
