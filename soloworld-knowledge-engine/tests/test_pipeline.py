@@ -132,8 +132,8 @@ def test_partial_page_candidates_remain_semantically_unverified(monkeypatch,tmp_
             "text":"actor actor independent","extraction_status":"partial"}
     url = "http://127.0.0.1:19491"
     stats = []
-    a=pipeline.run_pass_a([page],tmp_path,model_url=url,stats=stats)
-    b=pipeline.run_pass_b([page],a,tmp_path,model_url=url,stats=stats)
+    a=pipeline.run_pass_a([page],tmp_path,"isolated",model_url=url,stats=stats)
+    b=pipeline.run_pass_b([page],a,tmp_path,"isolated",model_url=url,stats=stats)
     assert b == [] and mock_extract.call_count == 1
     assert [e["status"] for e in stats] == ["attempted","succeeded","no_eligible_anchor"]
     for candidates in (a,):
