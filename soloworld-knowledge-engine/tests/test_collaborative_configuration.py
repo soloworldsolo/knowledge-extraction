@@ -138,7 +138,21 @@ class ActiveConfigurationTests(TestCase):
         self.run_synthetic(ENV, False)
         self.run_synthetic({**ENV, **dict.fromkeys(SWITCHES, "0")}, False)
 
+    def test_guarded_introspection_rejects_unbound_endpoint_and_clients_before_clients(self):
+        base = {**ENV, "KE_GUARDED_EVIDENCE_ADMISSION": "1",
+                "KE_RAG_ACTIVATION_RECONCILIATION": "1",
+                "KE_OIDC_CLIENT_ID": ENV["KE_OIDC_AUDIENCE"]}
+        for change in (
+                {"KE_OIDC_INTROSPECTION_URL": "https://different.invalid/introspect"},
+                {"KE_OIDC_INTROSPECTION_URL": ENV["KE_OIDC_ISSUER"] + "/wrong"},
+                {"KE_OIDC_INTROSPECTION_URL": ENV["KE_OIDC_INTROSPECTION_URL"].replace("/fixture/", "/other/")},
+                {"KE_OIDC_CLIENT_ID": "wrong-resource"},
+                {"KE_OIDC_HUMAN_CLIENT_ID": ENV["KE_OIDC_AUDIENCE"]}):
+            with self.subTest(change=change):
+                self.refused({**base, **change}, before_clients=True)
+
     def test_valid_explicit_ones_preserve_guarded_settings(self):
         self.run_synthetic({**ENV, **dict.fromkeys(SWITCHES, "1"),
+                            "KE_OIDC_CLIENT_ID": ENV["KE_OIDC_AUDIENCE"],
                             "KE_GUARDED_LIFECYCLE_API_KEY": "life" * 8,
                             "KE_POLL_SECONDS": "30"}, True)

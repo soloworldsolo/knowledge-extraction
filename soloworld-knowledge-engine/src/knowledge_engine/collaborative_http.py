@@ -14,7 +14,9 @@ from urllib.parse import parse_qs, urlsplit
 from knowledge_engine.collaborative import (
     Workspace, WorkspaceError, engine_discovery, validate_discovery_endpoint,
 )
-from knowledge_engine.collaborative_auth import IdentityUnavailable, IntrospectionVerifier, Principal
+from knowledge_engine.collaborative_auth import (
+    IdentityUnavailable, IntrospectionVerifier, Principal, validate_guarded_introspection_endpoint,
+)
 from knowledge_engine.evidence_client import EvidenceClient, _reject_constant, _unique_keys
 from knowledge_engine.experimental_authority import configuration, checkpoint_factory, resolution_configuration
 from knowledge_engine.case_authority import AuthorityMetrics, MeasuredEvidenceClient, case_configuration, write_metrics
@@ -363,6 +365,10 @@ def main():
         guarded_admission = flags["KE_GUARDED_EVIDENCE_ADMISSION"]
         model, model_url = env["KE_LOCAL_MODEL"], env["KE_LOCAL_MODEL_URL"]
         validate_discovery_endpoint(model, model_url)
+        human_client = env["KE_OIDC_HUMAN_CLIENT_ID"] if guarded_admission else env.get("KE_OIDC_HUMAN_CLIENT_ID")
+        if guarded_admission:
+            validate_guarded_introspection_endpoint(env["KE_OIDC_INTROSPECTION_URL"], env["KE_OIDC_ISSUER"],
+                env["KE_OIDC_AUDIENCE"], env["KE_OIDC_CLIENT_ID"], human_client)
         checkpoints = configuration(env, guarded_admission)
         resolution = resolution_configuration(env, guarded_admission)
         if checkpoints is not None and not flags["KE_RAG_ACTIVATION_RECONCILIATION"]:
@@ -370,7 +376,6 @@ def main():
         metrics = AuthorityMetrics() if checkpoints is not None else None
         evidence = (MeasuredEvidenceClient(env["RAG_EVIDENCE_ORIGIN"], env["RAG_EVIDENCE_API_KEY"], metrics=metrics)
                     if metrics is not None else EvidenceClient(env["RAG_EVIDENCE_ORIGIN"], env["RAG_EVIDENCE_API_KEY"]))
-        human_client = env["KE_OIDC_HUMAN_CLIENT_ID"] if guarded_admission else env.get("KE_OIDC_HUMAN_CLIENT_ID")
         verify = IntrospectionVerifier(env["KE_OIDC_INTROSPECTION_URL"], env["KE_OIDC_ISSUER"],
             env["KE_OIDC_AUDIENCE"], env["KE_OIDC_CLIENT_ID"], env["KE_OIDC_CLIENT_SECRET"],
             human_client_id=human_client)

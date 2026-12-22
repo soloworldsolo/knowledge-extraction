@@ -42,6 +42,19 @@ def _validated_https_identity_url(value, *, require_path):
         raise ValueError("Configure an exact HTTPS OIDC URL")
 
 
+def validate_guarded_introspection_endpoint(url, issuer, audience, client_id, human_client_id):
+    """Bind guarded Keycloak introspection to the exact enrolled resource and realm."""
+    _validated_https_identity_url(url, require_path=True)
+    _validated_https_identity_url(issuer, require_path=True)
+    if (issuer.endswith("/") or any(c in issuer for c in "?#\\")
+            or url != issuer + "/protocol/openid-connect/token/introspect"
+            or any(type(value) is not str or not 0 < len(value) <= 256 or
+                   any(not 33 <= ord(c) <= 126 for c in value)
+                   for value in (audience, client_id, human_client_id))
+            or client_id != audience or client_id == human_client_id):
+        raise ValueError("Invalid guarded Keycloak introspection endpoint or client binding")
+
+
 class IntrospectionVerifier:
     def __init__(self, url, issuer, audience, client_id, client_secret, *, clock=time.time, human_client_id=None):
         _validated_https_identity_url(url, require_path=True)
