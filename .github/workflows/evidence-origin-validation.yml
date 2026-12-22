@@ -1,0 +1,36 @@
+name: Evidence origin validation
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/evidence-origin-validation.yml'
+      - 'soloworld-knowledge-engine/src/knowledge_engine/evidence_client.py'
+      - 'soloworld-knowledge-engine/tests/test_evidence_origin_validation.py'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  origin-validation:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    defaults:
+      run:
+        working-directory: soloworld-knowledge-engine
+    env:
+      PYTHONPATH: src
+      PYTHONDONTWRITEBYTECODE: '1'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.14'
+      - name: Discover and run model-free evidence origin tests
+        run: |
+          python - <<'PY'
+          import unittest
+          suite = unittest.defaultTestLoader.discover("tests", pattern="test_evidence_origin_validation.py")
+          count = suite.countTestCases()
+          assert count > 0, "Origin validation tests were not discovered"
+          print(f"Discovered {count} evidence origin tests", flush=True)
+          result = unittest.TextTestRunner(verbosity=2).run(suite)
+          raise SystemExit(0 if result.wasSuccessful() else 1)
+          PY
