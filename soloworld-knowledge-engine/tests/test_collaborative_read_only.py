@@ -9,18 +9,11 @@ from unittest.mock import patch
 
 from knowledge_engine import collaborative_http as http
 
-ENV={
-    "KE_COLLABORATIVE_PORT":"19487","KE_OIDC_INTROSPECTION_URL":"https://localhost/realm/introspect",
-    "KE_OIDC_ISSUER":"https://localhost/realm","KE_OIDC_AUDIENCE":"ke","KE_OIDC_HUMAN_CLIENT_ID":"web",
-    "KE_OIDC_CLIENT_ID":"test-introspection","KE_OIDC_CLIENT_SECRET":"synthetic",
-    "KE_POLL_SECONDS":"30","KE_GUARDED_RECEIPT_LIFECYCLE":"1",
-}
+ENV={"KE_COLLABORATIVE_PORT":"19487"}
 
 class ReadOnlyStartupTests(TestCase):
     def test_real_listener_only_exposes_exact_readiness(self):
-        def unexpected(*args,**kwargs):
-            raise AssertionError("readiness must not introspect a request")
-        with http.create_server(("127.0.0.1",0),None,unexpected,read_only=True) as server:
+        with http.create_server(("127.0.0.1",0),None,None,read_only=True) as server:
             runner=threading.Thread(target=server.serve_forever,kwargs={"poll_interval":.01})
             runner.start()
             try:
@@ -51,7 +44,7 @@ class ReadOnlyStartupTests(TestCase):
         def fake_server(address,workspace,verifier,**opts):
             self.assertEqual(address,("127.0.0.1",19487))
             self.assertIsNone(workspace)
-            self.assertIsInstance(verifier,http.IntrospectionVerifier)
+            self.assertIsNone(verifier)
             self.assertEqual(opts,{"read_only":True})
             class Server:
                 def serve_forever(self):
@@ -60,15 +53,13 @@ class ReadOnlyStartupTests(TestCase):
         def unexpected(*args,**kwargs):
             raise AssertionError("provider or workspace constructed")
         with patch.dict(os.environ,ENV,clear=True),patch.multiple(http,create_server=fake_server,
-                Workspace=unexpected,EvidenceClient=unexpected,engine_discovery=unexpected):
+                Workspace=unexpected,EvidenceClient=unexpected,engine_discovery=unexpected,IntrospectionVerifier=unexpected):
             self.assertEqual(http.main_read_only(),0)
         self.assertEqual(calls,["serve"])
 
-    def test_rejects_insecure_or_malformed_startup_before_bind(self):
-        for settings in ({"KE_COLLABORATIVE_PORT":"019487"},{"KE_COLLABORATIVE_PORT":"70000"},
-                         {"KE_OIDC_INTROSPECTION_URL":"http://localhost/introspect"},
-                         {"KE_OIDC_HUMAN_CLIENT_ID":""}):
-            with self.subTest(settings=settings),patch.dict(os.environ,ENV|settings,clear=True),patch.object(
+    def test_rejects_missing_or_malformed_port_before_bind(self):
+        for settings in ({},{"KE_COLLABORATIVE_PORT":"019487"},{"KE_COLLABORATIVE_PORT":"70000"}):
+            with self.subTest(settings=settings),patch.dict(os.environ,settings,clear=True),patch.object(
                     http,"create_server",side_effect=AssertionError("must not bind")):
                 with self.assertRaises(SystemExit):
                     http.main_read_only()
@@ -78,3 +69,5 @@ class ReadOnlyStartupTests(TestCase):
             http.create_server(("127.0.0.1",0),None,None,poll_interval=30,read_only=True)
         with self.assertRaises(ValueError):
             http.create_server(("127.0.0.1",0),object(),None,read_only=True)
+        with self.assertRaises(ValueError):
+            http.create_server(("127.0.0.1",0),None,object(),read_only=True)

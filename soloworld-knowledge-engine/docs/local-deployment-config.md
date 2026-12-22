@@ -10,9 +10,11 @@ The collaborative HTTP host is intentionally fixed to loopback for safety. Its p
 
 The existing application-first dev launcher can invoke
 `from knowledge_engine.collaborative_http import main_read_only; raise SystemExit(main_read_only())`
-with the scoped local OIDC configuration and explicit loopback port. It
-uses the existing authenticated server setup and expects the existing
-verified HTTPS relay outside the loopback server. Only exact `GET /health`
+with only an explicit `KE_COLLABORATIVE_PORT`. It needs neither OIDC
+credentials nor a model, workspace, or polling configuration. The existing
+verified external HTTPS relay continues to own TLS; this listener binds only
+loopback. Keep scoped OIDC configuration only for ordinary collaborative
+startup. Only exact `GET /health`
 is served, as `{"status":"ok","mode":"read-only"}`; workspace reads,
 writes, inference, lifecycle, and polling are not available in this mode.
 Health confirms transport readiness, not a successful OIDC sign-in.

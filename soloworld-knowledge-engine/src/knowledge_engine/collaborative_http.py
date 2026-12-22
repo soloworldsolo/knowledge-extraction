@@ -63,7 +63,7 @@ def create_server(address, workspace, verify_token, *, poll_interval=None, revie
     """Bind loopback; poll_interval=None leaves scheduling to explicit poll_once."""
     if address[0] != "127.0.0.1":
         raise ValueError("Bind collaborative API only to 127.0.0.1")
-    if type(read_only) is not bool or (read_only and (workspace is not None or poll_interval is not None
+    if type(read_only) is not bool or (read_only and (workspace is not None or verify_token is not None or poll_interval is not None
             or review_catalogue or approved_receipts or lifecycle_key is not None)):
         raise ValueError("Read-only startup cannot enable workspace or polling")
     if lifecycle_key is not None and (
@@ -367,12 +367,9 @@ def main_read_only():
         port = int(raw_port)
         if not 1024 <= port <= 65535:
             raise ValueError("Set an explicit nonprivileged collaborative port")
-        verify = IntrospectionVerifier(env["KE_OIDC_INTROSPECTION_URL"], env["KE_OIDC_ISSUER"],
-            env["KE_OIDC_AUDIENCE"], env["KE_OIDC_CLIENT_ID"], env["KE_OIDC_CLIENT_SECRET"],
-            human_client_id=env["KE_OIDC_HUMAN_CLIENT_ID"])
     except (KeyError, ValueError, OSError):
         raise SystemExit("Incomplete or invalid private Knowledge Extraction configuration") from None
-    with create_server(("127.0.0.1",port),None,verify,read_only=True) as server:
+    with create_server(("127.0.0.1",port),None,None,read_only=True) as server:
         try:
             server.serve_forever()
         except KeyboardInterrupt:
