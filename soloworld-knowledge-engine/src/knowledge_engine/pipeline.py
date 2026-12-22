@@ -26,7 +26,7 @@ def validated_model_url(value: str) -> str:
     except ValueError as exc:
         raise ValueError("Invalid model origin") from exc
     if (url.scheme not in {"http", "https"} or not url.hostname or port == 0
-            or url.username is not None or url.password is not None
+            or url.username is not None or url.password is not None or url.netloc.endswith(":")
             or url.path not in {"", "/"} or url.query or url.fragment
             or (url.scheme == "http" and url.hostname not in {"127.0.0.1", "::1", "localhost"})):
         raise ValueError("Use an HTTPS or loopback HTTP model origin without credentials")
