@@ -25,14 +25,29 @@ class IdentityUnavailable(ValueError):
     pass
 
 
+def _validated_https_identity_url(value, *, require_path):
+    """Reject malformed raw URLs before splitting can discard their characters."""
+    if type(value) is not str or not value or any(
+            c.isspace() or ord(c) < 32 or 127 <= ord(c) <= 159 or c in "?#" for c in value):
+        raise ValueError("Configure an exact HTTPS OIDC URL")
+    try:
+        target = urlsplit(value)
+        port = target.port
+    except ValueError:
+        raise ValueError("Configure an exact HTTPS OIDC URL") from None
+    if (target.scheme != "https" or not target.hostname
+            or target.username is not None or target.password is not None
+            or target.fragment or target.query or port == 0
+            or (require_path and not target.path)):
+        raise ValueError("Configure an exact HTTPS OIDC URL")
+
+
 class IntrospectionVerifier:
     def __init__(self, url, issuer, audience, client_id, client_secret, *, clock=time.time, human_client_id=None):
-        target = urlsplit(url)
-        if (target.scheme != "https" or not target.hostname
-                or target.username is not None or target.password is not None
-                or target.fragment or target.query or target.port == 0
-                or not target.path or any(not isinstance(x, str) or not x or x != x.strip()
-                                         for x in (issuer, audience, client_id, client_secret))
+        _validated_https_identity_url(url, require_path=True)
+        _validated_https_identity_url(issuer, require_path=False)
+        if (any(not isinstance(x, str) or not x or x != x.strip()
+                for x in (issuer, audience, client_id, client_secret))
                 or ":" in client_id):
             raise ValueError("Configure an exact HTTPS introspection URL and trusted OIDC identity")
         for value in (url, issuer, audience, client_id, client_secret):
