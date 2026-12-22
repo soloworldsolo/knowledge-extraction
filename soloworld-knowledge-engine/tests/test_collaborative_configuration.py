@@ -1,0 +1,143 @@
+"""Active startup must reject malformed deployment configuration before side effects."""
+from contextlib import contextmanager
+import os
+from pathlib import Path
+from unittest import TestCase
+from unittest.mock import patch
+
+from knowledge_engine import collaborative_http as http
+
+
+ENV = {
+    "KE_WORKSPACE": "/synthetic/private/workspace",
+    "KE_COLLABORATIVE_PORT": "19487",
+    "KE_LOCAL_MODEL": "fixture-only",
+    "KE_LOCAL_MODEL_URL": "http://127.0.0.1:9",
+    "RAG_EVIDENCE_ORIGIN": "https://127.0.0.1:19486",
+    "RAG_EVIDENCE_API_KEY": "synthetic-evidence",
+    "KE_OIDC_INTROSPECTION_URL": "https://127.0.0.1:19448/realms/fixture/protocol/openid-connect/token/introspect",
+    "KE_OIDC_ISSUER": "https://127.0.0.1:19448/realms/fixture",
+    "KE_OIDC_AUDIENCE": "fixture-audience",
+    "KE_OIDC_CLIENT_ID": "fixture-introspector",
+    "KE_OIDC_CLIENT_SECRET": "synthetic-secret",
+    "KE_OIDC_HUMAN_CLIENT_ID": "fixture-browser",
+}
+SWITCHES = (
+    "KE_GUARDED_EVIDENCE_ADMISSION",
+    "KE_RAG_ACTIVATION_RECONCILIATION",
+    "KE_NUMERIC_EVIDENCE_FIDELITY",
+    "KE_CANONICAL_ANCHOR_RECOVERY",
+    "KE_EXTRACTION_COMPLETENESS",
+    "KE_GUARDED_RECEIPT_LIFECYCLE",
+    "KE_REVIEW_WORKSPACE_CATALOGUE",
+    "KE_APPROVED_CANDIDATE_RECEIPTS",
+)
+
+
+def unexpected(*args, **kwargs):
+    raise AssertionError("Invalid config must not observe authority, touch workspace, start server or provider")
+
+
+class ActiveConfigurationTests(TestCase):
+    def refused(self, settings, *, before_clients=False):
+        guards = dict(Workspace=unexpected, case_configuration=unexpected, create_server=unexpected,
+                      engine_discovery=unexpected)
+        if before_clients:
+            guards.update(EvidenceClient=unexpected, MeasuredEvidenceClient=unexpected,
+                          IntrospectionVerifier=unexpected, configuration=unexpected)
+        with patch.dict(os.environ, settings, clear=True), patch.multiple(http, **guards):
+            with self.assertRaisesRegex(SystemExit, "Incomplete or invalid private Knowledge Extraction configuration"):
+                http.main()
+
+    def test_every_active_switch_rejects_malformed_values_before_clients(self):
+        for name in SWITCHES:
+            for bad in ("", "true", "false", "2", " 1", "0 ", "yes"):
+                with self.subTest(name=name, value=bad):
+                    self.refused({**ENV, name: bad}, before_clients=True)
+
+    def test_malformed_port_poll_and_workspace_before_clients(self):
+        for name, bad_values in {
+            "KE_COLLABORATIVE_PORT": ("", "0", "1023", "019487", "70000", " 19487", "+19487"),
+            "KE_POLL_SECONDS": ("", "29", "3601", "060", " 60", "+60", "60.0"),
+            "KE_WORKSPACE": ("", " "),
+        }.items():
+            for bad in bad_values:
+                with self.subTest(name=name, value=bad):
+                    self.refused({**ENV, name: bad}, before_clients=True)
+
+    def test_guard_and_lifecycle_constraints_reject_before_authority(self):
+        self.refused({**ENV, "KE_GUARDED_EVIDENCE_ADMISSION": "1"}, before_clients=True)
+        self.refused({**ENV, "KE_GUARDED_RECEIPT_LIFECYCLE": "1"}, before_clients=True)
+        base = {**ENV, "KE_GUARDED_EVIDENCE_ADMISSION": "1",
+                "KE_RAG_ACTIVATION_RECONCILIATION": "1", "KE_GUARDED_RECEIPT_LIFECYCLE": "1"}
+        for key in ("bad", "a" * 32, "b" * 32):
+            settings = {**base, "KE_GUARDED_LIFECYCLE_API_KEY": key,
+                        "RAG_EVIDENCE_API_KEY": "a" * 32, "KE_OIDC_CLIENT_SECRET": "b" * 32}
+            self.refused(settings, before_clients=True)
+
+    def test_missing_required_settings_never_open_workspace(self):
+        for name in ENV:
+            if name == "KE_OIDC_HUMAN_CLIENT_ID":
+                continue  # legacy unguarded mode retains optional human-client setting
+            with self.subTest(name=name):
+                self.refused({key: value for key, value in ENV.items() if key != name})
+        self.refused({**{key: value for key, value in ENV.items() if key != "KE_OIDC_HUMAN_CLIENT_ID"},
+                      "KE_GUARDED_EVIDENCE_ADMISSION": "1", "KE_RAG_ACTIVATION_RECONCILIATION": "1"})
+
+    def test_invalid_model_evidence_and_oidc_endpoints_never_observe_authority(self):
+        for name, bad_values in {
+            "KE_LOCAL_MODEL": ("", " ", "\n"),
+            "KE_LOCAL_MODEL_URL": ("", "http://remote.invalid:9", "http://127.0.0.1:0",
+                                   "http://127.0.0.1:9?", "http://127.0.0.1:9#", " https://127.0.0.1:9"),
+            "RAG_EVIDENCE_ORIGIN": ("http://remote.invalid:9", "https://127.0.0.1:0",
+                                    "https://127.0.0.1:19486?"),
+            "RAG_EVIDENCE_API_KEY": ("", "contains space"),
+            "KE_OIDC_INTROSPECTION_URL": ("http://127.0.0.1:19448/introspect",
+                                          ENV["KE_OIDC_INTROSPECTION_URL"] + "?",
+                                          " " + ENV["KE_OIDC_INTROSPECTION_URL"],
+                                          "https://127.0.0.1:0/introspect"),
+            "KE_OIDC_ISSUER": ("http://127.0.0.1:19448/realms/fixture",
+                               ENV["KE_OIDC_ISSUER"] + "#", " " + ENV["KE_OIDC_ISSUER"]),
+            "KE_OIDC_AUDIENCE": ("", " "),
+            "KE_OIDC_CLIENT_SECRET": ("", " "),
+        }.items():
+            for bad in bad_values:
+                with self.subTest(name=name, value=bad):
+                    self.refused({**ENV, name: bad})
+
+    def run_synthetic(self, settings, expected_enabled):
+        calls = []
+        @contextmanager
+        def capture(address, workspace, verify, **kwargs):
+            self.assertEqual(address, ("127.0.0.1", 19487))
+            self.assertEqual(verify._human_client_id, "fixture-browser")
+            self.assertEqual(kwargs, {
+                "poll_interval": 30 if expected_enabled else 60,
+                "review_catalogue": expected_enabled,
+                "approved_receipts": expected_enabled,
+                "lifecycle_key": "life" * 8 if expected_enabled else None,
+            })
+            class Server:
+                def serve_forever(self):
+                    calls.append("serve")
+            yield Server()
+        def workspace(path, evidence, discover, **kwargs):
+            self.assertEqual(path, Path(ENV["KE_WORKSPACE"]))
+            self.assertEqual(kwargs["guarded_admission"], expected_enabled)
+            self.assertEqual(kwargs["activation_reconciliation"], expected_enabled)
+            self.assertTrue(callable(discover))
+            calls.append("workspace")
+            return object()
+        with patch.dict(os.environ, settings, clear=True), patch.multiple(http,
+                Workspace=workspace, create_server=capture):
+            self.assertEqual(http.main(), 0)
+        self.assertEqual(calls, ["workspace", "serve"])
+
+    def test_absent_switches_and_explicit_zero_preserve_stock_defaults(self):
+        self.run_synthetic(ENV, False)
+        self.run_synthetic({**ENV, **dict.fromkeys(SWITCHES, "0")}, False)
+
+    def test_valid_explicit_ones_preserve_guarded_settings(self):
+        self.run_synthetic({**ENV, **dict.fromkeys(SWITCHES, "1"),
+                            "KE_GUARDED_LIFECYCLE_API_KEY": "life" * 8,
+                            "KE_POLL_SECONDS": "30"}, True)
