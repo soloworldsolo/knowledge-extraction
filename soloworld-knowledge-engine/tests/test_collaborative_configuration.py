@@ -87,17 +87,18 @@ class ActiveConfigurationTests(TestCase):
     def test_invalid_model_evidence_and_oidc_endpoints_never_observe_authority(self):
         for name, bad_values in {
             "KE_LOCAL_MODEL": ("", " ", "\n"),
-            "KE_LOCAL_MODEL_URL": ("", "http://remote.invalid:9", "http://127.0.0.1:0",
+            "KE_LOCAL_MODEL_URL": ("", "http://remote.invalid:9", "http://127.0.0.1:0", "http://127.0.0.1:",
                                    "http://127.0.0.1:9?", "http://127.0.0.1:9#", " https://127.0.0.1:9"),
-            "RAG_EVIDENCE_ORIGIN": ("http://remote.invalid:9", "https://127.0.0.1:0",
+            "RAG_EVIDENCE_ORIGIN": ("http://remote.invalid:9", "https://127.0.0.1:0", "https://127.0.0.1:",
                                     "https://127.0.0.1:19486?"),
             "RAG_EVIDENCE_API_KEY": ("", "contains space"),
             "KE_OIDC_INTROSPECTION_URL": ("http://127.0.0.1:19448/introspect",
                                           ENV["KE_OIDC_INTROSPECTION_URL"] + "?",
                                           " " + ENV["KE_OIDC_INTROSPECTION_URL"],
-                                          "https://127.0.0.1:0/introspect"),
+                                          "https://127.0.0.1:0/introspect", "https://127.0.0.1:/introspect"),
             "KE_OIDC_ISSUER": ("http://127.0.0.1:19448/realms/fixture",
-                               ENV["KE_OIDC_ISSUER"] + "#", " " + ENV["KE_OIDC_ISSUER"]),
+                               ENV["KE_OIDC_ISSUER"] + "#", " " + ENV["KE_OIDC_ISSUER"],
+                               "https://127.0.0.1:/realms/fixture"),
             "KE_OIDC_AUDIENCE": ("", " "),
             "KE_OIDC_CLIENT_SECRET": ("", " "),
         }.items():
