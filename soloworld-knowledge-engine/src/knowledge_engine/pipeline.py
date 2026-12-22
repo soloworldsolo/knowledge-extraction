@@ -15,6 +15,14 @@ from urllib.parse import urlsplit
 DEFAULT_MODEL_URL = None
 
 
+def validated_model_name(value: str) -> str:
+    """Require an explicit model identifier before initiating extraction."""
+    if type(value) is not str or not 1 <= len(value) <= 256 or any(
+            not 33 <= ord(char) <= 126 or char in '@%?#\\' for char in value) or '://' in value:
+        raise ValueError("Set a valid explicit local model identifier")
+    return value
+
+
 def validated_model_url(value: str) -> str:
     """Allow an explicitly configured HTTPS or loopback inference origin."""
     if type(value) is not str or not value or any(
@@ -231,15 +239,16 @@ def _record_attempt(stats, stage, page, status):
                       "extraction_status": page.get("extraction_status")})
 
 
-def run_pass_a(pages: list[dict], output_dir: Path, model: str = "qwen3.5:latest",
+def run_pass_a(pages: list[dict], output_dir: Path, model: str,
                smoke: bool = False, timeout: int = 300, *,
                model_url: str | None = DEFAULT_MODEL_URL, stats: list | None = None,
                completeness: bool = False, checkpoint=None) -> list[dict]:
+    model = validated_model_name(model)
+    model_url = validated_model_url(model_url)
     if checkpoint and completeness:
         raise ValueError("durable extraction does not support alternate completeness transport")
     if checkpoint:
         checkpoint.stage("INPUT_BOUND", pages)
-    model_url = validated_model_url(model_url)
     import langextract as lx
     from knowledge_engine.extraction_completeness import GOOD, blank_receipt, provider_request, run_page
 
@@ -382,9 +391,10 @@ def run_pass_a(pages: list[dict], output_dir: Path, model: str = "qwen3.5:latest
 
 
 def run_pass_b(pages: list[dict], candidates: list[dict], output_dir: Path,
-               model: str = "qwen3.5:latest", timeout: int = 300, *,
+               model: str, timeout: int = 300, *,
                model_url: str | None = DEFAULT_MODEL_URL, stats: list | None = None,
                checkpoint=None) -> list[dict]:
+    model = validated_model_name(model)
     model_url = validated_model_url(model_url)
     import langextract as lx
 
