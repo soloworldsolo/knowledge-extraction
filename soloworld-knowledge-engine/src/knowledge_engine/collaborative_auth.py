@@ -37,7 +37,7 @@ def _validated_https_identity_url(value, *, require_path):
         raise ValueError("Configure an exact HTTPS OIDC URL") from None
     if (target.scheme != "https" or not target.hostname
             or target.username is not None or target.password is not None
-            or target.fragment or target.query or port == 0
+            or target.fragment or target.query or port == 0 or target.netloc.endswith(":")
             or (require_path and not target.path)):
         raise ValueError("Configure an exact HTTPS OIDC URL")
 
