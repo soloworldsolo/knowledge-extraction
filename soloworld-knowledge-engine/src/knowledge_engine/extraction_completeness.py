@@ -20,16 +20,12 @@ def provider_request(model_id, model_url, timeout, examples):
     def request(prompt):
         nonlocal provider
         if provider is None:
-            from langextract import factory
-            candidate = factory.create_model(
-                config=factory.ModelConfig(model_id=model_id, provider_kwargs={
-                    "model_url": model_url, "base_url": model_url, "max_workers": 1,
-                    "timeout": timeout, "num_ctx": 2048, "think": False, "temperature": 0.0,
-                }),
-                examples=examples, use_schema_constraints=True,
-            )
-            from langextract.providers.ollama import OllamaLanguageModel
-            if not isinstance(candidate, OllamaLanguageModel) or candidate.requires_fence_output:
+            from knowledge_engine.ollama_transport import create_scoped_ollama
+            candidate = create_scoped_ollama(model_id, model_url, params={
+                "max_workers": 1, "timeout": timeout, "num_ctx": 2048,
+                "think": False, "temperature": 0.0,
+            }, examples=examples)
+            if candidate.requires_fence_output:
                 raise ValueError("Unsupported completeness provider")
             provider = candidate
         outputs = list(provider.infer(batch_prompts=[prompt]))

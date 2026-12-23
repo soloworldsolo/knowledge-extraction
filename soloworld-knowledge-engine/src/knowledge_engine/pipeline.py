@@ -11,6 +11,7 @@ import stat
 from urllib.parse import urlsplit
 
 from knowledge_engine.evidence_client import _has_exact_authority
+from knowledge_engine.ollama_transport import extract_scoped
 
 
 
@@ -295,7 +296,7 @@ def run_pass_a(pages: list[dict], output_dir: Path, model: str,
                     if failed:
                         failure = "Incomplete Pass A source scope"
                 else:
-                    extract = lx.extract if checkpoint is None else lambda **kw: checkpoint.extract(lx, ["A", page["page_number"]], **kw)
+                    extract = (lambda **kw: extract_scoped(lx, **kw)) if checkpoint is None else lambda **kw: checkpoint.extract(lx, ["A", page["page_number"]], **kw)
                     result = extract(
                         text_or_documents=page["text"],
                         prompt_description=DISCOVERY_PROMPT,
@@ -445,7 +446,7 @@ def run_pass_b(pages: list[dict], candidates: list[dict], output_dir: Path,
         started = time.monotonic()
         initial_count = len(relationship_candidates)
         try:
-            extract = lx.extract if checkpoint is None else lambda **kw: checkpoint.extract(lx, ["B", page["page_number"]], **kw)
+            extract = (lambda **kw: extract_scoped(lx, **kw)) if checkpoint is None else lambda **kw: checkpoint.extract(lx, ["B", page["page_number"]], **kw)
             result = extract(
                 text_or_documents=f"{page['text']}\n\nDiscovered statements:\n{context}",
                 prompt_description=RELATION_PROMPT,

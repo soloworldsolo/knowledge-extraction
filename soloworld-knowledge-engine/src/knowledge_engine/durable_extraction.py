@@ -154,18 +154,13 @@ class DurableExtraction:
         # Instantiate per invocation: never swap global provider transport.
         if version("langextract") != "1.7.2":
             raise DurableHold("unsupported provider contract")
-        from langextract import factory
-        from langextract.providers.ollama import OllamaLanguageModel
+        from knowledge_engine.ollama_transport import create_scoped_ollama
         params = dict(kwargs.pop("language_model_params"))
         params["temperature"] = kwargs.pop("temperature")
         params["max_workers"] = kwargs["max_workers"]
-        params["base_url"] = params["model_url"] = kwargs.pop("model_url")
-        model = factory.create_model(
-            config=factory.ModelConfig(model_id=kwargs.pop("model_id"), provider_kwargs=params),
-            examples=kwargs["examples"], use_schema_constraints=True)
-        if type(model) is not OllamaLanguageModel:
-            raise DurableHold("unsupported provider")
         self.require_stage("INPUT_BOUND" if scope[0]=="A" else f"B_INPUT_PLAN/{scope[1]}")
+        model = create_scoped_ollama(kwargs.pop("model_id"), kwargs.pop("model_url"),
+                                     params=params, examples=kwargs["examples"])
         model._requests = _Transport(self, scope, model._requests)
         kwargs["model"] = model
         # Factory already performed stock example-driven schema setup.

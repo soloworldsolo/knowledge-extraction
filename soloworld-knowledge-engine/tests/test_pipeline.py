@@ -76,6 +76,7 @@ def test_both_langextract_passes_send_explicit_model_url(tmp_path, monkeypatch):
 
     extract = Mock(return_value=SimpleNamespace(extractions=[]))
     monkeypatch.setitem(sys.modules, "langextract", SimpleNamespace(extract=extract))
+    monkeypatch.setattr(pipeline, "extract_scoped", lambda lx, **kwargs: lx.extract(**kwargs))
     monkeypatch.setattr(pipeline, "synthetic_examples", list)
     pages = [{"page_number": 1, "extraction_status": "extracted_unverified", "text":"Evidence",
               "revision_id":"b"*64, "document_id":"a"*64, "text_sha256":"c"*64}]
@@ -127,6 +128,7 @@ def test_partial_page_candidates_remain_semantically_unverified(monkeypatch,tmp_
             for q in ("actor", "independent", "")]
     mock_extract = Mock(return_value=SimpleNamespace(extractions=rows))
     monkeypatch.setitem(sys.modules, "langextract", SimpleNamespace(extract=mock_extract))
+    monkeypatch.setattr(pipeline, "extract_scoped", lambda lx, **kwargs: lx.extract(**kwargs))
     monkeypatch.setattr(pipeline, "synthetic_examples", list)
     page = {"document_id":"a"*64,"revision_id":"b"*64,"text_sha256":"c"*64,"page_number":4,
             "text":"actor actor independent","extraction_status":"partial"}
