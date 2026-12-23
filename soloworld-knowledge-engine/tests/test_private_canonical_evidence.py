@@ -26,7 +26,7 @@ def fixture(texts=("Aéதமிழ்", "Page two")):
         "documentId": "bbbbbbbb-bbbb-4bbb-bbbb-bbbbbbbbbbbb",
         "indexJobId": "1"*64, "sourceSha256": "2"*64, "nativePacketSha256": "3"*64,
         "snapshotSha256": snapshot, "routeGeneration": "cccccccc-cccc-4ccc-cccc-cccccccccccc",
-        "pointCount": 2, "pointSetSha256": "4"*64, "selectionSha256": "5"*64, "receiptSha256": "6"*64,
+        "pointCount": len(pages), "pointSetSha256": "4"*64, "selectionSha256": "5"*64, "receiptSha256": "6"*64,
     }
     packet = {k: manifest[k] for k in ("caseId", "documentId", "indexJobId", "sourceSha256",
                                        "nativePacketSha256", "snapshotSha256")}
@@ -92,6 +92,24 @@ class CanonicalProjectionTests(TestCase):
         for texts in (["A"] * 33, ["é" * (32768 + 1)], ["é" * (1024*1024 + 1)]):
             with self.subTest(count=len(texts)), self.assertRaises(EvidenceError):
                 self.verify(*fixture(texts))
+
+    def test_point_count_cannot_be_smaller_than_complete_nonempty_page_roster(self):
+        packet, pub = fixture([f"Physical page {i}" for i in range(1, 18)])
+        for count in (16, 17, 129, 512):
+            descriptor = {**pub, "pointCount": count}
+            wire = dict(publication_before=self.wire(descriptor), packet=self.wire(packet),
+                        publication_after=self.wire(descriptor))
+            if count < 17:
+                with self.assertRaisesRegex(EvidenceError, "Canonical private evidence withheld"):
+                    self.verify(packet, descriptor)
+                with self.assertRaisesRegex(EvidenceError, "Canonical private evidence withheld"):
+                    verify_canonical_wire(**wire)
+            else:
+                typed = self.verify(packet, descriptor)
+                self.assertEqual(len(typed.pages), 17)
+                self.assertEqual(typed.point_count, count)
+                self.assertEqual(verify_canonical_wire(**wire), typed)
+                self.assertFalse(hasattr(typed, "generation_authorized"))
 
     def test_exact_shared_page_and_total_bounds(self):
         packet, manifest = fixture(["é" * 32768] * 32)

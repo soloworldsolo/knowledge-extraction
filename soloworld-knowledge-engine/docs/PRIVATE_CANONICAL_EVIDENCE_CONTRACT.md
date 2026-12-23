@@ -61,3 +61,18 @@ Remaining implementation dependency:
 
 No new endpoint, grant, ledger, account, model call or production activation is
 included here. Keep KE health-only startup until producer and job scope are verified.
+
+### Necessary publication cardinality relation
+
+The protected canonical page-anchored chunker emits at least one segment for
+every nonempty physical page. Consequently an independently observed complete
+publication descriptor cannot have `pointCount < len(pages)` for a verified
+nonempty page roster. The consumer now rejects that internally inconsistent
+projection even if its before/after metadata and page snapshot digests match.
+More than one point per page is valid and expected; do not require equality
+or fix the count to 17. Keep the existing 512 wire descriptor ceiling and
+32-page/65,536-byte-per-page/2MiB whole text bounds. This does not change
+native execution limits, independently prove materialized point identity,
+or authorize evidence admission, storage verification, extraction or release.
+The exact typed KE-purpose workload/database/observer mapping and independent
+eligibility source remain HOLD; no route or grant is implemented.

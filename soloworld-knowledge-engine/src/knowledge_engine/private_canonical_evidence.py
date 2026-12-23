@@ -133,6 +133,10 @@ def verify_projection(packet, *, publication_before, publication_after):
               for k in _PACKET - {"pages"}))
     pages = packet["pages"]
     _need(type(pages) is list and 1 <= len(pages) <= _MAX_PAGES)
+    # Protected page-anchored chunking emits at least one point per nonempty
+    # physical page. Multiple chunks per page are expected; never assume equality.
+    # This is a necessary integrity relation, not proof of material or admission.
+    _need(publication_before["pointCount"] >= len(pages))
     verified = []
     seen = set()
     total = 0
