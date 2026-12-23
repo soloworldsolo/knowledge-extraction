@@ -62,11 +62,25 @@ class ActiveConfigurationTests(TestCase):
         for name, bad_values in {
             "KE_COLLABORATIVE_PORT": ("", "0", "1023", "019487", "70000", " 19487", "+19487"),
             "KE_POLL_SECONDS": ("", "29", "3601", "060", " 60", "+60", "60.0"),
-            "KE_WORKSPACE": ("", " "),
+            "KE_WORKSPACE": ("", " ", "relative/workspace", "/synthetic/../workspace",
+                             "/synthetic//workspace", "/synthetic/workspace/",
+                             "/synthetic/work\nspace", "/synthetic/work\x7fspace"),
         }.items():
             for bad in bad_values:
                 with self.subTest(name=name, value=bad):
                     self.refused({**ENV, name: bad}, before_clients=True)
+
+    def test_noncanonical_workspace_symlink_refused_before_clients(self):
+        from tempfile import TemporaryDirectory
+        with TemporaryDirectory() as directory:
+            root = Path(directory).resolve()
+            source = root / "real"
+            source.mkdir()
+            link = root / "linked"
+            link.symlink_to(source, target_is_directory=True)
+            for workspace in (link, link / "workspace"):
+                with self.subTest(workspace=workspace):
+                    self.refused({**ENV, "KE_WORKSPACE": str(workspace)}, before_clients=True)
 
     def test_guard_and_lifecycle_constraints_reject_before_authority(self):
         self.refused({**ENV, "KE_GUARDED_EVIDENCE_ADMISSION": "1"}, before_clients=True)
@@ -244,3 +258,31 @@ class ActiveIdentityClaimTests(TestCase):
         result.headers["Content-Type"] = "application/json"
         with patch.object(verifier._opener, "open", return_value=result):
             self.assertIsNone(verifier("synthetic-token"))
+
+class PrivateCaseOriginConfigurationTests(TestCase):
+    def test_raw_private_case_authority_origin_denied_before_transport(self):
+        from knowledge_engine.case_authority import CaseAuthorityGate, SOURCE
+        import hashlib
+        binding = {**{key: hashlib.sha256(key.encode()).hexdigest() for key in SOURCE},
+                   "case_id": "aaaaaaaa-aaaa-4aaa-aaaa-aaaaaaaaaaaa",
+                   "actor_id": "bbbbbbbb-bbbb-4bbb-bbbb-bbbbbbbbbbbb",
+                   "identity_epoch": "cccccccc-cccc-4ccc-cccc-cccccccccccc",
+                   "recovery_generation": "dddddddd-dddd-4ddd-dddd-dddddddddddd",
+                   "issuer": ENV["KE_OIDC_ISSUER"],
+                   "subject_sha256": "a" * 64,
+                   "enrollment_revision": 1,
+                   "roster_generation_sha256": "e" * 64,
+                   "extraction_config_sha256": "f" * 64}
+        invalid = (
+            " https://127.0.0.1:8443", "https://127.0.0.1:8443\n",
+            "https://127.0.0.1:8443?", "https://127.0.0.1:8443/#",
+            "https://127.0.0.1:8443/\\", "https://127.0.0.1:8443/\x85",
+            "https://127.0.0.1:", "https://remote.invalid:8443",
+            "http://127.0.0.1:8443", "https://127.0.0.1:0",
+        )
+        for origin in invalid:
+            with self.subTest(origin=origin), patch(
+                    "knowledge_engine.case_authority.build_opener", unexpected):
+                with self.assertRaises(ValueError):
+                    CaseAuthorityGate(binding, binding["issuer"], "f" * 64, origin,
+                                      "k" * 32, "j" * 32, object())

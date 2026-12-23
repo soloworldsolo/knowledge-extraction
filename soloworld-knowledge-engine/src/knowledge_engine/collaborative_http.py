@@ -352,14 +352,22 @@ def _active_options(env):
     if not 30 <= interval <= 3600:
         raise ValueError("Polling interval must be 30–3600 seconds")
     workspace = env["KE_WORKSPACE"]
-    if not workspace or workspace != workspace.strip():
-        raise ValueError("Set an explicit private workspace")
+    if (type(workspace) is not str or not workspace or workspace != workspace.strip()
+            or any(ord(c) < 32 or 127 <= ord(c) <= 159 for c in workspace)):
+        raise ValueError("Set an explicit canonical private workspace")
+    workspace_path = Path(workspace)
+    try:
+        if (not workspace_path.is_absolute() or str(workspace_path) != workspace
+                or workspace_path.resolve(strict=False) != workspace_path):
+            raise ValueError("Set an explicit canonical private workspace")
+    except (OSError, RuntimeError):
+        raise ValueError("Set an explicit canonical private workspace") from None
     lifecycle_key = env["KE_GUARDED_LIFECYCLE_API_KEY"] if flags["KE_GUARDED_RECEIPT_LIFECYCLE"] else None
     if lifecycle_key is not None and (
             not guarded or not _LIFECYCLE_KEY.fullmatch(lifecycle_key)
             or lifecycle_key in {env["RAG_EVIDENCE_API_KEY"], env["KE_OIDC_CLIENT_SECRET"]}):
         raise ValueError("Set a distinct receipt lifecycle key")
-    return flags, port, interval, Path(workspace), lifecycle_key
+    return flags, port, interval, workspace_path, lifecycle_key
 
 
 def main():
