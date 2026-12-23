@@ -11,6 +11,7 @@ import stat
 from urllib.parse import urlsplit
 
 from knowledge_engine.evidence_client import _has_exact_authority
+from knowledge_engine.tls_trust import reject_key_logging
 from knowledge_engine.ollama_transport import extract_scoped
 
 
@@ -75,6 +76,7 @@ Only include relationships supported by the quoted text.
 
 
 def synthetic_examples():
+    reject_key_logging()
     import langextract as lx
     return [
         lx.data.ExampleData(
@@ -260,6 +262,7 @@ def run_pass_a(pages: list[dict], output_dir: Path, model: str,
         raise ValueError("durable extraction does not support alternate completeness transport")
     if checkpoint:
         checkpoint.stage("INPUT_BOUND", pages)
+    reject_key_logging()
     import langextract as lx
     from knowledge_engine.extraction_completeness import GOOD, blank_receipt, provider_request, run_page
 
@@ -408,6 +411,7 @@ def run_pass_b(pages: list[dict], candidates: list[dict], output_dir: Path,
     model = validated_model_name(model)
     model_url = validated_model_url(model_url)
     timeout = validated_provider_timeout(timeout)
+    reject_key_logging()
     import langextract as lx
 
     def eligible(page):

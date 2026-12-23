@@ -7,8 +7,9 @@ import json
 import time
 from urllib.error import HTTPError, URLError
 from urllib.parse import urlsplit, urlencode
-from urllib.request import ProxyHandler, Request, build_opener
+from urllib.request import HTTPSHandler, ProxyHandler, Request, build_opener
 
+from knowledge_engine.tls_trust import client_tls_context
 from knowledge_engine.evidence_client import _NoRedirect, _unique_keys, _reject_constant, _has_exact_authority
 
 
@@ -73,7 +74,8 @@ class IntrospectionVerifier:
         self._human_client_id = human_client_id
         self._url, self._issuer, self._audience, self._clock = url, issuer, audience, clock
         self._authorization = "Basic " + base64.b64encode(f"{client_id}:{client_secret}".encode()).decode("ascii")
-        self._opener = build_opener(ProxyHandler({}), _NoRedirect())
+        self._opener = build_opener(ProxyHandler({}), _NoRedirect(),
+                                    HTTPSHandler(context=client_tls_context()))
 
     def __call__(self, token):
         if not token or len(token) > 16384:

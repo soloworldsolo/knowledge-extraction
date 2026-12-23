@@ -7,7 +7,6 @@ import os
 from pathlib import Path
 import re
 import secrets
-import ssl
 import stat
 import threading
 import time
@@ -16,6 +15,7 @@ from urllib.parse import urlsplit
 from urllib.request import HTTPSHandler, ProxyHandler, Request, build_opener
 from uuid import UUID
 
+from knowledge_engine.tls_trust import client_tls_context
 from knowledge_engine.evidence_client import (
     EvidenceClient, _NoRedirect, _reject_constant, _unique_keys, canonical_sha256, _has_exact_authority,
 )
@@ -294,7 +294,7 @@ def case_configuration(env, checkpoint_directory, metrics=None):
     ca = _read_private_file(Path(env["KE_EXPERIMENTAL_CASE_CA"]), 65536)
     if hashlib.sha256(ca).hexdigest() != env["KE_EXPERIMENTAL_CASE_CA_SHA256"]:
         raise ValueError("Case authority CA identity mismatch")
-    context = ssl.create_default_context(cadata=ca.decode("ascii"))
+    context = client_tls_context(pinned_ca=ca.decode("ascii"))
     key = env["KE_EXPERIMENTAL_CASE_AUTHORITY_KEY"]
     if key in (env["RAG_EVIDENCE_API_KEY"], env["KE_OIDC_CLIENT_SECRET"],
                env.get("KE_GUARDED_LIFECYCLE_API_KEY")):

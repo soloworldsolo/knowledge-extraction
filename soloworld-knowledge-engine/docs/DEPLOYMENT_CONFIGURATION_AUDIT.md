@@ -152,3 +152,33 @@ native supervision and actual loaded-model acceptance remain separate gates.
 Synthetic adapter tests use no model/network. A real installed library factory
 construction and mocked adapter test confirm the exact class selection and
 redirect-body refusal; actual provider readiness remains unqualified.
+
+### Reviewed-draft delta: explicit shared TLS trust
+
+Stacked on #28, this source-only correction consolidates the same CA-file
+resolver across HTTPS evidence, OIDC introspection and the scoped Ollama
+transport. `SSL_CERT_FILE`, `REQUESTS_CA_BUNDLE` and `CURL_CA_BUNDLE`, when
+nonempty, must resolve to one existing absolute file. Invalid or conflicting
+explicit files are rejected; the stdlib clients load the file explicitly
+without adding default CA directories/trust. With no file configured, existing
+verified system trust (stdlib) or verified Requests default trust (Ollama)
+remains the compatibility policy, not an insecure fallback after a rejected
+file. Active actual/test launch profiles must provide their independently
+verified protected CA reference; source does not attest file custody or the
+loaded deployment trust. The experimental private-case authority continues to
+load only its independently SHA-256-pinned CA bytes, never a general bundle.
+
+Explicit stdlib `PROTOCOL_TLS_CLIENT` contexts retain certificate and hostname
+verification, including the standard Python 3.13+ strict X.509/partial-chain
+flags, without opening `SSLKEYLOGFILE`. The Ollama provider path rejects
+ambient nonempty `SSLKEYLOGFILE` before import/construction and again before a
+request; the approved protected launcher must keep that variable absent from
+process birth (including already-imported libraries). No global environment
+mutation, certificate verification bypass, trust-store mutation, or key
+material logging. Loopback HTTP evidence and read-only health startup do not
+need these HTTPS CA files or credentials. Existing process/deadline/case
+security fences and all workload activation holds remain unchanged.
+
+Tests are synthetic/no-network. Actual TLS trust, protected process environment,
+CA file custody, model admission and current private-case evidence authority
+remain independent prerequisites; no actual or restored workload was run.
