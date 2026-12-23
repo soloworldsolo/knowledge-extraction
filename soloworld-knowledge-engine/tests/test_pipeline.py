@@ -98,6 +98,9 @@ def test_cli_threads_model_url_to_both_passes(tmp_path, monkeypatch):
 
     monkeypatch.setenv("RAG_EVIDENCE_ORIGIN", "http://127.0.0.1:8000")
     monkeypatch.setenv("RAG_EVIDENCE_API_KEY", "fixture")
+    monkeypatch.setenv("KE_LOCAL_MODEL", "fixture-only")
+    tmp_path = tmp_path.resolve()
+    tmp_path.chmod(0o700)
     for name, target in (("ingest_revision", Mock(return_value={"source_name":"fixture","revision_id":"b"*64,"page_count":1})),
                          ("load_pages", Mock(return_value=[])), ("write_outputs", Mock(return_value={"status":"complete","pass_counts":{}})),
                          ("run_pass_a", Mock(return_value=[])), ("run_pass_b", Mock(return_value=[]))):
@@ -186,11 +189,15 @@ def test_output_private_directory_and_exact_serialized_bytes(tmp_path):
         load_pages(new,exact)
 
 
-def test_cli_requires_explicit_model_url_for_inference(tmp_path):
+def test_cli_requires_explicit_model_url_for_inference(tmp_path, monkeypatch):
     from knowledge_engine import cli
-    with pytest.raises(SystemExit) as exc:
-        cli.main(["run","--document-id","a"*64,"--revision-id","b"*64,"--output",str(tmp_path)])
-    assert exc.value.code==2
+    from unittest.mock import Mock
+    monkeypatch.setenv("KE_LOCAL_MODEL", "fixture-only")
+    monkeypatch.delenv("KE_LOCAL_MODEL_URL", raising=False)
+    evidence = Mock(side_effect=AssertionError("No evidence access with missing model origin"))
+    monkeypatch.setattr(cli, "EvidenceClient", evidence)
+    assert cli.main(["run","--document-id","a"*64,"--revision-id","b"*64,"--output",str(tmp_path.resolve())]) == 1
+    evidence.assert_not_called()
 
 
 def test_reports_incomplete_when_no_pass_succeeds(tmp_path):
@@ -253,7 +260,8 @@ def test_cli_fresh_private_output_does_not_depend_on_archived_checkout(tmp_path,
 
     monkeypatch.setattr(cli, "run_pass_a", synthetic_pass("A"))
     monkeypatch.setattr(cli, "run_pass_b", synthetic_pass("B"))
-    out = tmp_path / "new-private"
+    out = tmp_path.resolve() / "new-private"
+    monkeypatch.setenv("KE_LOCAL_MODEL", "fixture-only")
     args = ["run", "--document-id", manifest["document_id"], "--revision-id", manifest["revision_id"],
             "--output", str(out), "--model-url", "http://127.0.0.1:19491"]
     assert cli.main(args) == 0

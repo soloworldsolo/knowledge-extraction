@@ -20,7 +20,11 @@ Use the protected per-environment deployment profile prepared by the Investigati
 
 An approved model is selected explicitly using `KE_LOCAL_MODEL` and `KE_LOCAL_MODEL_URL`. Standalone `--model`/`--model-url` override those values only for an expressly authorized invocation. All active HTTPS clients verify certificate and hostname; explicit CA references must agree. OIDC introspection must use the exact configured HTTPS issuer, endpoint and resource/audience, with a distinct human client. Protected private-case CA bytes remain independently pinned. The launcher must exclude ambient provider credentials and TLS key logging. Readiness mode does not need unrelated credentials or CAs.
 
-Never expose passwords, client secrets, access tokens, private keys, source pages or results in Git, command arguments, logs or screenshots. Source manifests and candidate reports can contain private evidence. Use an owner-private mode-0700 output directory and keep files protected.
+Never expose passwords, client secrets, access tokens, private keys, source pages or results in Git, command arguments, logs or screenshots. Source manifests and candidate reports can contain private evidence. For standalone CLI output, supply a canonical absolute `--output` path whose
+existing ancestors are real directories, not symlinks. Use a new leaf or an
+empty owner-private mode-0700 directory and keep files protected. Relative or
+aliased paths are no longer accepted. The protected application launcher’s
+workspace and existing pipeline custody contract remain unchanged.
 
 ## Evidence and results
 

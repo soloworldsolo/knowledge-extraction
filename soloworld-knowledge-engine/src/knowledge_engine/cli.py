@@ -3,13 +3,15 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import stat
 import sys
 from pathlib import Path
 
 from knowledge_engine.evidence_client import EvidenceClient, EvidenceError
 from knowledge_engine.outputs import write_outputs
 from knowledge_engine.pipeline import (ingest_revision, load_pages,
-                                       run_pass_a, run_pass_b, validated_model_url, validated_provider_timeout)
+                                       run_pass_a, run_pass_b, validated_model_url, validated_provider_timeout,
+                                       _private_output)
 
 
 
@@ -20,6 +22,36 @@ def configured_model(value: str | None, url: str | None) -> tuple[str, str]:
     if not url:
         raise ValueError("Set KE_LOCAL_MODEL_URL or pass --model-url explicitly")
     return value, validated_model_url(url)
+
+
+def configured_output(value: str) -> Path:
+    """Validate the standalone output location before any evidence/provider call.
+
+    Require an operator-supplied canonical path and existing real ancestors.
+    This is a preflight, not FD-pinned custody against concurrent directory swaps.
+    The existing pipeline rechecks final directory ownership/mode before use.
+    """
+    message = "Use an explicit canonical absolute private output directory"
+    if (type(value) is not str or not value or value != value.strip()
+            or any(ord(c) < 32 or 127 <= ord(c) <= 159 for c in value)):
+        raise EvidenceError(message)
+    path = Path(value)
+    if not path.is_absolute() or path.anchor != "/" or str(path) != value or ".." in path.parts:
+        raise EvidenceError(message)
+    try:
+        # Check from root to parent, refusing symlinks/non-directory nodes
+        # rather than following an alias. Only the final leaf may be new.
+        for parent in reversed(path.parents):
+            if not stat.S_ISDIR(parent.lstat().st_mode):
+                raise EvidenceError(message)
+        # The final lstat guard must run before resolve could follow a symlink.
+        _private_output(path, create=False, empty=True)
+        if path.resolve(strict=False) != path:
+            raise EvidenceError(message)
+    except (OSError, RuntimeError, ValueError):
+        # Do not echo a path or OS exception with private filesystem details.
+        raise EvidenceError(message) from None
+    return path
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -38,7 +70,7 @@ def main(argv: list[str] | None = None) -> int:
         command = sub.add_parser(name)
         command.add_argument("--document-id", required=True)
         command.add_argument("--revision-id", required=True)
-        command.add_argument("--output", type=Path, required=True)
+        command.add_argument("--output", required=True, help="Canonical absolute private output directory")
         if name != "ingest":
             command.add_argument("--model", default=os.getenv("KE_LOCAL_MODEL"),
                                  help="Explicit model override; otherwise set KE_LOCAL_MODEL")
@@ -49,7 +81,7 @@ def main(argv: list[str] | None = None) -> int:
     discover = sub.add_parser("discover", help="Explicit provisional atomic discovery, without inference")
     discover.add_argument("--document-id", required=True)
     discover.add_argument("--revision-id", required=True)
-    discover.add_argument("--output", type=Path, required=True)
+    discover.add_argument("--output", required=True, help="Canonical absolute private output directory")
     discover.add_argument("--receipts", type=Path)
     discover.add_argument("--receipts-sha256")
 
@@ -62,6 +94,7 @@ def main(argv: list[str] | None = None) -> int:
                 validated_provider_timeout(args.timeout)
             except ValueError as exc:
                 raise EvidenceError(str(exc)) from None
+        output = configured_output(args.output) if args.command in {"ingest", "smoke", "run", "discover"} else None
         client = EvidenceClient(args.evidence_origin, os.getenv("RAG_EVIDENCE_API_KEY"))
         if args.command == "documents":
             print(json.dumps(client.documents(), ensure_ascii=False, indent=2))
@@ -75,19 +108,18 @@ def main(argv: list[str] | None = None) -> int:
 
             if bool(args.receipts) != bool(args.receipts_sha256):
                 raise EvidenceError("Supply both --receipts and --receipts-sha256 or neither")
-            manifest = ingest_revision(client, args.document_id, args.revision_id, args.output)
-            pages = load_pages(args.output, manifest)
+            manifest = ingest_revision(client, args.document_id, args.revision_id, output)
+            pages = load_pages(output, manifest)
             receipts = read_receipts(args.receipts, args.receipts_sha256, manifest) if args.receipts else ()
             result = discover(manifest, pages, receipts)
             result["receipt_sha256"] = args.receipts_sha256
-            write_discovery(args.output, result)
+            write_discovery(output, result)
             print(json.dumps({"pages_admitted": result["pages_admitted"],
                               "pages_withheld": result["pages_withheld"],
                               "discovery": len(result["discovery"]),
                               "priority_review": len(result["priority_review_ids"]),
                               "receipt_rejections": result["receipt_rejections"]}))
             return 0
-        output = Path(args.output)
         manifest = ingest_revision(client, args.document_id, args.revision_id, output)
         if args.command == "ingest":
             print(json.dumps(manifest, ensure_ascii=False, indent=2))
