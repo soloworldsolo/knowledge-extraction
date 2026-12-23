@@ -95,11 +95,11 @@ class CanonicalProjectionTests(TestCase):
 
     def test_point_count_cannot_be_smaller_than_complete_nonempty_page_roster(self):
         packet, pub = fixture([f"Physical page {i}" for i in range(1, 18)])
-        for count in (16, 17, 129, 512):
+        for count in (16, 17, 18, 129, 512, 513):
             descriptor = {**pub, "pointCount": count}
             wire = dict(publication_before=self.wire(descriptor), packet=self.wire(packet),
                         publication_after=self.wire(descriptor))
-            if count < 17:
+            if not 17 <= count <= 512:
                 with self.assertRaisesRegex(EvidenceError, "Canonical private evidence withheld"):
                     self.verify(packet, descriptor)
                 with self.assertRaisesRegex(EvidenceError, "Canonical private evidence withheld"):
