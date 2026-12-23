@@ -249,12 +249,18 @@ def _record_attempt(stats, stage, page, status):
 def run_pass_a(pages: list[dict], output_dir: Path, model: str,
                smoke: bool = False, timeout: int = 300, *,
                model_url: str | None = DEFAULT_MODEL_URL, stats: list | None = None,
-               completeness: bool = False, checkpoint=None) -> list[dict]:
+               completeness: bool = False, checkpoint=None, benchmark_capture=None) -> list[dict]:
     model = validated_model_name(model)
     model_url = validated_model_url(model_url)
     timeout = validated_provider_timeout(timeout)
     if checkpoint and completeness:
         raise ValueError("durable extraction does not support alternate completeness transport")
+    if benchmark_capture is not None:
+        from knowledge_engine.benchmark_occurrence_capture import BenchmarkOccurrenceCapture
+        if type(benchmark_capture) is not BenchmarkOccurrenceCapture:
+            raise ValueError("Invalid benchmark occurrence capture")
+        _private_output(output_dir, create=False)
+        benchmark_capture.begin("A", pages, smoke=smoke, completeness=completeness)
     if checkpoint:
         checkpoint.stage("INPUT_BOUND", pages)
     import langextract as lx
@@ -341,6 +347,8 @@ def run_pass_a(pages: list[dict], output_dir: Path, model: str,
                         "supporting_candidate_references": [],
                     }
                     candidate["candidate_id"] = "cand-" + hashlib.sha256(json.dumps(candidate, sort_keys=True).encode()).hexdigest()[:16]
+                    if benchmark_capture is not None:
+                        benchmark_capture.record(candidate)
                     if scope is None:
                         candidates.append(candidate)
                     elif candidate["candidate_id"] in ids:
@@ -359,6 +367,9 @@ def run_pass_a(pages: list[dict], output_dir: Path, model: str,
                         "char_interval": None if interval is None else {"start": interval.start_pos, "end": interval.end_pos},
                     }, ensure_ascii=False) + "\n")
             except Exception as exc:
+                if benchmark_capture is not None:
+                    benchmark_capture.withhold()
+                    raise
                 if checkpoint:
                     raise
                 failed = True
@@ -370,6 +381,11 @@ def run_pass_a(pages: list[dict], output_dir: Path, model: str,
                     page_receipt.update(outcome="failed", retained_count=0)
                     for chunk in page_receipt["chunks"]:
                         chunk.update(retained_count=0)
+            if benchmark_capture is not None:
+                if failed:
+                    benchmark_capture.withhold()
+                    raise ValueError("Incomplete benchmark occurrence capture")
+                benchmark_capture.page_complete("A", page["page_number"])
             _record_attempt(stats, "A", page, "failed" if failed else "succeeded")
             if completeness:
                 receipts.append(page_receipt)
@@ -395,16 +411,24 @@ def run_pass_a(pages: list[dict], output_dir: Path, model: str,
     if checkpoint:
         checkpoint.stage("PARSED_GROUPED", [{"group": g["group"], "page": g["page"], "sha256":g["sha256"]} for g in checkpoint.raw_groups() if g["stage"]=="A"])
         checkpoint.stage("ORDERED_A_COMMITTED", candidates)
+    if benchmark_capture is not None:
+        benchmark_capture.finish("A")
     return candidates
 
 
 def run_pass_b(pages: list[dict], candidates: list[dict], output_dir: Path,
                model: str, timeout: int = 300, *,
                model_url: str | None = DEFAULT_MODEL_URL, stats: list | None = None,
-               checkpoint=None) -> list[dict]:
+               checkpoint=None, benchmark_capture=None) -> list[dict]:
     model = validated_model_name(model)
     model_url = validated_model_url(model_url)
     timeout = validated_provider_timeout(timeout)
+    if benchmark_capture is not None:
+        from knowledge_engine.benchmark_occurrence_capture import BenchmarkOccurrenceCapture
+        if type(benchmark_capture) is not BenchmarkOccurrenceCapture:
+            raise ValueError("Invalid benchmark occurrence capture")
+        _private_output(output_dir, create=False)
+        benchmark_capture.begin("B", pages)
     import langextract as lx
 
     def eligible(page):
@@ -435,7 +459,11 @@ def run_pass_b(pages: list[dict], candidates: list[dict], output_dir: Path,
         candidates_on_page = eligible(page)
         if not candidates_on_page:
             _record_attempt(stats, "B", page, "no_eligible_anchor")
+            if benchmark_capture is not None:
+                benchmark_capture.page_complete("B", page["page_number"])
             continue
+        if benchmark_capture is not None:
+            benchmark_capture.before_b_attempt()
         _record_attempt(stats, "B", page, "attempted")
         context = "\n".join(f"- {c['extracted_statement']}" for c in candidates_on_page[:40])
         if checkpoint:
@@ -484,9 +512,16 @@ def run_pass_b(pages: list[dict], candidates: list[dict], output_dir: Path,
                     "supporting_candidate_references": [],
                 }
                 candidate["candidate_id"] = "cand-" + hashlib.sha256(json.dumps(candidate, sort_keys=True).encode()).hexdigest()[:16]
+                if benchmark_capture is not None:
+                    benchmark_capture.record(candidate)
                 relationship_candidates.append(candidate)
+            if benchmark_capture is not None:
+                benchmark_capture.page_complete("B", page["page_number"])
             _record_attempt(stats, "B", page, "succeeded")
         except Exception as exc:
+            if benchmark_capture is not None:
+                benchmark_capture.withhold()
+                raise
             if checkpoint:
                 raise
             del relationship_candidates[initial_count:]
@@ -498,5 +533,7 @@ def run_pass_b(pages: list[dict], candidates: list[dict], output_dir: Path,
             }) + "\n")
     if checkpoint:
         checkpoint.stage("B_OUTPUTS", relationship_candidates)
+    if benchmark_capture is not None:
+        benchmark_capture.finish("B")
     return relationship_candidates
 
