@@ -14,9 +14,20 @@ def write_json(path: Path, value) -> None:
 
 
 def deduplicate(candidates: list[dict]) -> list[dict]:
+    """Consolidate display-equivalent candidates without erasing attribution.
+
+    This is not raw occurrence deduplication or a fact assertion. Keep exact
+    evidence class, attributable actor and document/revision scope distinct;
+    retain incumbent coalescing across physical pages for equivalent statements
+    and preserve all supporting candidate references in insertion order.
+    """
     groups: dict[str, dict] = {}
     for candidate in candidates:
         key = (
+            candidate.get("document_id"),
+            candidate.get("revision_id"),
+            candidate.get("evidence_class"),
+            candidate.get("attribution"),
             candidate["knowledge_type"],
             candidate["subject"],
             candidate["predicate"],
@@ -29,6 +40,23 @@ def deduplicate(candidates: list[dict]) -> list[dict]:
             groups[key_text]["supporting_candidate_references"] = []
         groups[key_text]["supporting_candidate_references"].append(candidate["candidate_id"])
     return list(groups.values())
+
+
+def _markdown_literal(value) -> str:
+    """Render untrusted dynamic text as inline literal text, not Markdown syntax.
+
+    Preserve Unicode and the literal characters when rendered; source JSON
+    remains the exact citation authority. Newlines and control characters cannot
+    create headings, blocks, or link destinations in this generated report.
+    """
+    syntax = frozenset("&<>\\`*_{}[]()#!|~:=\"'./@+-")
+    return "".join(f"&#{ord(char)};" if char in syntax or ord(char) < 32
+                   or 127 <= ord(char) <= 159 or ord(char) in (0x2028, 0x2029) else char for char in str(value))
+
+
+def _proposed_label(value) -> str:
+    # Never derive an actor from subject/object, quote or author metadata.
+    return value if type(value) is str and value.strip() else "Not specified"
 
 
 def write_outputs(output: Path, manifest: dict, pages: list[dict], candidates: list[dict],
@@ -112,8 +140,8 @@ def write_outputs(output: Path, manifest: dict, pages: list[dict], candidates: l
     lines = [
         "# SoloWorld Knowledge Engine Report",
         "",
-        f"- Document: `{manifest['source_name']}`",
-        f"- SHA-256: `{manifest['sha256']}`",
+        f"- Document: {_markdown_literal(manifest['source_name'])}",
+        f"- SHA-256: {_markdown_literal(manifest['sha256'])}",
         f"- Status: {benchmark['status']}",
         f"- Pages: {benchmark['pages_processed']} / {benchmark['pages_total']}",
         f"- Raw candidates: {benchmark['raw_candidate_count']}",
@@ -121,7 +149,9 @@ def write_outputs(output: Path, manifest: dict, pages: list[dict], candidates: l
         f"- Unique entities: {benchmark['unique_entity_count']}",
         f"- Unique exact text anchors (not fact verification): {benchmark['exact_evidence_grounding_success_rate']:.1%}",
         "",
-        "## Findings",
+        "## Provisional candidates",
+        "",
+        "Evidence classes and attributed actors are proposed labels, not independently verified facts.",
         "",
     ]
     if not consolidated:
@@ -129,7 +159,14 @@ def write_outputs(output: Path, manifest: dict, pages: list[dict], candidates: l
     else:
         for candidate in consolidated[:200]:
             status = "TEXT ANCHOR MATCHED" if candidate["validation_status"] == "verified" else "QUARANTINED"
-            lines.append(f"- **{candidate['knowledge_type']}** (page {candidate['page_number']}, {status}): {candidate['extracted_statement']}")
+            lines.append(
+                f"- **{_markdown_literal(candidate['knowledge_type'])}** "
+                f"(page {_markdown_literal(candidate['page_number'])}, {status}): "
+                f"{_markdown_literal(candidate['extracted_statement'])}  "
+                f"\n  Proposed evidence class: {_markdown_literal(_proposed_label(candidate.get('evidence_class')))}; "
+                f"proposed attribution: {_markdown_literal(_proposed_label(candidate.get('attribution')))}. "
+                "Fact status: not independently verified."
+            )
     lines.extend(["", "## Safeguards", "", "- All findings remain provisional.", "- Allegations are not presented as established facts.", "- Exact grounding does not establish truth.", "- Uncertain entity identity is not resolved automatically.", ""])
     (output / "knowledge_report.md").write_text("\n".join(lines), encoding="utf-8")
 
@@ -137,12 +174,15 @@ def write_outputs(output: Path, manifest: dict, pages: list[dict], candidates: l
         return escape(str(value), quote=True)
 
     html_rows = "".join(
-        f"<li><a href='#p{h(c['page_number'])}'>{h(c['knowledge_type'])}</a> (p. {h(c['page_number'])}): "
-        f"<mark>{h(c['extracted_statement'])}</mark></li>"
+        f"<li><strong>{h(c['knowledge_type'])}</strong> (p. {h(c['page_number'])}): "
+        f"<mark>{h(c['extracted_statement'])}</mark>"
+        f"<p>Proposed evidence class: {h(_proposed_label(c.get('evidence_class')))}; "
+        f"proposed attribution: {h(_proposed_label(c.get('attribution')))}. "
+        "Fact status: not independently verified.</p></li>"
         for c in consolidated
     )
     html = f"""<!doctype html><html><head><meta charset='utf-8'><title>Knowledge Visualization</title>
 <style>body{{font-family:system-ui;margin:2rem}} mark{{background:#fff4a3}} li{{margin:.5rem 0}}</style></head>
-<body><h1>{h(manifest['source_name'])}</h1><p>Candidate evidence quotations</p><ol>{html_rows}</ol></body></html>"""
+<body><h1>{h(manifest['source_name'])}</h1><p>Provisional candidate evidence quotations. Proposed evidence classes and attributed actors are not independently verified facts.</p><ol>{html_rows}</ol></body></html>"""
     (output / "knowledge_visualization.html").write_text(html, encoding="utf-8")
     return benchmark
