@@ -56,7 +56,7 @@ def test_broad_discovery_and_distinct_priority_in_existing_command(tmp_path, mon
     monkeypatch.setattr(cli, "EvidenceClient", Client)
     monkeypatch.setattr(cli, "run_pass_a", no_model)
     monkeypatch.setattr(cli, "run_pass_b", no_model)
-    out = tmp_path / "new_output"
+    out = tmp_path.resolve() / "new_output"
     assert cli.main(["discover", "--document-id", m["document_id"], "--revision-id", m["revision_id"],
                     "--output", str(out), "--receipts", str(packet), "--receipts-sha256", sha(raw)]) == 0
     artifact = out / "atomic_discovery.json"

@@ -44,6 +44,13 @@ existing disposable gates. See the exact existing qualification/review docs;
 there is no automatic promotion here.
 
 The workspace and CLI output paths are operator-supplied private locations.
+Standalone `--output` requires an explicit canonical absolute path, without
+symlinked ancestors/final directory, malformed spelling or controls. Parents
+must exist; the final leaf may be new or an empty owner-owned 0700 directory.
+CLI validates before constructing the evidence client or invoking a provider.
+This path preflight supplements existing final-directory custody checks, not
+FD-pinned protection against concurrent path replacement: the operator must
+retain trusted filesystem custody throughout an authorized run.
 Preserve owner-only 0700 directories, 0600 files and existing private-read checks.
 Experimental durable root, case-authority CA and policy pins are separately
 scoped; their fixed relative custody filenames are not deployment defaults and
