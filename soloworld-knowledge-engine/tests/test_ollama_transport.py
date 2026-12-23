@@ -161,7 +161,18 @@ class ScopedProviderTransportTests(TestCase):
             with patch.dict(sys.modules,{"requests":requests}), patch.dict(os.environ,{"SSL_CERT_FILE":str(ca)},clear=True):
                 scoped=transport.ScopedOllamaTransport(origin,self.model,10)
                 self.send(scoped,url=origin+"/api/generate")
-                self.assertEqual(calls[0][1]["verify"],str(ca))
+                self.assertEqual(calls[0][1]["verify"],str(ca.resolve()))
+            other=Path(scratch)/"other-ca.pem"
+            other.write_bytes(b"synthetic-other")
+            alias=Path(scratch)/"same-ca.pem"
+            alias.symlink_to(ca)
+            with patch.dict(sys.modules,{"requests":requests}), patch.dict(os.environ,
+                    {"REQUESTS_CA_BUNDLE":str(alias),"SSL_CERT_FILE":str(ca)},clear=True):
+                self.assertEqual(transport.ScopedOllamaTransport(origin,self.model,10)._verify,str(ca.resolve()))
+            with patch.dict(sys.modules,{"requests":requests}), patch.dict(os.environ,
+                    {"REQUESTS_CA_BUNDLE":str(other),"SSL_CERT_FILE":str(ca)},clear=True):
+                with self.assertRaisesRegex(ValueError,"Conflicting configured Ollama TLS trust files"):
+                    transport.ScopedOllamaTransport(origin,self.model,10)
             with patch.dict(sys.modules,{"requests":requests}), patch.dict(os.environ,{"REQUESTS_CA_BUNDLE":"relative/path"},clear=True):
                 with self.assertRaises(ValueError):
                     transport.ScopedOllamaTransport(origin,self.model,10)

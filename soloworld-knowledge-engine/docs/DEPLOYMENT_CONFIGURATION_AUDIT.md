@@ -135,8 +135,11 @@ can consume a redirect body to prepare a next request, explicit proxy-free
 settings, immutable origin/model paths (only Ollama /api/generate or /api/chat)
 and no auth-bearing headers. TLS verification is never disabled: configured
 REQUESTS_CA_BUNDLE, CURL_CA_BUNDLE or existing launcher SSL_CERT_FILE retains
-explicit trust-file precedence for HTTPS; absent a configured file, Requests
-uses its verified default CA bundle. Explicit invalid trust file fails closed.
+explicit trust for HTTPS; multiple nonempty settings must resolve to the same
+absolute existing CA file. Conflicting or invalid references fail closed, never
+silently replace the intended CA. Absent a configured file, Requests uses its
+verified default CA bundle. The approved launcher remains responsible for CA
+file custody/pins; a valid path alone does not prove this trust enrollment.
 This does not make a global trust change or alter actual environment files.
 
 The existing provider timeout bounds connect/read; monotonic checks additionally

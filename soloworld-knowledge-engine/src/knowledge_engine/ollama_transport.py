@@ -22,18 +22,30 @@ def _verify_tls(origin):
     if not origin.lower().startswith("https://"):
         return True  # Existing explicit loopback HTTP policy only.
     # Session.trust_env=False also removes requests' implicit bundle lookup.
-    # Preserve the explicitly configured trust source, never disable verification.
+    # Preserve one configured trust file, refusing ambiguous conflicting values
+    # rather than silently letting a Requests-specific value override the
+    # launcher-configured CA. None of these paths can disable validation.
+    configured = set()
     for key in ("REQUESTS_CA_BUNDLE", "CURL_CA_BUNDLE", "SSL_CERT_FILE"):
         value = os.getenv(key)
         if not value:
             continue
         if any(ord(c) < 32 or 127 <= ord(c) <= 159 for c in value):
             raise ValueError("Invalid configured Ollama TLS trust file")
-        path = Path(value)
-        if not path.is_absolute() or not path.is_file():
-            raise ValueError("Invalid configured Ollama TLS trust file")
-        return str(path)
-    return True
+        try:
+            path = Path(value)
+            if not path.is_absolute():
+                raise ValueError
+            path = path.resolve(strict=True)
+            if not path.is_file():
+                raise ValueError
+        except (OSError, RuntimeError, ValueError):
+            raise ValueError("Invalid configured Ollama TLS trust file") from None
+        configured.add(str(path))
+    if len(configured) > 1:
+        raise ValueError("Conflicting configured Ollama TLS trust files")
+    return next(iter(configured), True)
+
 
 
 class _BoundedResponse:
