@@ -13,7 +13,7 @@ The independent KE validator verifies the RAG-side proposed inert projection:
 - UUID document and per-page revision identifiers, contiguous physical pages, exact
   UTF-8 SHA-256, existing SW-PG-PAGES-v1 digest; code-point and UTF-8 span offsets
   independently verified without replacing canonical UUIDs with legacy 64hex IDs;
-- existing guarded KE 32-page/2 MiB inference bounds, no truncation or broadened
+- existing guarded KE 32-page/2 MiB inference bounds and exact RAG 65,536-byte per-page bound, no truncation or broadened
   limits. This integrity projection is explicitly not admission, redaction review,
   PDF completeness, live authorization, provider permission or acceptance.
 

@@ -44,6 +44,8 @@ class CanonicalProjectionTests(TestCase):
         self.assertEqual(result.snapshot_sha256, m["snapshotSha256"])
         self.assertEqual(result.pages[0].revision_id, p["pages"][0]["revisionId"])
         self.assertEqual(result.pages[0].text, "Aéதமிழ்")
+        self.assertNotIn(result.pages[0].text, repr(result))
+        self.assertNotIn(result.pages[0].text, repr(result.pages[0]))
         for forbidden in ("generation_authorized", "withhold", "guarded_activation_lineage", "read", "documents"):
             self.assertFalse(hasattr(result, forbidden))
 
@@ -85,17 +87,22 @@ class CanonicalProjectionTests(TestCase):
                 self.verify(wrong, m)
 
     def test_existing_ke_bounds_withhold_without_truncation(self):
-        for texts in (["A"] * 33, ["é" * (1024*1024 + 1)]):
+        for texts in (["A"] * 33, ["é" * (32768 + 1)], ["é" * (1024*1024 + 1)]):
             with self.subTest(count=len(texts)), self.assertRaises(EvidenceError):
                 self.verify(*fixture(texts))
 
+    def test_exact_shared_page_and_total_bounds(self):
+        packet, manifest = fixture(["é" * 32768] * 32)
+        self.assertEqual(len(self.verify(packet, manifest).pages), 32)
+
     def test_multibyte_offsets_and_revision_identity(self):
         p, m = fixture()
-        page = self.verify(p, m).pages[0]
-        args = dict(revision_id=page.revision_id, cp_start=1, cp_end=3, utf8_start=1,
+        projection = self.verify(p, m)
+        page = projection.pages[0]
+        args = dict(physical_page=1, revision_id=page.revision_id, cp_start=1, cp_end=3, utf8_start=1,
                     utf8_end=len("Aéத".encode("utf-8")), span_sha256=digest("éத"))
-        self.assertEqual(page.exact_span(**args), "éத")
-        for key, invalid in (("revision_id", p["pages"][1]["revisionId"]), ("cp_start", True),
+        self.assertEqual(projection.exact_span(**args), "éத")
+        for key, invalid in (("revision_id", p["pages"][1]["revisionId"]), ("physical_page", 2), ("cp_start", True),
                              ("utf8_start", 2), ("utf8_end", 3), ("span_sha256", "9"*64)):
             with self.subTest(key=key), self.assertRaises(EvidenceError):
-                page.exact_span(**{**args, key: invalid})
+                projection.exact_span(**{**args, key: invalid})

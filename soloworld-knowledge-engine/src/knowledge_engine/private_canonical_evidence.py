@@ -4,7 +4,7 @@ Not an EvidenceClient, job grant, eligibility proof, or activation. No network,
 workspace, provider, query permission or automatic legacy-ID conversion.
 The caller must establish live case/workload authority and admission separately.
 """
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from hashlib import sha256
 import re
 from uuid import UUID
@@ -25,6 +25,8 @@ _PAGE = frozenset({"physicalPage", "revisionId", "text", "textSha256"})
 # Existing guarded Workspace._observe_activation page bound and
 # engine_discovery total inference text bound. Neither is configurable upward.
 _MAX_PAGES = 32
+# Exact RAG canonical projection per-page UTF-8 bound.
+_MAX_PAGE_UTF8_BYTES = 65536
 _MAX_TEXT_BYTES = 2 * 1024 * 1024
 
 
@@ -56,7 +58,7 @@ def _publication(value):
 class CanonicalPrivatePage:
     physical_page: int
     revision_id: str
-    text: str
+    text: str = field(repr=False)
     text_sha256: str
 
     def exact_span(self, *, revision_id, cp_start, cp_end, utf8_start, utf8_end, span_sha256):
@@ -88,7 +90,16 @@ class VerifiedCanonicalProjection:
     point_set_sha256: str
     selection_sha256: str
     point_count: int
-    pages: tuple[CanonicalPrivatePage, ...]
+    pages: tuple[CanonicalPrivatePage, ...] = field(repr=False)
+
+    def exact_span(self, *, physical_page, revision_id, cp_start, cp_end, utf8_start,
+                   utf8_end, span_sha256):
+        _need(type(physical_page) is int and 1 <= physical_page <= len(self.pages)
+              and _uuid(revision_id))
+        page = self.pages[physical_page - 1]
+        _need(page.physical_page == physical_page and page.revision_id == revision_id)
+        return page.exact_span(revision_id=revision_id, cp_start=cp_start, cp_end=cp_end,
+                               utf8_start=utf8_start, utf8_end=utf8_end, span_sha256=span_sha256)
 
 
 def verify_projection(packet, *, publication_before, publication_after):
@@ -102,7 +113,8 @@ def verify_projection(packet, *, publication_before, publication_after):
     _publication(publication_after)
     _need(publication_before == publication_after)
     _need(type(packet) is dict and set(packet) == _PACKET)
-    _need(all(packet[k] == publication_before[k] for k in _PACKET - {"pages"}))
+    _need(all(type(packet[k]) is str and packet[k] == publication_before[k]
+              for k in _PACKET - {"pages"}))
     pages = packet["pages"]
     _need(type(pages) is list and 1 <= len(pages) <= _MAX_PAGES)
     verified = []
@@ -114,13 +126,15 @@ def verify_projection(packet, *, publication_before, publication_after):
               and type(page["physicalPage"]) is int and page["physicalPage"] == i
               and _uuid(page["revisionId"]) and page["revisionId"] not in seen
               and _digest(page["textSha256"]) and type(page["text"]) is str
+              and 0 < len(page["text"]) <= _MAX_PAGE_UTF8_BYTES
               and page["text"].strip() and "\x00" not in page["text"])
         try:
             raw = page["text"].encode("utf-8")
         except UnicodeError:
             raise EvidenceError("Canonical private evidence withheld") from None
         total += len(raw)
-        _need(total <= _MAX_TEXT_BYTES and sha256(raw).hexdigest() == page["textSha256"])
+        _need(0 < len(raw) <= _MAX_PAGE_UTF8_BYTES and total <= _MAX_TEXT_BYTES
+              and sha256(raw).hexdigest() == page["textSha256"])
         seen.add(page["revisionId"])
         framed.append(f"{i}\t{page['revisionId']}\t{page['textSha256']}\n")
         verified.append(CanonicalPrivatePage(i, page["revisionId"], page["text"], page["textSha256"]))
