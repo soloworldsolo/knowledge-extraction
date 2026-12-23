@@ -52,3 +52,45 @@ actual deployed issuer and introspection origin/audience/client must be cleared
 independently. The loopback-only collaborative listener/model path is intentional,
 not an external deployment binding to widen. No database, native mount, Docker,
 launchd, credential provisioning or service exposure changes occur here.
+
+## Sanitized configuration inventory
+
+Only deployment values enter the authoritative private actual/test profile;
+Keycloak roles, groups, scope and realm policies stay server-side. Existing
+launcher secret-file references may supply the following runtime credentials;
+KE does not independently read or write a project's central profile. Optional
+security switches retain their default-off behavior and must not be set to 1
+without the applicable activation review.
+
+| Setting | Used when | Meaning / custody |
+|---|---|---|
+| `KE_COLLABORATIVE_PORT` | readiness and active | explicit nonprivileged port, fixed loopback host |
+| `KE_WORKSPACE` | active | explicit canonical absolute owner-private directory |
+| `KE_POLL_SECONDS` | active | optional 30–3600 seconds, stock absent=60 |
+| `RAG_EVIDENCE_ORIGIN` | authorized evidence consumer | explicit exact HTTPS or local-loopback HTTP origin, no path/query/fragment or embedded credentials |
+| `RAG_EVIDENCE_API_KEY` | authorized legacy evidence consumer | protected key; no default, do not commit or include in command arguments |
+| `KE_LOCAL_MODEL`, `KE_LOCAL_MODEL_URL` | model operation / active collaborative | explicit approved model tag and exact origin; collaborative requires explicit loopback HTTP; standalone permits verified HTTPS; no fallback |
+| `KE_OIDC_ISSUER`, `KE_OIDC_INTROSPECTION_URL` | active | exact HTTPS issuer and exact issuer-relative introspection path |
+| `KE_OIDC_AUDIENCE`, `KE_OIDC_CLIENT_ID`, `KE_OIDC_HUMAN_CLIENT_ID` | active | exact enrolled KE audience/client; distinct human BFF login client |
+| `KE_OIDC_CLIENT_SECRET` | active | protected introspection secret; never a human password or another workload credential |
+| `SSL_CERT_FILE`, `REQUESTS_CA_BUNDLE`, `CURL_CA_BUNDLE` | active HTTPS | approved external CA file; nonempty references must resolve identically; explicit erroneous trust denies rather than falling back |
+| `SSLKEYLOGFILE` | protected process | prohibited from process birth; provider import/construction/request rejects configured key logging |
+| `KE_GUARDED_LIFECYCLE_API_KEY` | approved guarded lifecycle | distinct protected service credential, not evidence/OIDC secret |
+| `KE_GUARDED_EVIDENCE_ADMISSION`, `KE_RAG_ACTIVATION_RECONCILIATION`, `KE_GUARDED_RECEIPT_LIFECYCLE`, `KE_REVIEW_WORKSPACE_CATALOGUE`, `KE_APPROVED_CANDIDATE_RECEIPTS`, `KE_NUMERIC_EVIDENCE_FIDELITY`, `KE_CANONICAL_ANCHOR_RECOVERY`, `KE_EXTRACTION_COMPLETENESS` | active optional features | eight strict default-off security/qualification gates, not globally retired |
+| `KE_EXPERIMENTAL_DURABLE_EXTRACTION`, `KE_EXPERIMENTAL_EVIDENCE_RESOLUTION`, `KE_EXPERIMENTAL_COMPACT_EVIDENCE_RESOLUTION` | disposable approved experiments | three strict default-off switches, dependency guarded |
+| `KE_EXPERIMENTAL_DURABLE_ROOT`, `KE_EXPERIMENTAL_MODEL_MANIFEST_SHA256`, `KE_EXPERIMENTAL_PARSER_SHA256` | durable experiment only | explicit existing private disposable root, exact approved runtime/parser pins |
+| `KE_EXPERIMENTAL_EVIDENCE_RESOLUTION_POLICY_SHA256` | evidence-resolution policy only | optional independently approved policy pin, private fixed relative policy file |
+| `KE_EXPERIMENTAL_EXTRACTION_SCOPE` | disposable case scope | explicit private-case only under durable authorization; absent shared does not authorize private case |
+| `KE_EXPERIMENTAL_CASE_CA`, `KE_EXPERIMENTAL_CASE_CA_SHA256`, `KE_EXPERIMENTAL_CASE_AUTHORITY_ORIGIN` | private-case experiment only | protected exact CA bytes/pin, exact loopback HTTPS authority endpoint |
+| `KE_EXPERIMENTAL_CASE_AUTHORITY_KEY`, `KE_EXPERIMENTAL_CASE_JOB_TOKEN` | private-case experiment only | distinct protected key and purpose-specific job token; no fallback to shared or query/index credentials |
+
+Fixed loopback bind, request/response size ceilings, bounded retries, guarded
+model and parser policy, fixed relative private custody files, and source
+identity/authorization invariants are intentionally not arbitrary tuning
+knobs. Explicit standalone `--timeout` remains bounded 1–600 seconds;
+collaborative qualified stock timeout, context and concurrency stay pinned.
+The OIDC introspection response guard uses the existing five-second socket
+inactivity timeout plus monotonic late-result denial, not a hard socket
+cancellation guarantee. See the source audit for exact active references and
+retained limits. Actual protected profile admission, current authority
+producer and native model/runtime evidence remain separate release gates.
