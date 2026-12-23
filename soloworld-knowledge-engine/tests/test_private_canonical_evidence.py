@@ -1,10 +1,12 @@
 """Synthetic integrity controls only; these do not qualify a producer or grant."""
 from copy import deepcopy
 from hashlib import sha256
+import json
 from unittest import TestCase
 
 from knowledge_engine.evidence_client import EvidenceError
-from knowledge_engine.private_canonical_evidence import verify_projection
+from knowledge_engine.private_canonical_evidence import (MAX_PACKET_WIRE_BYTES, MAX_PUBLICATION_WIRE_BYTES,
+    bind_candidate_source, verify_canonical_wire, verify_projection)
 
 
 def digest(value):
@@ -106,3 +108,112 @@ class CanonicalProjectionTests(TestCase):
                              ("utf8_start", 2), ("utf8_end", 3), ("span_sha256", "9"*64)):
             with self.subTest(key=key), self.assertRaises(EvidenceError):
                 projection.exact_span(**{**args, key: invalid})
+
+    def raw_candidate(self, projection):
+        page = projection.pages[0]
+        return {
+            "candidate_id": "cand-" + "b"*16, "document_id": projection.document_id,
+            "revision_id": page.revision_id, "page_number": page.physical_page,
+            "text_sha256": page.text_sha256, "pass": "A",
+            "exact_quote": "éத", "extracted_statement": "éத",
+            "char_start": 1, "char_end": 3, "validation_status": "verified",
+            "anchor_status": "exact_unique_text",
+        }
+
+    def test_canonical_candidate_preserves_uuid_publication_and_multibyte_offsets(self):
+        projection = self.verify(*fixture())
+        raw = self.raw_candidate(projection)
+        before = deepcopy(raw)
+        digests = []
+        for stage in ("A", "B"):
+            result = bind_candidate_source(projection, {**raw, "pass": stage})
+            self.assertEqual(result.candidate_pass, stage)
+            digests.append(result.attribution_sha256)
+            self.assertEqual(result.case_id, projection.case_id)
+            self.assertEqual(result.document_id, projection.document_id)
+            self.assertEqual(result.index_job_id, projection.index_job_id)
+            self.assertEqual(result.receipt_sha256, projection.receipt_sha256)
+            self.assertEqual(result.revision_id, projection.pages[0].revision_id)
+            self.assertEqual((result.cp_start, result.cp_end, result.utf8_start, result.utf8_end), (1, 3, 1, 6))
+            self.assertEqual(result.span_sha256, digest("éத"))
+            self.assertEqual(result.attribution_sha256,
+                             bind_candidate_source(projection, {**raw, "pass": stage}).attribution_sha256)
+            self.assertFalse(hasattr(result, "accepted"))
+            self.assertFalse(hasattr(result, "generation_authorized"))
+            self.assertNotIn(raw["exact_quote"], repr(result))
+        self.assertEqual(len(set(digests)), 2)
+        self.assertEqual(raw, before)
+
+    def test_canonical_candidate_rejects_stale_or_nonexact_anchor(self):
+        projection = self.verify(*fixture())
+        raw = self.raw_candidate(projection)
+        for key, invalid in (
+            ("candidate_id", "fake"), ("document_id", "d"*64),
+            ("revision_id", projection.pages[1].revision_id), ("page_number", True),
+            ("page_number", 2), ("text_sha256", "9"*64), ("exact_quote", "A"),
+            ("extracted_statement", "not the quote"), ("char_start", True),
+            ("char_start", 0), ("char_end", 2), ("pass", "C"),
+            ("anchor_status", "unresolved_text"), ("validation_status", "quarantined"),
+        ):
+            with self.subTest(key=key), self.assertRaises(EvidenceError):
+                bind_candidate_source(projection, {**raw, key: invalid})
+        repeated = self.verify(*fixture(("Aéதமிழ் éத",)))
+        with self.assertRaises(EvidenceError):
+            bind_candidate_source(repeated, self.raw_candidate(repeated))
+        with self.assertRaises(EvidenceError):
+            bind_candidate_source(object(), raw)
+
+    def test_attribution_digest_changes_with_current_publication(self):
+        packet, manifest = fixture()
+        original = self.verify(packet, manifest)
+        changed = self.verify(packet, {**manifest, "receiptSha256": "e"*64})
+        raw = self.raw_candidate(original)
+        a = bind_candidate_source(original, raw)
+        b = bind_candidate_source(changed, raw)
+        self.assertNotEqual(a.attribution_sha256, b.attribution_sha256)
+        self.assertEqual(a.span_sha256, b.span_sha256)
+
+    @staticmethod
+    def wire(value):
+        return json.dumps(value, separators=(",", ":"), ensure_ascii=True).encode("ascii")
+
+    def test_wire_exact_source_projection_and_candidate_mapping(self):
+        packet, pub = fixture()
+        projection = verify_canonical_wire(publication_before=self.wire(pub),
+            packet=self.wire(packet), publication_after=self.wire(pub))
+        self.assertEqual(projection, self.verify(packet, pub))
+        self.assertEqual(bind_candidate_source(projection, self.raw_candidate(projection)),
+                         bind_candidate_source(self.verify(packet, pub), self.raw_candidate(projection)))
+
+    def test_wire_duplicate_malformed_float_nonfinite_and_oversized_deny(self):
+        packet, pub = fixture()
+        valid = dict(publication_before=self.wire(pub), packet=self.wire(packet), publication_after=self.wire(pub))
+        bad = [
+            ("publication_before", valid["publication_before"].replace(b'"caseId":', b'"caseId":"x","caseId":',1)),
+            ("publication_after", b" " * (MAX_PUBLICATION_WIRE_BYTES + 1)),
+            ("packet", valid["packet"].replace(b'"physicalPage":1', b'"physicalPage":1,"physicalPage":1',1)),
+            ("packet", valid["packet"].replace(b'"physicalPage":1', b'"physicalPage":1.0',1)),
+            ("packet", valid["packet"].replace(b'"physicalPage":1', b'"physicalPage":NaN',1)),
+            ("packet", valid["packet"].replace(b'"physicalPage":1', b'"physicalPage":-1',1)),
+            ("packet", valid["packet"].replace(b'"physicalPage":1', b'"physicalPage":1000',1)),
+            ("packet", b"\xef\xbb\xbf"+valid["packet"]),
+            ("packet", valid["packet"].decode("ascii").encode("utf-16")),
+            ("packet", b"[" * 2048),
+            ("packet", b"\xff"),
+            ("packet", b"{}{}"),
+            ("packet", b" " * (MAX_PACKET_WIRE_BYTES + 1)),
+            ("packet", packet),
+        ]
+        for key, value in bad:
+            with self.subTest(key=key), self.assertRaisesRegex(EvidenceError, "Canonical private evidence withheld"):
+                verify_canonical_wire(**{**valid, key: value})
+
+    def test_wire_changed_manifest_rejected_before_packet_decode(self):
+        from unittest.mock import patch
+        from knowledge_engine import private_canonical_evidence as module
+        packet, pub = fixture()
+        with patch.object(module, "_decode_wire", wraps=module._decode_wire) as decode:
+            with self.assertRaises(EvidenceError):
+                verify_canonical_wire(publication_before=self.wire(pub), packet=self.wire(packet),
+                    publication_after=self.wire({**pub, "receiptSha256": "9"*64}))
+            self.assertEqual(decode.call_count, 2)

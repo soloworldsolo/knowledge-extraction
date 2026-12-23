@@ -17,6 +17,12 @@ The independent KE validator verifies the RAG-side proposed inert projection:
   limits. This integrity projection is explicitly not admission, redaction review,
   PDF completeness, live authorization, provider permission or acceptance.
 
+Strict wire entrypoint additionally rejects duplicate keys at all nesting
+levels, malformed UTF-8/JSON, floats/nonfinite values and bodies beyond the
+existing 4096-byte 15f descriptor bound or the packet's 6×2 MiB worst-case JSON
+text escaping plus exact 32-page framing. This prepares a transport boundary
+without opening a route or asserting producer identity.
+
 This module is intentionally not mounted or imported by startup. The legacy
 EvidenceClient still expects global X-API-Key catalogue paths and a 64hex revision
 identifier; do not route a private case through it. CaseAuthorityGate.observe
@@ -24,6 +30,13 @@ expects legacy guarded_original_id/guarded_activation_lineage and a current
 nonce-bound binding response from /internal/ke/case-authority/v1/observe, absent in
 the approved producer. Do not synthesize these identities using UUIDs or a digest,
 and do not feed this projection into existing legacy checkpoints or model calls.
+
+The canonical candidate source mapper now binds existing Pass A/B raw candidate
+output to exact UUID page and publication provenance, using the current
+pipeline's unique-literal validation and both offset systems. Its deterministic
+attribution digest is a replay/matching aid only, not a permit or substitute for
+an authenticated current job. It does not trust model anchor offsets or create
+a legacy revision ID, accept a fact, persist an output or execute inference.
 
 Remaining implementation dependency:
 1. Existing PostgreSQL case authorization must issue/observe an exact delegated

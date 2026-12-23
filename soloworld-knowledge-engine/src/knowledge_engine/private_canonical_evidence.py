@@ -4,12 +4,13 @@ Not an EvidenceClient, job grant, eligibility proof, or activation. No network,
 workspace, provider, query permission or automatic legacy-ID conversion.
 The caller must establish live case/workload authority and admission separately.
 """
-from dataclasses import dataclass, field
+from dataclasses import asdict, dataclass, field
 from hashlib import sha256
+import json
 import re
 from uuid import UUID
 
-from knowledge_engine.evidence_client import EvidenceError
+from knowledge_engine.evidence_client import (EvidenceError, canonical_sha256, _unique_keys, _reject_constant)
 
 _HEX = re.compile(r"[0-9a-f]{64}\Z")
 _PUBLICATION = frozenset({
@@ -28,6 +29,21 @@ _MAX_PAGES = 32
 # Exact RAG canonical projection per-page UTF-8 bound.
 _MAX_PAGE_UTF8_BYTES = 65536
 _MAX_TEXT_BYTES = 2 * 1024 * 1024
+
+# The existing 15f reader already bounds each descriptor to 4096 bytes.
+MAX_PUBLICATION_WIRE_BYTES = 4096
+# Maximum ordinary JSON schema framing with 32 two-digit physical page ordinals, excluding raw text. Every
+# UTF-8 input byte can expand to at most six ASCII bytes under JSON escaping.
+# No additional arbitrary allowance for whitespace/metadata.
+_MAX_PACKET_FRAME = len(json.dumps({
+    "caseId": "0"*36, "documentId": "0"*36, "indexJobId": "0"*64,
+    "sourceSha256": "0"*64, "nativePacketSha256": "0"*64, "snapshotSha256": "0"*64,
+    "pages": [
+        {"physicalPage": _MAX_PAGES, "revisionId": "0"*36, "text": "", "textSha256": "0"*64}
+        for _ in range(_MAX_PAGES)
+    ],
+}, separators=(", ", ": "), ensure_ascii=True).encode("ascii"))
+MAX_PACKET_WIRE_BYTES = 6 * _MAX_TEXT_BYTES + _MAX_PACKET_FRAME
 
 
 def _need(ok):
@@ -146,3 +162,103 @@ def verify_projection(packet, *, publication_before, publication_after):
         p["receiptSha256"], p["pointSetSha256"], p["selectionSha256"], p["pointCount"],
         tuple(verified),
     )
+
+
+@dataclass(frozen=True, slots=True)
+class CanonicalCandidateSource:
+    """Exact source attribution for a raw candidate, not fact or job acceptance."""
+    candidate_id: str
+    candidate_pass: str
+    case_id: str
+    document_id: str
+    index_job_id: str
+    route_generation: str
+    source_sha256: str
+    native_packet_sha256: str
+    snapshot_sha256: str
+    receipt_sha256: str
+    selection_sha256: str
+    point_set_sha256: str
+    physical_page: int
+    revision_id: str
+    page_sha256: str
+    cp_start: int
+    cp_end: int
+    utf8_start: int
+    utf8_end: int
+    span_sha256: str
+
+    @property
+    def attribution_sha256(self):
+        """Stable exact source association for matching/replay checks, not a grant."""
+        return canonical_sha256(asdict(self))
+
+
+_CANDIDATE_ID = re.compile(r"cand-[a-f0-9]{16}\Z")
+
+
+def bind_candidate_source(projection, candidate):
+    """Bind existing raw Pass A/B candidate evidence to canonical page UUID.
+
+    Uses the existing unique-literal rule rather than trusting model offsets
+    or its anchor status. Do not pass the result into legacy workspace import,
+    mark it accepted, or persist/release it without independent job authority.
+    """
+    from knowledge_engine.pipeline import exact_match
+
+    _need(type(projection) is VerifiedCanonicalProjection and type(candidate) is dict)
+    candidate_id = candidate.get("candidate_id")
+    physical = candidate.get("page_number")
+    _need(type(candidate_id) is str and _CANDIDATE_ID.fullmatch(candidate_id)
+          and type(candidate.get("pass")) is str and candidate["pass"] in ("A", "B")
+          and candidate.get("document_id") == projection.document_id
+          and type(physical) is int and 1 <= physical <= len(projection.pages)
+          and candidate.get("validation_status") == "verified"
+          and candidate.get("anchor_status") == "exact_unique_text")
+    page = projection.pages[physical - 1]
+    _need(page.physical_page == physical and candidate.get("revision_id") == page.revision_id
+          and candidate.get("text_sha256") == page.text_sha256)
+    quote = candidate.get("exact_quote")
+    start, end = candidate.get("char_start"), candidate.get("char_end")
+    _need(type(quote) is str and candidate.get("extracted_statement") == quote
+          and type(start) is int and type(end) is int
+          and exact_match(page.text, quote) == (start, end))
+    # The projection validator has already checked UTF-8 integrity of the page.
+    prefix = page.text[:start].encode("utf-8")
+    raw = quote.encode("utf-8")
+    utf8_start, utf8_end = len(prefix), len(prefix) + len(raw)
+    span_sha256 = sha256(raw).hexdigest()
+    _need(projection.exact_span(physical_page=physical, revision_id=page.revision_id,
+          cp_start=start, cp_end=end, utf8_start=utf8_start, utf8_end=utf8_end,
+          span_sha256=span_sha256) == quote)
+    return CanonicalCandidateSource(
+        candidate_id, candidate["pass"], projection.case_id, projection.document_id, projection.index_job_id,
+        projection.route_generation, projection.source_sha256, projection.native_packet_sha256,
+        projection.snapshot_sha256, projection.receipt_sha256, projection.selection_sha256,
+        projection.point_set_sha256, physical, page.revision_id, page.text_sha256,
+        start, end, utf8_start, utf8_end, span_sha256)
+
+def _wire_positive_integer(value):
+    _need(re.fullmatch(r"[1-9][0-9]{0,2}", value) is not None)
+    return int(value)
+
+
+def _decode_wire(raw, maximum):
+    _need(type(raw) is bytes and 0 < len(raw) <= maximum)
+    try:
+        return json.loads(raw.decode("utf-8"), object_pairs_hook=_unique_keys,
+                          parse_constant=_reject_constant, parse_float=_reject_constant,
+                          parse_int=_wire_positive_integer)
+    except (ValueError, UnicodeError, RecursionError, TypeError):
+        raise EvidenceError("Canonical private evidence withheld") from None
+
+
+def verify_canonical_wire(*, publication_before, packet, publication_after):
+    """Strict bounded wire decoding only; does not open a route or authorize release."""
+    before = _decode_wire(publication_before, MAX_PUBLICATION_WIRE_BYTES)
+    after = _decode_wire(publication_after, MAX_PUBLICATION_WIRE_BYTES)
+    _publication(before)
+    _publication(after)
+    _need(before == after)
+    pages = _decode_wire(packet, MAX_PACKET_WIRE_BYTES)
+    return verify_projection(pages, publication_before=before, publication_after=after)
