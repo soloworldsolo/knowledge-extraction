@@ -1,42 +1,43 @@
 # SoloWorld Knowledge Engine
 
-Standalone evidence-grounded knowledge discovery proof of concept. The v1 CLI
-uses an authenticated RagPipeline evidence endpoint; it does not read PDFs,
-Qdrant, or SQL. Configure the origin and inject the API key through the
-environment. Use a loopback HTTP or HTTPS origin.
+The Python package implements evidence-grounded provisional knowledge discovery, exact page/offset attribution, collaborative review and experimental durable extraction. It consumes authenticated RAGPipeline evidence rather than reading PDFs, SQL, Qdrant or Neo4j directly. It is not a fact acceptance or graph publication authority.
+
+## Operating modes
+
+| Mode | Interface | Requirements and limits |
+|---|---|---|
+| Read-only readiness | `knowledge_engine.collaborative_http.main_read_only()` | Explicit `KE_COLLABORATIVE_PORT`; fixed loopback bind, exact GET `/health` only. No model, workspace, poller, OIDC, evidence or private-case credentials needed. This is transport liveness, not workload readiness. |
+| CLI evidence | `knowledge-engine documents`, `ingest`, `search`, `discover` | Approved legacy evidence origin and scoped API key. Ingest and discovery do not invoke inference; search is an explicit authorized operation, not an implicit fallback. |
+| CLI model extraction | `knowledge-engine smoke`, `run` | Explicit approved model and origin, bounded timeout, exact source revision and private output. No implicit provider/model fallback or model download. |
+| Collaborative | `knowledge-engine-collaborative` | Explicit authorized workspace, model, OIDC and evidence profiles; existing feature and experimental gates. Active health is process-only, not authorization/model readiness. |
+| Protected private case | Existing guarded experimental path | Withheld until independently verified current case/job authority, canonical eligible source producer, admission and protected runtime are integrated and approved. A shared API key or indexing/query permit is not a replacement. |
+
+The approved project-level launcher owns environment loading and startup. Do not use CLI examples to bypass the application’s current activation restrictions.
+
+## Configuration
+
+Use the protected per-environment deployment profile prepared by the Investigations launcher, not source edits or a copied actual environment. Keep test and actual endpoints, trust stores, model/artifact pins, workspace and credentials separate. See [deployment configuration](docs/local-deployment-config.md), the [source audit](docs/DEPLOYMENT_CONFIGURATION_AUDIT.md) and [.env.example](.env.example).
+
+An approved model is selected explicitly using `KE_LOCAL_MODEL` and `KE_LOCAL_MODEL_URL`. Standalone `--model`/`--model-url` override those values only for an expressly authorized invocation. All active HTTPS clients verify certificate and hostname; explicit CA references must agree. OIDC introspection must use the exact configured HTTPS issuer, endpoint and resource/audience, with a distinct human client. Protected private-case CA bytes remain independently pinned. The launcher must exclude ambient provider credentials and TLS key logging. Readiness mode does not need unrelated credentials or CAs.
+
+Never expose passwords, client secrets, access tokens, private keys, source pages or results in Git, command arguments, logs or screenshots. Source manifests and candidate reports can contain private evidence. Use an owner-private mode-0700 output directory and keep files protected.
+
+## Evidence and results
+
+The legacy evidence client requires an explicitly authorized document and immutable revision. It checks page order and UTF-8 text hashes. Offsets identify exact page text, not PDF byte offsets or unrelated older versions. Optional geometry is only the PDF page MediaBox and rotation. Empty and partial pages are preserved; they are not evidence that a fact is absent. No parser, revision, model or store is substituted when authorization or integrity fails.
+
+Candidate results are provisional. Literal evidence anchoring is necessary but does not establish admissibility or factual correctness. Run reports distinguish attempted, succeeded, empty, failed and no-eligible-anchor pages per pass. Incomplete CLI runs exit 2; unavailable/invalid evidence fails closed. The manifest retains source snapshot and locally committed page JSONL digests. Benchmark scoring must retain raw occurrences, duplicates and withheld rows rather than report only successful candidates.
+
+## Development (source only)
+
+Python 3.11+ is declared in `pyproject.toml`; LangExtract 1.7.2 is pinned. Use the existing approved offline dependency closure and interpreter; dependency installation, downloads and provider operation are not implied by these source checks.
+
+From this package directory, using the existing approved interpreter:
 
 ```bash
-pip install -e ".[test]"
-knowledge-engine --evidence-origin http://127.0.0.1:8000 documents
-knowledge-engine ingest --document-id "$DOCUMENT_ID" --revision-id "$REVISION_ID" --output "$PRIVATE_OUTPUT"
-knowledge-engine smoke --document-id "$DOCUMENT_ID" --revision-id "$REVISION_ID" --output "$PRIVATE_OUTPUT" --model-url http://127.0.0.1:19491
-knowledge-engine run --document-id "$DOCUMENT_ID" --revision-id "$REVISION_ID" --output "$PRIVATE_OUTPUT" --model-url http://127.0.0.1:19491
-pytest -q
+PYTHONPATH=src python -m unittest discover -s tests -p 'test_collaborative_configuration.py' -v
+PYTHONPATH=src python -m unittest discover -s tests -p 'test_introspection_wire.py' -v
+PYTHONPATH=src python -m unittest discover -s tests -p 'test_tls_trust.py' -v
 ```
 
-Use `RAG_EVIDENCE_ORIGIN` instead of the global option when convenient.
-`RAG_EVIDENCE_API_KEY` is required for all operations; never put it in commands
-or reports. The selected document and immutable revision are required. Source
-availability, revision, complete 1-based page order, and exact UTF-8 page
-text hashes are checked. Page text is kept unchanged, including empty and
-partial physical pages; do not treat them as proof that a fact is absent.
-Offsets refer to the exact RagPipeline page text identified by its digest,
-not PDF bytes or older pypdf text. Optional geometry describes only the PDF page MediaBox and rotation, not the location of any text or fact.
-
-Use `knowledge-engine search --document-id ... --revision-id ... --query ...`
-only when you expressly need scoped search. The ordinary ingest/run path never
-searches or substitutes another revision, PDF parser, or data store.
-Transient read errors have bounded retries; invalid, stale, and unauthorized
-responses fail closed. Use a new or empty owner-private mode 0700 output directory for each run; the JSONL pages and
-candidate reports contain potentially sensitive text. Never commit real
-or personal document outputs. The published pre-v1 commit remains the
-rollback point, not a runtime fallback.
-
-Smoke/run retain LangExtract's existing local Ollama inference and
-relationship/candidate flows. Use `--model-url http://127.0.0.1:19491`
-on smoke/run to direct both passes to a separate Ollama instance. An explicit URL is required; there is no shared
-server default. Validation of a source quote is not
-acceptance of an extracted fact. Ingest and document listing do not invoke
-Ollama. Inference is not needed for the client tests.
-
-The run report records attempted, succeeded, empty, failed, and no-eligible-anchor pages by pass. Incomplete runs exit 2 instead of reporting success. The source manifest retains the upstream snapshot digest and the exact locally committed page JSONL digest.
+These are synthetic configuration/authorization controls, not actual Keycloak or model acceptance. The existing GitHub Actions workflow discovers the source-focused tests. Real application acceptance requires the explicitly authorized integrated profile and current source/artifact review. No production deployment, live model execution, graph generation or protected indexing activation is authorized by this documentation.
