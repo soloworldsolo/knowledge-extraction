@@ -3,6 +3,7 @@ import argparse
 import hashlib
 import json
 import math
+from uuid import UUID
 from pathlib import Path
 
 
@@ -16,9 +17,29 @@ def sha(value):
 
 
 def load(path, digest):
-    data = Path(path).read_bytes()
-    need(sha(data) == digest, "input pin mismatch")
-    return json.loads(data)
+    def pairs(items):
+        row = dict(items)
+        need(len(row) == len(items), "duplicate JSON key")
+        return row
+    with Path(path).open("rb") as stream:
+        data = stream.read(2 * 1024 * 1024 + 1)
+    need(len(data) <= 2 * 1024 * 1024 and sha(data) == digest, "input size or pin mismatch")
+    return json.loads(data, object_pairs_hook=pairs)
+
+
+def fields(value, names):
+    need(type(value) is dict and set(value) == set(names.split()), "unexpected field shape")
+
+
+def uuid(value):
+    need(type(value) is str and str(UUID(value)) == value and UUID(value).int != 0,
+         "noncanonical UUID")
+    return value
+
+
+def candidate_digest(candidate):
+    return sha(json.dumps(candidate, sort_keys=True, separators=(",", ":"),
+                          ensure_ascii=False, allow_nan=False).encode("utf-8"))
 
 
 def witness(page, start, end, digest):
@@ -67,20 +88,39 @@ def matched(options):
     return pairs
 
 
-def score(gold, pages, result, document_sha, revisions):
+def score(gold, pages, result, document_sha, revisions, review=None, pins=None):
+    fields(result,"document_sha256 arm measurements claims abstentions")
     need(result["document_sha256"] == document_sha and
          result["arm"] in ("semantic-only", "deterministic-only", "combined"), "wrong result scope")
     need(set(revisions) == {str(i) for i in range(1,len(pages)+1)}, "revision map incomplete")
+    identifiers = set()
+    for n,p in enumerate(pages,1):
+        rev = revisions[str(n)]
+        fields(rev, "id text_sha256")
+        ID = uuid(rev["id"])
+        need(ID not in identifiers and rev["text_sha256"] == sha(p), "invalid revision scope")
+        identifiers.add(ID)
     measurements = result["measurements"]
-    for key in ("wall_seconds", "peak_rss_bytes"):
-        value = measurements[key]
-        need(type(value) in (int,float) and math.isfinite(value) and value > 0, "invalid run receipt")
+    fields(measurements,"wall_seconds peak_rss_bytes")
+    wall, rss = measurements["wall_seconds"], measurements["peak_rss_bytes"]
+    need(type(wall) in (int,float) and 0 < wall <= 365*86400 and math.isfinite(wall)
+         and type(rss) is int and 0 < rss <= 2**63-1, "invalid run receipt")
     claims, skipped = result["claims"], result["abstentions"]
-    need(isinstance(claims,list) and len(claims)<=512 and isinstance(skipped,list)
-         and len(set(skipped)) == len(skipped) and set(skipped)<=gold.keys(), "invalid candidate list")
+    need(type(claims) is list and len(claims)<=512 and type(skipped) is list
+         and all(type(i) is str for i in skipped) and len(set(skipped)) == len(skipped)
+         and set(skipped)<=gold.keys(), "invalid candidate list")
+    candidate_ids = set()
+    verified = {}
     strict, whitespace = [], []
     invalid = 0
     for c in claims:
+        fields(c, "id claim attribution page revision_id evidence")
+        candidate = uuid(c["id"])
+        need(candidate not in candidate_ids, "duplicate candidate identity")
+        candidate_ids.add(candidate)
+        need(type(c["evidence"]) is list and len(c["evidence"]) <= 128, "invalid evidence list")
+        for a in c["evidence"]:
+            fields(a,"start_utf8 end_utf8 quote_sha256")
         try:
             n = c["page"]
             need(type(n) is int and 1 <= n <= len(pages), "invalid page")
@@ -91,11 +131,13 @@ def score(gold, pages, result, document_sha, revisions):
                        for a in c["evidence"])
             need(pins and len(pins)==len(c["evidence"]), "missing/duplicate candidate evidence")
             line, attribution = c["claim"], c["attribution"]
-            need(isinstance(line,str) and isinstance(attribution,str), "invalid claim")
+            need(type(line) is str and 0 < len(line) <= 8192 and type(attribution) is str
+                 and 0 < len(attribution) <= 1024, "invalid claim")
         except (KeyError, ValueError, TypeError):
             invalid += 1
             strict.append([]);whitespace.append([])
             continue
+        verified[candidate]=(n, attribution, pins)
         eligible=[(key, gline) for key,(p,gline,actor,anchors) in gold.items()
                   if p==n and actor==attribution and pins <= anchors]
         strict.append([key for key,gline in eligible if gline==line])
@@ -104,7 +146,10 @@ def score(gold, pages, result, document_sha, revisions):
         pairs=matched(options)
         hit=len(pairs)
         need(not set(pairs).intersection(skipped), "contradictory matched claim and abstention")
-        return dict(matches=hit, precision=(hit/len(claims) if claims else None),
+        anchor_hits=sum(len(verified[claims[i]["id"]][2]) for i in pairs.values())
+        full=sum(verified[claims[i]["id"]][2] == gold[key][3] for key,i in pairs.items())
+        return dict(matches=hit, anchors_covered=anchor_hits,
+                    reference_anchors=sum(len(g[3]) for g in gold.values()), fully_witnessed=full, precision=(hit/len(claims) if claims else None),
                     recall=(hit/len(gold) if gold else None),
                     f1=(2*hit/(len(claims)+len(gold)) if claims or gold else None),
                     unmatched=len(claims)-hit, duplicate_or_competing=sum(bool(x) for x in options)-hit,
@@ -112,12 +157,57 @@ def score(gold, pages, result, document_sha, revisions):
     return dict(status="RESULT_SCORED_NOT_AUTHORITY_ATTESTED", arm=result["arm"],
                 measurements={k:measurements[k] for k in ("wall_seconds","peak_rss_bytes")}, strict=summary(strict), whitespace=summary(whitespace),
                 invalid_evidence=invalid, explicit_abstentions=len(skipped),
+                semantic=semantic(gold, claims, verified, skipped, review, pins),
                 canonical_eligibility="NOT_ASSESSED")
+
+
+def semantic(gold, claims, verified, skipped, review, pins):
+    if review is None:
+        return {"status":"NOT_ADJUDICATED"}
+    fields(review,"reviewer_id reference_sha256 result_sha256 revisions_sha256 decisions")
+    uuid(review["reviewer_id"])
+    need(tuple(review[k] for k in ("reference_sha256","result_sha256","revisions_sha256")) == pins,
+         "review input pins disagree")
+    decisions = review["decisions"]
+    need(type(decisions) is list and len(decisions) == len(claims), "incomplete reviewer decisions")
+    candidates={c["id"]:c for c in claims}
+    hits, seen = set(), set()
+    unsupported=abstain=anchors=full=0
+    for d in decisions:
+        fields(d,"candidate_id candidate_sha256 gold_id decision")
+        cid=d["candidate_id"]
+        need(type(cid) is str and cid in candidates and cid not in seen, "invalid reviewer candidate")
+        seen.add(cid)
+        need(d["candidate_sha256"] == candidate_digest(candidates[cid]), "review candidate content changed")
+        label=d["gold_id"]
+        if d["decision"] == "SUPPORTED":
+            need(type(label) is str and label in gold and label not in hits and label not in skipped
+                 and cid in verified, "invalid/overlapping supported review")
+            n,actor,witnesses=verified[cid]
+            page,_,attribution,expected=gold[label]
+            need(n==page and actor==attribution and witnesses <= expected,
+                 "review evidence or attribution mismatch")
+            hits.add(label)
+            anchors+=len(witnesses)
+            full+=witnesses==expected
+        else:
+            need(label is None and d["decision"] in ("UNSUPPORTED","ABSTAIN"), "invalid review disposition")
+            unsupported+=d["decision"]=="UNSUPPORTED"
+            abstain+=d["decision"]=="ABSTAIN"
+    hit=len(hits)
+    predictions=len(claims)-abstain
+    return dict(status="ADJUDICATED_RECEIPT_SCORED_NOT_AUTHORITY_ATTESTED", matches=hit,
+                unsupported=unsupported, reviewer_abstentions=abstain,
+                missing=len(gold)-hit, anchors_covered=anchors, fully_witnessed=full,
+                reference_anchors=sum(len(g[3]) for g in gold.values()),
+                precision=hit/predictions if predictions else None,
+                recall=hit/len(gold) if gold else None,
+                f1=2*hit/(predictions+len(gold)) if predictions or gold else None)
 
 
 def main():
     p=argparse.ArgumentParser(description=__doc__)
-    for label in ("reference","page-text","pdf","revisions","result"):
+    for label in ("reference","page-text","pdf","revisions","result","review"):
         p.add_argument("--"+label)
         p.add_argument("--"+label+"-sha256")
     a=p.parse_args()
@@ -130,13 +220,16 @@ def main():
     if pages[-1]==b"": pages.pop()
     gold=verify_gold(ref,pages)
     if a.result is None:
+        need(a.review is None, "review requires an exact result")
         receipt=dict(status="NOT_RUN", reference_claims=len(gold),
                      reference_anchors=sum(len(g[3]) for g in gold.values()),
                      retrieval_reference_questions=len(ref["queries"]),
                      canonical_eligibility="NOT_ASSESSED")
     else:
         receipt=score(gold,pages,load(a.result,a.result_sha256),a.pdf_sha256,
-                      load(a.revisions,a.revisions_sha256))
+                      load(a.revisions,a.revisions_sha256),
+                      load(a.review,a.review_sha256) if a.review is not None else None,
+                      (a.reference_sha256,a.result_sha256,a.revisions_sha256))
     print(json.dumps(receipt,sort_keys=True,allow_nan=False))
 
 
