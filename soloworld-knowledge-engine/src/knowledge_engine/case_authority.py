@@ -189,6 +189,12 @@ class CaseAuthorityGate:
     def __init__(self, binding, issuer, config, origin, machine_key, job_token, ssl_context,
                  *, metrics=None, _opener=None):
         self._binding = _scope(binding, issuer, config)
+        # Check raw characters before urlsplit can remove whitespace, controls
+        # or empty query/fragment delimiters from a credential-bearing origin.
+        if type(origin) is not str or not origin or any(
+                c.isspace() or ord(c) < 32 or 127 <= ord(c) <= 159 or c in "?#\\"
+                for c in origin):
+            raise ValueError("Invalid case authority origin")
         try:
             endpoint = urlsplit(origin)
             port = endpoint.port
