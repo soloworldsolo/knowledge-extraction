@@ -15,6 +15,8 @@ on:
       - 'soloworld-knowledge-engine/tests/test_collaborative_configuration.py'
       - 'soloworld-knowledge-engine/src/knowledge_engine/private_canonical_evidence.py'
       - 'soloworld-knowledge-engine/tests/test_private_canonical_evidence.py'
+      - 'soloworld-knowledge-engine/src/knowledge_engine/canonical_benchmark_adapter.py'
+      - 'soloworld-knowledge-engine/tests/test_canonical_benchmark_adapter.py'
   workflow_dispatch:
 permissions:
   contents: read
@@ -44,6 +46,7 @@ jobs:
               "test_local_provider_configuration.py",
               "test_collaborative_configuration.py",
               "test_private_canonical_evidence.py",
+              "test_canonical_benchmark_adapter.py",
           ):
               part = unittest.defaultTestLoader.discover("tests", pattern=name)
               count = part.countTestCases()
