@@ -22,6 +22,8 @@ on:
       - 'soloworld-knowledge-engine/tests/test_tls_trust.py'
       - 'soloworld-knowledge-engine/tests/test_introspection_wire.py'
       - 'soloworld-knowledge-engine/tests/test_cli_output_custody.py'
+      - 'soloworld-knowledge-engine/src/knowledge_engine/outputs.py'
+      - 'soloworld-knowledge-engine/tests/test_report_attribution.py'
   workflow_dispatch:
 permissions:
   contents: read
@@ -54,6 +56,7 @@ jobs:
               "test_tls_trust.py",
               "test_introspection_wire.py",
               "test_cli_output_custody.py",
+              "test_report_attribution.py",
           ):
               part = unittest.defaultTestLoader.discover("tests", pattern=name)
               count = part.countTestCases()
