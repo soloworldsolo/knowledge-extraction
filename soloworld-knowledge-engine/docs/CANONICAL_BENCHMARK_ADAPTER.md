@@ -1,0 +1,83 @@
+# Offline canonical KE result adapter (#7 / #26 / #25)
+
+The existing `knowledge_candidates.json` is a consolidated *eligible-only*
+display export. Feeding it to the strict benchmark scorer drops duplicate,
+quarantined and unsupported occurrences and biases the prediction
+denominator. This narrow adapter preserves every raw pre-consolidation
+Pass A/B occurrence (including malformed/quarantined/duplicate rows) and
+maps exact canonical page UUID/UTF-8 witness coordinates to the already
+reviewed #26 score format.
+
+Inputs are the integrity-verified canonical #25 projection, exact raw candidate
+list bytes with independently obtained SHA-256, and exact measured-run receipt
+JSON bytes and SHA-256. The receipt must have schema KE_RAW_PRECONSOLIDATION_V1,
+status COMPLETED, capture_stage before_any_dedup_or_eligibility_filter, one existing arm (semantic-only, deterministic-only,
+combined), exact current publication scope, candidate artifact digest/count,
+measured wall_seconds and peak_rss_bytes, and explicit abstentions. A genuine
+runner must supply this receipt before consolidation and independently record
+the raw occurrence count/measurement. When the existing optional Pass A completeness
+path suppresses duplicate chunk candidates, even ORDERED_A_COMMITTED may already
+be deduplicated: neither that stage nor the consolidated display export suffices.
+A genuine canonical runner must capture every raw occurrence before both internal
+and display deduplication, or withhold the benchmark rather than claim the original
+denominator. This source adapter does not create or
+attest that run. NOT_RUN, FAILED, wrong scope, wrong pins and excessive
+predictions are withheld, never silently converted into a successful zero
+prediction result.
+
+Outputs are the existing #26 result/revisions/page-text shape plus a private
+occurrence-to-scorer-ID mapping. UUIDv5 IDs are deterministic *benchmark-local*
+identities keyed by receipt pin and raw occurrence ordinal; they are never
+PostgreSQL document/revision/candidate IDs or execution authorization.
+Duplicate occurrences therefore remain distinct rows for the one-to-one scorer.
+The existing projector and candidate attribution verifier bind UTF-8 offsets;
+unbound, malformed, or partial-page rows are represented with empty evidence,
+so they count as invalid predictions rather than disappearing. Exact anchor
+integrity is explicitly not canonical eligibility, semantic support, or
+accepted fact. No gold labels are read here. A page containing literal
+form-feed cannot be serialized into the scorer's physical-page delimiter
+format, so the adapter withholds rather than changing canonical bytes.
+
+This is source/testing preparation only. No provider, network, DB, model,
+private source, model output, or gold label has been accessed. The #25 current
+authority/eligible canonical producer and delegated job proof are not yet
+available, so the actual 13-page model run remains NOT_RUN. Use only the
+independently pinned reference set matching exact canonical page bytes; do not
+treat the historic #7 1,000-occurrence population and the separate 13-page
+integration check as equivalent benchmark arms.
+
+After separate approvals and source merges, use the existing #26 scorer,
+not a new scorer or improvised labels. Store actual artifacts in protected
+local custody, never in Git or public comments. Report strict/whitespace and
+semantic adjudication separately, preserve all existing canonical authority
+and workload gates.
+
+## Benchmark-only raw occurrence capture placement
+
+An explicit BenchmarkOccurrenceCapture keyword sink now exists for an enrolled
+future benchmark runner; ordinary Pass A/B never construct it and CLI/server
+startup do not expose an activation switch. It validates the complete exact
+canonical page roster in an owner-private existing output directory. A captures
+each constructed raw candidate immediately before optional completeness duplicate
+suppression; B captures immediately before appending to the relationship output.
+Serialization at capture time prevents later mutations/dedup from changing a
+raw occurrence. Nothing is written by the sink (in-memory bounded JSON only). It captures
+all constructed candidate occurrences before KE's duplicate suppression; it
+does not observe any malformed provider rows suppressed inside the upstream
+LangExtract parser. A separately verified runner must reconcile the exact raw
+provider receipt/parse completeness before asserting the measured capture-stage
+receipt or using these bytes. An explicit pipeline-completion artifact is not
+by itself a claim that every model response row parsed.
+Failed/partial/smoke, incomplete pass order/roster, scope drift, oversized capture
+or unclassified attempted Pass B with completeness flag refuse the artifact,
+never report a truncated complete result. The ordinary pipeline retains its
+existing behavior, file set and provider call plan when the keyword is absent.
+
+The existing legacy completeness parser still expects legacy 64hex document
+and revision IDs. The synthetic mocked duplicate-capture test qualifies only
+placement/denominator behavior, not actual canonical completeness/admission.
+The full canonical producer, delegated job authority, exact page eligibility
+and actual benchmark runner remain unavailable. Raw bytes may be handed to
+the existing protected evidence writer and independently measured-run receipt
+only after that runner rechecks authority; the sink itself does not create a
+receipt, write a file, authorize or invoke a provider.

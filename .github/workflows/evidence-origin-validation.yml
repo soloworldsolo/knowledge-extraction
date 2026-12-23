@@ -26,6 +26,10 @@ on:
       - 'soloworld-knowledge-engine/tests/test_cli_output_custody.py'
       - 'soloworld-knowledge-engine/src/knowledge_engine/outputs.py'
       - 'soloworld-knowledge-engine/tests/test_report_attribution.py'
+      - 'soloworld-knowledge-engine/src/knowledge_engine/canonical_benchmark_adapter.py'
+      - 'soloworld-knowledge-engine/tests/test_canonical_benchmark_adapter.py'
+      - 'soloworld-knowledge-engine/src/knowledge_engine/benchmark_occurrence_capture.py'
+      - 'soloworld-knowledge-engine/tests/test_benchmark_occurrence_capture.py'
   workflow_dispatch:
 permissions:
   contents: read
@@ -60,6 +64,8 @@ jobs:
               "test_introspection_wire.py",
               "test_cli_output_custody.py",
               "test_report_attribution.py",
+              "test_canonical_benchmark_adapter.py",
+              "test_benchmark_occurrence_capture.py",
           ):
               part = unittest.defaultTestLoader.discover("tests", pattern=name)
               count = part.countTestCases()
