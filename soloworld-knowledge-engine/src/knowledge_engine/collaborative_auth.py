@@ -4,8 +4,9 @@ from __future__ import annotations
 import base64
 from dataclasses import dataclass
 import json
+from http.client import HTTPException
 import time
-from urllib.error import HTTPError, URLError
+from urllib.error import HTTPError
 from urllib.parse import urlsplit, urlencode
 from urllib.request import HTTPSHandler, ProxyHandler, Request, build_opener
 
@@ -14,6 +15,8 @@ from knowledge_engine.evidence_client import _NoRedirect, _unique_keys, _reject_
 
 
 USER, ADMINISTRATOR = "USER", "ADMINISTRATOR"
+_INTROSPECTION_SECONDS = 5
+_MAX_INTROSPECTION_BYTES = 32768
 
 
 @dataclass(frozen=True)
@@ -80,19 +83,55 @@ class IntrospectionVerifier:
     def __call__(self, token):
         if not token or len(token) > 16384:
             return None
+        deadline = time.monotonic() + _INTROSPECTION_SECONDS
+
+        def require_current():
+            # Socket inactivity timeout alone is not an absolute cancellation
+            # deadline. Never authorize a late result, even after a slow read.
+            if time.monotonic() >= deadline:
+                raise IdentityUnavailable("Identity provider unavailable")
+
         request = Request(self._url, data=urlencode({"token": token}).encode("ascii"),
                           headers={"Authorization": self._authorization,
                                    "Content-Type": "application/x-www-form-urlencoded",
-                                   "Accept": "application/json"})
+                                   "Accept": "application/json", "Accept-Encoding": "identity"})
         try:
-            with self._opener.open(request, timeout=5) as response:
-                if response.headers.get_content_type() != "application/json":
+            with self._opener.open(request, timeout=_INTROSPECTION_SECONDS) as response:
+                require_current()
+                types = response.headers.get_all("Content-Type", [])
+                encodings = response.headers.get_all("Content-Encoding", [])
+                lengths = response.headers.get_all("Content-Length", [])
+                if (response.status != 200 or response.geturl() != self._url
+                        or len(types) != 1 or response.headers.get_content_type() != "application/json"
+                        or (encodings and (len(encodings) != 1 or encodings[0].lower() != "identity"))
+                        or len(lengths) > 1):
                     raise IdentityUnavailable("Identity provider unavailable")
-                data = response.read(32769)
-            if len(data) > 32768:
-                raise IdentityUnavailable("Identity provider unavailable")
-            info = json.loads(data, object_pairs_hook=_unique_keys, parse_constant=_reject_constant)
-        except (HTTPError, URLError, TimeoutError, ConnectionError, ValueError, RecursionError) as exc:
+                expected = None
+                if lengths:
+                    length = lengths[0]
+                    if (not length.isascii() or not length.isdecimal() or len(length) > 5
+                            or not 0 < int(length) <= _MAX_INTROSPECTION_BYTES):
+                        raise IdentityUnavailable("Identity provider unavailable")
+                    expected = int(length)
+                body = bytearray()
+                while True:
+                    require_current()
+                    chunk = response.read1(min(8192, _MAX_INTROSPECTION_BYTES + 1 - len(body)))
+                    require_current()
+                    if type(chunk) is not bytes or len(body) + len(chunk) > _MAX_INTROSPECTION_BYTES:
+                        raise IdentityUnavailable("Identity provider unavailable")
+                    if not chunk:
+                        break
+                    body.extend(chunk)
+                if expected is not None and len(body) != expected:
+                    raise IdentityUnavailable("Identity provider unavailable")
+            require_current()
+            # Strict UTF-8 decoding avoids json.loads(bytes) implicit UTF-16,
+            # UTF-32 and BOM handling. Duplicate keys and nonfinite values deny.
+            info = json.loads(body.decode("utf-8"), object_pairs_hook=_unique_keys,
+                              parse_constant=_reject_constant)
+            require_current()
+        except (OSError, HTTPException, ValueError, RecursionError) as exc:
             if isinstance(exc, HTTPError):
                 exc.close()
             raise IdentityUnavailable("Identity provider unavailable") from None
@@ -128,4 +167,7 @@ class IntrospectionVerifier:
         role = info.get("soloworld_role")
         if type(role) is not str or role not in (USER, ADMINISTRATOR):
             return None
+        if not self._clock() < exp:
+            return None
+        require_current()
         return Principal(sub, role)

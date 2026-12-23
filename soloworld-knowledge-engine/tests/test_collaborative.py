@@ -173,6 +173,8 @@ def test_engine_rechecks_scheduled_snapshot_before_writing(tmp_path):
 
 def _response(data):
     i=io.BytesIO(json.dumps(data).encode())
+    i.status=200
+    i.geturl=lambda: "https://id.example/introspect"
     i.headers=Message()
     i.headers["Content-Type"]="application/json"
     return i
