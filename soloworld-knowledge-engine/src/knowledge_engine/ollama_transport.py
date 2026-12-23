@@ -6,12 +6,11 @@ requests state or the installed dependency.
 """
 from importlib.metadata import version
 import json as json_codec
-import os
-from pathlib import Path
 import time
 from urllib.parse import urljoin
 
 from knowledge_engine.evidence_client import _unique_keys, _reject_constant
+from knowledge_engine.tls_trust import configured_ca_file, reject_key_logging
 
 # Existing durable checkpoint read/write size ceiling, not a new larger limit.
 _MAX_RESPONSE = 32 * 1024 * 1024
@@ -21,30 +20,7 @@ _PIN = "1.7.2"
 def _verify_tls(origin):
     if not origin.lower().startswith("https://"):
         return True  # Existing explicit loopback HTTP policy only.
-    # Session.trust_env=False also removes requests' implicit bundle lookup.
-    # Preserve one configured trust file, refusing ambiguous conflicting values
-    # rather than silently letting a Requests-specific value override the
-    # launcher-configured CA. None of these paths can disable validation.
-    configured = set()
-    for key in ("REQUESTS_CA_BUNDLE", "CURL_CA_BUNDLE", "SSL_CERT_FILE"):
-        value = os.getenv(key)
-        if not value:
-            continue
-        if any(ord(c) < 32 or 127 <= ord(c) <= 159 for c in value):
-            raise ValueError("Invalid configured Ollama TLS trust file")
-        try:
-            path = Path(value)
-            if not path.is_absolute():
-                raise ValueError
-            path = path.resolve(strict=True)
-            if not path.is_file():
-                raise ValueError
-        except (OSError, RuntimeError, ValueError):
-            raise ValueError("Invalid configured Ollama TLS trust file") from None
-        configured.add(str(path))
-    if len(configured) > 1:
-        raise ValueError("Conflicting configured Ollama TLS trust files")
-    return next(iter(configured), True)
+    return configured_ca_file() or True
 
 
 
@@ -60,6 +36,7 @@ class _BoundedResponse:
 class ScopedOllamaTransport:
     """One fresh proxy-free verified Session per provider POST (not per retry)."""
     def __init__(self, origin, model, timeout):
+        reject_key_logging()
         import requests
         from knowledge_engine.pipeline import validated_model_name, validated_model_url, validated_provider_timeout
         self.origin = validated_model_url(origin)
@@ -88,6 +65,10 @@ class ScopedOllamaTransport:
                 or type(headers) is not dict or headers != {
                     "Content-Type": "application/json", "Accept": "application/json"}):
             raise self._deny()
+        try:
+            reject_key_logging()
+        except ValueError:
+            raise self._deny() from None
         deadline = time.monotonic() + self.timeout
         with self._requests.Session() as session:
             session.trust_env = False
@@ -141,6 +122,7 @@ class ScopedOllamaTransport:
 
 def create_scoped_ollama(model_id, model_url, *, params, examples):
     """Explicit pinned provider and exact URL/model, no model-id routing or ambient API key."""
+    reject_key_logging()
     if version("langextract") != _PIN:
         raise ValueError("Unsupported Ollama provider contract")
     from langextract import factory

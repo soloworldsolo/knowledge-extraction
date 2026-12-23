@@ -171,7 +171,7 @@ class ScopedProviderTransportTests(TestCase):
                 self.assertEqual(transport.ScopedOllamaTransport(origin,self.model,10)._verify,str(ca.resolve()))
             with patch.dict(sys.modules,{"requests":requests}), patch.dict(os.environ,
                     {"REQUESTS_CA_BUNDLE":str(other),"SSL_CERT_FILE":str(ca)},clear=True):
-                with self.assertRaisesRegex(ValueError,"Conflicting configured Ollama TLS trust files"):
+                with self.assertRaisesRegex(ValueError,"Conflicting configured KE TLS trust files"):
                     transport.ScopedOllamaTransport(origin,self.model,10)
             with patch.dict(sys.modules,{"requests":requests}), patch.dict(os.environ,{"REQUESTS_CA_BUNDLE":"relative/path"},clear=True):
                 with self.assertRaises(ValueError):

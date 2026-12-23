@@ -127,6 +127,8 @@ def run_page(page, *, request, description, examples):
     if len(text) > _MAX_PAGE or not pinned:
         return [], blank_receipt(page, "unprocessed")
 
+    from knowledge_engine.tls_trust import reject_key_logging
+    reject_key_logging()
     from langextract import chunking, prompting, resolver
     from langextract.core import data, format_handler, tokenizer
     token = tokenizer.RegexTokenizer()

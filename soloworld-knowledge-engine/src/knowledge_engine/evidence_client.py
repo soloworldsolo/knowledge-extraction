@@ -8,7 +8,9 @@ import re
 import time
 from urllib.error import HTTPError, URLError
 from urllib.parse import urlencode, urlsplit
-from urllib.request import HTTPRedirectHandler, ProxyHandler, Request, build_opener
+from urllib.request import HTTPRedirectHandler, HTTPSHandler, ProxyHandler, Request, build_opener
+
+from knowledge_engine.tls_trust import client_tls_context
 
 _SHA = re.compile(r"[0-9a-f]{64}")
 _MAX_RESPONSE = 33 * 1024 * 1024
@@ -109,7 +111,11 @@ class EvidenceClient:
         self._key = api_key
         self._timeout = timeout
         self._attempts = attempts
-        self._opener = build_opener(ProxyHandler({}), _NoRedirect())
+        try:
+            context = client_tls_context(https=endpoint.scheme == "https")
+        except ValueError:
+            raise EvidenceError("Invalid configured KE TLS trust") from None
+        self._opener = build_opener(ProxyHandler({}), _NoRedirect(), HTTPSHandler(context=context))
 
     def _request(self, path, body=None):
         headers = {"Accept": "application/json", "X-API-Key": self._key}
