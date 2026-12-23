@@ -1,0 +1,16 @@
+name: KE offline grounded extraction
+on:
+  pull_request:
+    paths:
+      - 'tools/*score_grounded_extraction.py'
+      - '.github/workflows/grounded-extraction.yml'
+permissions:
+  contents: read
+jobs:
+  scorer:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 -B -m unittest -v test_score_grounded_extraction
+        working-directory: tools
