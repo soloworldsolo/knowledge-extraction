@@ -370,10 +370,11 @@ def main():
         guarded_admission = flags["KE_GUARDED_EVIDENCE_ADMISSION"]
         model, model_url = env["KE_LOCAL_MODEL"], env["KE_LOCAL_MODEL_URL"]
         validate_discovery_endpoint(model, model_url)
-        human_client = env["KE_OIDC_HUMAN_CLIENT_ID"] if guarded_admission else env.get("KE_OIDC_HUMAN_CLIENT_ID")
-        if guarded_admission:
-            validate_guarded_introspection_endpoint(env["KE_OIDC_INTROSPECTION_URL"], env["KE_OIDC_ISSUER"],
-                env["KE_OIDC_AUDIENCE"], env["KE_OIDC_CLIENT_ID"], human_client)
+        # Human/OIDC trust is required for every active collaborative listener,
+        # independent of optional evidence-processing capabilities.
+        human_client = env["KE_OIDC_HUMAN_CLIENT_ID"]
+        validate_guarded_introspection_endpoint(env["KE_OIDC_INTROSPECTION_URL"], env["KE_OIDC_ISSUER"],
+            env["KE_OIDC_AUDIENCE"], env["KE_OIDC_CLIENT_ID"], human_client)
         checkpoints = configuration(env, guarded_admission)
         resolution = resolution_configuration(env, guarded_admission)
         if checkpoints is not None and not flags["KE_RAG_ACTIVATION_RECONCILIATION"]:

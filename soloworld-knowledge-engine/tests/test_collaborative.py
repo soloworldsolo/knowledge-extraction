@@ -188,6 +188,8 @@ def test_introspection_claims_and_transport(monkeypatch):
         seen.append((req,timeout))
         return _response(base)
     monkeypatch.setattr(verifier._opener,"open",response)
+    assert verifier("bearer-token") is None
+    base["soloworld_role"]="USER"
     assert verifier("bearer-token")==Principal("verified","USER")
     base["soloworld_role"]="ADMINISTRATOR"
     assert verifier("bearer-token")==Principal("verified","ADMINISTRATOR")
@@ -253,7 +255,8 @@ def test_same_token_rechecks_idp_role_and_revocation_at_each_http_request(exampl
     assert workspace.poll_once()=="complete"
     verifier=IntrospectionVerifier("https://id.example/introspect","https://id.example","shared-audience",
                                     "ke-backend","fictional-secret",clock=lambda:100)
-    claims={"active":True,"iss":"https://id.example","aud":"shared-audience","exp":200,"sub":"new-account"}
+    claims={"active":True,"iss":"https://id.example","aud":"shared-audience","exp":200,
+            "sub":"new-account","soloworld_role":"USER"}
     introspected=[]
     def fake(req,timeout):
         introspected.append(req.data)
@@ -277,7 +280,7 @@ def test_same_token_rechecks_idp_role_and_revocation_at_each_http_request(exampl
         claims["soloworld_role"]="ADMINISTRATOR"
         assert get(AUDIT)[0]==200
         del claims["soloworld_role"]
-        assert get(AUDIT)[0]==403
+        assert get(AUDIT)[0]==401
         claims["soloworld_role"]="unknown"
         assert get("/v1/me")[0]==401
         claims["active"]=False

@@ -21,18 +21,24 @@ specific `KE_LOCAL_MODEL`, and unprivileged `KE_COLLABORATIVE_PORT`.
 Configure `RAG_EVIDENCE_ORIGIN` and `RAG_EVIDENCE_API_KEY` separately.
 `KE_POLL_SECONDS` optionally sets the bounded interval.
 
-Provision one IdP and token audience accepted by both RAG and KE. Configure
-the exact HTTPS `KE_OIDC_INTROSPECTION_URL`, trusted `KE_OIDC_ISSUER`
-and `KE_OIDC_AUDIENCE` (same issuer/audience as RagPipeline), plus the
-separate backend `KE_OIDC_CLIENT_ID` and `KE_OIDC_CLIENT_SECRET` via the
-process secret environment. KE verifies RFC 7662 active status, issuer,
-audience, subject, expiry, optional not-before, and optional Bearer token
-type. No redirects or ambient proxy. A trusted IdP introspection attribute
-`soloworld_role` must be exactly `ADMINISTRATOR` to elevate; exact `USER`
-or an absent role gives ordinary access. An explicitly malformed or
-unknown role is rejected. The IdP must prevent user self-assignment of
-this attribute. A role request header or generic claims cannot grant
-privilege. No token cache or manual per-app subject roster exists.
+Configure one enrolled Keycloak issuer and the exact resource audience
+for KE. For every active collaborative listener, set the exact HTTPS
+`KE_OIDC_ISSUER` and `KE_OIDC_INTROSPECTION_URL` (the issuer plus
+`/protocol/openid-connect/token/introspect`), an explicit
+`KE_OIDC_AUDIENCE` matching `KE_OIDC_CLIENT_ID`, the backend
+`KE_OIDC_CLIENT_SECRET` via protected process configuration, and the
+distinct login-only `KE_OIDC_HUMAN_CLIENT_ID`. These are mandatory even
+when guarded evidence admission is disabled. Never send human tokens or
+introspection credentials to another origin or realm. KE verifies RFC 7662
+active status, issuer, audience, subject, expiry, optional not-before,
+Bearer token type, and the enrolled human client. No redirects or ambient
+proxy. A trusted IdP introspection attribute `soloworld_role` must be
+exactly `ADMINISTRATOR` to elevate or exact `USER` for ordinary access.
+Absent, malformed or unknown roles are rejected. The IdP must prevent
+user self-assignment of this attribute. A role request header or generic
+claims cannot grant privilege. No token cache or manual per-app subject
+roster exists. Health-only startup remains credential-free and does not
+activate these routes or any extraction workload.
 
 Identity and role provisioning/revocation remain in the common IdP under
 its administrative controls. Neither app's review interface can create
@@ -68,10 +74,12 @@ commits review and audit together; file-backed state is bounded to 32 MiB.
 There is no remote deployment, shared production model access or global
 identity-provider mutation from this branch.
 
-The shared human audience must be issued only to authenticated human
-sessions by the IdP. Do not mint service grants for that audience; the two
-backend clients authenticate introspection only, and RagPipeline evidence
-uses its separately scoped read key.
+The enrolled human client must be login-only and distinct from the KE
+resource/introspection client. Do not mint service grants for the human
+audience or configure direct password grants/token exchange on the
+login-only client. RagPipeline evidence uses its separately scoped read
+key. Actual provider, private-case and runtime acceptance remain separately
+gated.
 
 ## Timing and manually confirmed names
 

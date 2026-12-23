@@ -1,5 +1,8 @@
 """Active startup must reject malformed deployment configuration before side effects."""
 from contextlib import contextmanager
+from email.message import Message
+import io
+import json
 import os
 from pathlib import Path
 from unittest import TestCase
@@ -17,7 +20,7 @@ ENV = {
     "RAG_EVIDENCE_API_KEY": "synthetic-evidence",
     "KE_OIDC_INTROSPECTION_URL": "https://127.0.0.1:19448/realms/fixture/protocol/openid-connect/token/introspect",
     "KE_OIDC_ISSUER": "https://127.0.0.1:19448/realms/fixture",
-    "KE_OIDC_AUDIENCE": "fixture-audience",
+    "KE_OIDC_AUDIENCE": "fixture-introspector",
     "KE_OIDC_CLIENT_ID": "fixture-introspector",
     "KE_OIDC_CLIENT_SECRET": "synthetic-secret",
     "KE_OIDC_HUMAN_CLIENT_ID": "fixture-browser",
@@ -77,8 +80,6 @@ class ActiveConfigurationTests(TestCase):
 
     def test_missing_required_settings_never_open_workspace(self):
         for name in ENV:
-            if name == "KE_OIDC_HUMAN_CLIENT_ID":
-                continue  # legacy unguarded mode retains optional human-client setting
             with self.subTest(name=name):
                 self.refused({key: value for key, value in ENV.items() if key != name})
         self.refused({**{key: value for key, value in ENV.items() if key != "KE_OIDC_HUMAN_CLIENT_ID"},
@@ -165,21 +166,81 @@ class ActiveConfigurationTests(TestCase):
         self.run_synthetic(ENV, False)
         self.run_synthetic({**ENV, **dict.fromkeys(SWITCHES, "0")}, False)
 
-    def test_guarded_introspection_rejects_unbound_endpoint_and_clients_before_clients(self):
-        base = {**ENV, "KE_GUARDED_EVIDENCE_ADMISSION": "1",
-                "KE_RAG_ACTIVATION_RECONCILIATION": "1",
-                "KE_OIDC_CLIENT_ID": ENV["KE_OIDC_AUDIENCE"]}
-        for change in (
-                {"KE_OIDC_INTROSPECTION_URL": "https://different.invalid/introspect"},
-                {"KE_OIDC_INTROSPECTION_URL": ENV["KE_OIDC_ISSUER"] + "/wrong"},
-                {"KE_OIDC_INTROSPECTION_URL": ENV["KE_OIDC_INTROSPECTION_URL"].replace("/fixture/", "/other/")},
-                {"KE_OIDC_CLIENT_ID": "wrong-resource"},
-                {"KE_OIDC_HUMAN_CLIENT_ID": ENV["KE_OIDC_AUDIENCE"]}):
-            with self.subTest(change=change):
-                self.refused({**base, **change}, before_clients=True)
+    def test_every_active_mode_rejects_unbound_endpoint_and_clients_before_clients(self):
+        for guarded in ("0", "1"):
+            base = {**ENV, "KE_GUARDED_EVIDENCE_ADMISSION": guarded,
+                    "KE_RAG_ACTIVATION_RECONCILIATION": guarded}
+            for change in (
+                    {"KE_OIDC_INTROSPECTION_URL": "https://different.invalid/introspect"},
+                    {"KE_OIDC_INTROSPECTION_URL": ENV["KE_OIDC_ISSUER"] + "/wrong"},
+                    {"KE_OIDC_INTROSPECTION_URL": ENV["KE_OIDC_INTROSPECTION_URL"].replace("/fixture/", "/other/")},
+                    {"KE_OIDC_CLIENT_ID": "wrong-resource"},
+                    {"KE_OIDC_HUMAN_CLIENT_ID": ENV["KE_OIDC_AUDIENCE"]},
+                    {"KE_OIDC_HUMAN_CLIENT_ID": ""},
+                    {"KE_OIDC_HUMAN_CLIENT_ID": " invalid"}):
+                with self.subTest(guarded=guarded, change=change):
+                    self.refused({**base, **change}, before_clients=True)
 
     def test_valid_explicit_ones_preserve_guarded_settings(self):
         self.run_synthetic({**ENV, **dict.fromkeys(SWITCHES, "1"),
                             "KE_OIDC_CLIENT_ID": ENV["KE_OIDC_AUDIENCE"],
                             "KE_GUARDED_LIFECYCLE_API_KEY": "life" * 8,
                             "KE_POLL_SECONDS": "30"}, True)
+
+
+class ActiveIdentityClaimTests(TestCase):
+    def test_explicit_role_and_bound_human_required_at_authorization(self):
+        # Keep the security regression in the existing stdlib-only CI suite.
+        from knowledge_engine.collaborative_auth import IntrospectionVerifier, Principal
+
+        baseline = {"active": True, "iss": ENV["KE_OIDC_ISSUER"],
+                    "aud": ENV["KE_OIDC_AUDIENCE"], "sub": "fixture-user",
+                    "exp": 200, "azp": ENV["KE_OIDC_HUMAN_CLIENT_ID"],
+                    "token_type": "Bearer", "soloworld_role": "USER"}
+
+        def response(claims):
+            result = io.BytesIO(json.dumps(claims).encode("utf-8"))
+            result.headers = Message()
+            result.headers["Content-Type"] = "application/json"
+            return result
+
+        verifier = IntrospectionVerifier(
+            ENV["KE_OIDC_INTROSPECTION_URL"], ENV["KE_OIDC_ISSUER"],
+            ENV["KE_OIDC_AUDIENCE"], ENV["KE_OIDC_CLIENT_ID"],
+            ENV["KE_OIDC_CLIENT_SECRET"], clock=lambda: 100,
+            human_client_id=ENV["KE_OIDC_HUMAN_CLIENT_ID"])
+        for role in ("USER", "ADMINISTRATOR"):
+            with patch.object(verifier._opener, "open", return_value=response(
+                    {**baseline, "soloworld_role": role})):
+                self.assertEqual(verifier("synthetic-token"), Principal("fixture-user", role))
+        denied = [
+            {k: v for k, v in baseline.items() if k != "soloworld_role"},
+            {k: v for k, v in baseline.items() if k != "azp"},
+            {**baseline, "soloworld_role": None},
+            {**baseline, "soloworld_role": "OWNER"},
+            {**baseline, "iss": ENV["KE_OIDC_ISSUER"] + "-wrong"},
+            {**baseline, "aud": "different-resource"},
+            {**baseline, "exp": 100},
+            {**baseline, "active": False},
+            {**baseline, "azp": ENV["KE_OIDC_CLIENT_ID"]},
+            {**baseline, "grant_type": "client_credentials"},
+        ]
+        for claims in denied:
+            with self.subTest(claims=claims), patch.object(
+                    verifier._opener, "open", return_value=response(claims)):
+                self.assertIsNone(verifier("synthetic-token"))
+
+    def test_legacy_direct_verifier_never_infers_user_from_missing_role(self):
+        from knowledge_engine.collaborative_auth import IntrospectionVerifier
+        verifier = IntrospectionVerifier(
+            ENV["KE_OIDC_INTROSPECTION_URL"], ENV["KE_OIDC_ISSUER"],
+            ENV["KE_OIDC_AUDIENCE"], ENV["KE_OIDC_CLIENT_ID"],
+            ENV["KE_OIDC_CLIENT_SECRET"], clock=lambda: 100)
+        claims = {"active": True, "iss": ENV["KE_OIDC_ISSUER"],
+                  "aud": ENV["KE_OIDC_AUDIENCE"], "sub": "default-only",
+                  "exp": 200}
+        result = io.BytesIO(json.dumps(claims).encode("utf-8"))
+        result.headers = Message()
+        result.headers["Content-Type"] = "application/json"
+        with patch.object(verifier._opener, "open", return_value=result):
+            self.assertIsNone(verifier("synthetic-token"))

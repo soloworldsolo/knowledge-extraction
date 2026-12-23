@@ -43,7 +43,7 @@ def _validated_https_identity_url(value, *, require_path):
 
 
 def validate_guarded_introspection_endpoint(url, issuer, audience, client_id, human_client_id):
-    """Bind guarded Keycloak introspection to the exact enrolled resource and realm."""
+    """Bind active Keycloak introspection to the exact enrolled resource and realm."""
     _validated_https_identity_url(url, require_path=True)
     _validated_https_identity_url(issuer, require_path=True)
     if (issuer.endswith("/") or any(c in issuer for c in "?#\\")
@@ -122,7 +122,8 @@ class IntrospectionVerifier:
                     or ("nbf" in info and not 0 < info["nbf"] <= 253402300799)
                     or "soloworld_role" not in info):
                 return None
-        role = info.get("soloworld_role", USER)
+        # Successful authentication alone cannot enroll an application user.
+        role = info.get("soloworld_role")
         if type(role) is not str or role not in (USER, ADMINISTRATOR):
             return None
         return Principal(sub, role)
