@@ -71,3 +71,41 @@ class TestBenchmark(unittest.TestCase):
                 score({},[b"a"],{**r,"measurements":measurements},"fixture",revisions)
         with self.assertRaises(ValueError):
             score({},[b"a"],r,"fixture",{"1":{**revisions["1"],"id":"not-a-uuid"}})
+
+    def test_entry_reports_two_candidates_full_and_partial_and_rejects_wrong_pins(self):
+        rev=str(UUID(int=10))
+        page=b"abcd"
+        a=(0,2,sha(b"ab")); b=(2,4,sha(b"cd"))
+        gold={"full":(1,"a","court",{a}),"partial":(1,"b","court",{a,b})}
+        def row(index):
+            return dict(id=str(UUID(int=index)),page=1,revision_id=rev,claim="paraphrase",
+                        attribution="court",evidence=[dict(start_utf8=0,end_utf8=2,quote_sha256=a[2])])
+        claims=[row(1),row(2)]
+        r=dict(document_sha256="fixture",arm="combined",claims=claims,abstentions=[],
+               measurements=dict(wall_seconds=1,peak_rss_bytes=10))
+        revisions={"1":dict(id=rev,text_sha256=sha(page))}
+        pins=("reference","result","revisions")
+        review=dict(reviewer_id=str(UUID(int=3)), reference_sha256=pins[0],
+                    result_sha256=pins[1],revisions_sha256=pins[2],
+                    decisions=[dict(candidate_id=c["id"], candidate_sha256=candidate_digest(c),
+                                    gold_id=label,decision="SUPPORTED")
+                               for label,c in zip(("full","partial"),claims)])
+        output=score(gold,[page],r,"fixture",revisions,review,pins)
+        self.assertEqual((output["semantic"]["matches"],output["semantic"]["fully_witnessed"],
+                          output["semantic"]["anchors_covered"]),(2,1,2))
+        with self.assertRaisesRegex(ValueError,"review input pins"):
+            score(gold,[page],r,"fixture",revisions,review,("wrong",*pins[1:]))
+
+    def test_rejects_nonfinite_non_utf8_or_oversized_input_before_parsing(self):
+        from pathlib import Path
+        from tempfile import TemporaryDirectory
+        from score_grounded_extraction import bounded_read, load
+        with TemporaryDirectory() as root:
+            p=Path(root)/"synthetic.json"
+            for raw in (b'{"x":NaN}', b'{"x":Infinity}', b'{"x":"\xff"}'):
+                p.write_bytes(raw)
+                with self.assertRaises(ValueError):
+                    load(p,sha(raw))
+            p.write_bytes(b"1234")
+            with self.assertRaisesRegex(ValueError,"input size"):
+                bounded_read(p,3)

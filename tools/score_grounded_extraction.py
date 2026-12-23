@@ -16,15 +16,23 @@ def sha(value):
     return hashlib.sha256(value).hexdigest()
 
 
+def bounded_read(path, limit):
+    with Path(path).open("rb") as stream:
+        data = stream.read(limit + 1)
+    need(len(data) <= limit, "input size exceeds limit")
+    return data
+
+
 def load(path, digest):
     def pairs(items):
         row = dict(items)
         need(len(row) == len(items), "duplicate JSON key")
         return row
-    with Path(path).open("rb") as stream:
-        data = stream.read(2 * 1024 * 1024 + 1)
-    need(len(data) <= 2 * 1024 * 1024 and sha(data) == digest, "input size or pin mismatch")
-    return json.loads(data, object_pairs_hook=pairs)
+    def invalid_constant(value):
+        raise ValueError("nonfinite JSON constant")
+    data = bounded_read(path, 2 * 1024 * 1024)
+    need(sha(data) == digest, "input pin mismatch")
+    return json.loads(data.decode("utf-8"), object_pairs_hook=pairs, parse_constant=invalid_constant)
 
 
 def fields(value, names):
@@ -88,7 +96,7 @@ def matched(options):
     return pairs
 
 
-def score(gold, pages, result, document_sha, revisions, review=None, pins=None):
+def score(gold, pages, result, document_sha, revisions, review=None, review_pins=None):
     fields(result,"document_sha256 arm measurements claims abstentions")
     need(result["document_sha256"] == document_sha and
          result["arm"] in ("semantic-only", "deterministic-only", "combined"), "wrong result scope")
@@ -127,9 +135,9 @@ def score(gold, pages, result, document_sha, revisions, review=None, pins=None):
             rev = revisions[str(n)]
             need(isinstance(rev["id"],str) and bool(rev["id"]) and c["revision_id"] == rev["id"]
                  and rev["text_sha256"] == sha(pages[n-1]), "wrong revision")
-            pins = set(witness(pages[n-1],a["start_utf8"], a["end_utf8"],a["quote_sha256"])
+            witness_pins = set(witness(pages[n-1],a["start_utf8"], a["end_utf8"],a["quote_sha256"])
                        for a in c["evidence"])
-            need(pins and len(pins)==len(c["evidence"]), "missing/duplicate candidate evidence")
+            need(witness_pins and len(witness_pins)==len(c["evidence"]), "missing/duplicate candidate evidence")
             line, attribution = c["claim"], c["attribution"]
             need(type(line) is str and 0 < len(line) <= 8192 and type(attribution) is str
                  and 0 < len(attribution) <= 1024, "invalid claim")
@@ -137,9 +145,9 @@ def score(gold, pages, result, document_sha, revisions, review=None, pins=None):
             invalid += 1
             strict.append([]);whitespace.append([])
             continue
-        verified[candidate]=(n, attribution, pins)
+        verified[candidate]=(n, attribution, witness_pins)
         eligible=[(key, gline) for key,(p,gline,actor,anchors) in gold.items()
-                  if p==n and actor==attribution and pins <= anchors]
+                  if p==n and actor==attribution and witness_pins <= anchors]
         strict.append([key for key,gline in eligible if gline==line])
         whitespace.append([key for key,gline in eligible if gline.split()==line.split()])
     def summary(options):
@@ -157,7 +165,7 @@ def score(gold, pages, result, document_sha, revisions, review=None, pins=None):
     return dict(status="RESULT_SCORED_NOT_AUTHORITY_ATTESTED", arm=result["arm"],
                 measurements={k:measurements[k] for k in ("wall_seconds","peak_rss_bytes")}, strict=summary(strict), whitespace=summary(whitespace),
                 invalid_evidence=invalid, explicit_abstentions=len(skipped),
-                semantic=semantic(gold, claims, verified, skipped, review, pins),
+                semantic=semantic(gold, claims, verified, skipped, review, review_pins),
                 canonical_eligibility="NOT_ASSESSED")
 
 
@@ -212,8 +220,8 @@ def main():
         p.add_argument("--"+label+"-sha256")
     a=p.parse_args()
     ref=load(a.reference,a.reference_sha256)
-    text=Path(a.page_text).read_bytes()
-    pdf=Path(a.pdf).read_bytes()
+    text=bounded_read(a.page_text, 4 * 1024 * 1024)
+    pdf=bounded_read(a.pdf, 25 * 1024 * 1024)
     need(sha(text)==a.page_text_sha256 and sha(pdf)==a.pdf_sha256==ref["source"]["document_sha256"],
          "source pin mismatch")
     pages=text.split(b"\x0c")
