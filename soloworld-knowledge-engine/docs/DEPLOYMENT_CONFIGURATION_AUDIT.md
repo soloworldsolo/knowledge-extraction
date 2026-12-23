@@ -169,7 +169,8 @@ loaded deployment trust. The experimental private-case authority continues to
 load only its independently SHA-256-pinned CA bytes, never a general bundle.
 
 Explicit stdlib `PROTOCOL_TLS_CLIENT` contexts retain certificate and hostname
-verification without opening `SSLKEYLOGFILE`. The Ollama provider path rejects
+verification, including the standard Python 3.13+ strict X.509/partial-chain
+flags, without opening `SSLKEYLOGFILE`. The Ollama provider path rejects
 ambient nonempty `SSLKEYLOGFILE` before import/construction and again before a
 request; the approved protected launcher must keep that variable absent from
 process birth (including already-imported libraries). No global environment

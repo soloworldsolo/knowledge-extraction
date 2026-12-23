@@ -2,6 +2,7 @@
 import os
 from pathlib import Path
 import ssl
+import sys
 
 
 _CA_KEYS = ("SSL_CERT_FILE", "REQUESTS_CA_BUNDLE", "CURL_CA_BUNDLE")
@@ -41,6 +42,10 @@ def client_tls_context(*, https=True, pinned_ca=None):
     # Construct explicitly: ssl.create_default_context can silently open
     # SSLKEYLOGFILE and load ambient/default trust. No key material is logged.
     context = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
+    # Match Python 3.13+ create_default_context certificate-chain policy;
+    # a bare SSLContext otherwise omits strict X.509 validation.
+    if sys.version_info >= (3, 13):
+        context.verify_flags |= ssl.VERIFY_X509_PARTIAL_CHAIN | ssl.VERIFY_X509_STRICT
     if not https:
         # Loopback HTTP has no TLS dependency; explicit empty verified context
         # only prevents urllib from constructing its implicit HTTPS handler.

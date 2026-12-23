@@ -21,7 +21,7 @@ class TrustConfigurationTests(TestCase):
             ca.touch()
             alias = root / "alias.pem"
             alias.symlink_to(ca)
-            context = Mock(cert_store_stats=Mock(return_value={"x509_ca": 1}))
+            context = Mock(verify_flags=ssl.VERIFY_X509_TRUSTED_FIRST, cert_store_stats=Mock(return_value={"x509_ca": 1}))
             with patch.dict(os.environ, {"SSL_CERT_FILE": str(ca),
                     "REQUESTS_CA_BUNDLE": str(alias), "SSL_CERT_DIR": str(root)}, clear=True), \
                     patch.object(tls_trust.ssl, "SSLContext", return_value=context) as constructor:
@@ -52,7 +52,7 @@ class TrustConfigurationTests(TestCase):
                     tls_trust.configured_ca_file()
 
     def test_pinned_private_ca_does_not_load_general_trust(self):
-        context = Mock(cert_store_stats=Mock(return_value={"x509_ca": 1}))
+        context = Mock(verify_flags=ssl.VERIFY_X509_TRUSTED_FIRST, cert_store_stats=Mock(return_value={"x509_ca": 1}))
         with patch.dict(os.environ, {"SSL_CERT_FILE": "/not-used/general.pem", "SSLKEYLOGFILE": "/not-used/log"}, clear=True), \
                 patch.object(tls_trust.ssl, "SSLContext", return_value=context):
             self.assertIs(tls_trust.client_tls_context(pinned_ca="synthetic-pinned-pem"), context)
@@ -66,6 +66,9 @@ class TrustConfigurationTests(TestCase):
                 context = tls_trust.client_tls_context()
                 self.assertEqual(context.verify_mode, ssl.CERT_REQUIRED)
                 self.assertTrue(context.check_hostname)
+                if sys.version_info >= (3, 13):
+                    self.assertTrue(context.verify_flags & ssl.VERIFY_X509_STRICT)
+                    self.assertTrue(context.verify_flags & ssl.VERIFY_X509_PARTIAL_CHAIN)
                 self.assertIsNone(context.keylog_filename)
                 self.assertFalse(marker.exists())
                 with patch.dict(os.environ, {"SSL_CERT_FILE": "/nonexistent/unused.pem"}):
