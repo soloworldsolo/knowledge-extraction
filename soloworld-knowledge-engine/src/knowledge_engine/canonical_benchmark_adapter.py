@@ -68,9 +68,10 @@ def adapt_raw_result(projection, *, candidates_bytes, candidates_sha256,
     raw = _pinned_json(candidates_bytes, candidates_sha256)
     receipt = _pinned_json(run_receipt_bytes, run_receipt_sha256)
     _need(type(receipt) is dict and set(receipt) == {
-        "schema", "status", "arm", "source", "candidate_artifact_sha256",
+        "schema", "status", "capture_stage", "arm", "source", "candidate_artifact_sha256",
         "raw_candidate_count", "measurements", "abstentions"})
     _need(receipt["schema"] == "KE_RAW_PRECONSOLIDATION_V1" and receipt["status"] == "COMPLETED"
+          and receipt["capture_stage"] == "before_any_dedup_or_eligibility_filter"
           and receipt["arm"] in _ARMS and receipt["candidate_artifact_sha256"] == candidates_sha256
           and type(raw) is list and len(raw) <= _MAX_CANDIDATES
           and type(receipt["raw_candidate_count"]) is int and receipt["raw_candidate_count"] == len(raw))
@@ -140,7 +141,10 @@ def adapt_raw_result(projection, *, candidates_bytes, candidates_sha256,
     }
     # Existing scorer uses a 2 MiB pinned result JSON limit. Refuse oversized
     # result expansion rather than truncate or silently drop any occurrence.
-    encoded = json.dumps(result, sort_keys=True, separators=(",", ":"),
-                         ensure_ascii=False, allow_nan=False).encode("utf-8")
+    try:
+        encoded = json.dumps(result, sort_keys=True, separators=(",", ":"),
+                             ensure_ascii=False, allow_nan=False).encode("utf-8")
+    except (UnicodeError, ValueError, TypeError):
+        raise ValueError("Canonical KE benchmark input withheld") from None
     _need(len(encoded) <= _MAX_INPUT)
     return BenchmarkInputs(result, revisions, text, tuple(mapping))

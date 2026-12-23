@@ -11,11 +11,16 @@ reviewed #26 score format.
 Inputs are the integrity-verified canonical #25 projection, exact raw candidate
 list bytes with independently obtained SHA-256, and exact measured-run receipt
 JSON bytes and SHA-256. The receipt must have schema KE_RAW_PRECONSOLIDATION_V1,
-status COMPLETED, one existing arm (semantic-only, deterministic-only,
+status COMPLETED, capture_stage before_any_dedup_or_eligibility_filter, one existing arm (semantic-only, deterministic-only,
 combined), exact current publication scope, candidate artifact digest/count,
 measured wall_seconds and peak_rss_bytes, and explicit abstentions. A genuine
 runner must supply this receipt before consolidation and independently record
-the raw occurrence count/measurement. This source adapter does not create or
+the raw occurrence count/measurement. When the existing optional Pass A completeness
+path suppresses duplicate chunk candidates, even ORDERED_A_COMMITTED may already
+be deduplicated: neither that stage nor the consolidated display export suffices.
+A genuine canonical runner must capture every raw occurrence before both internal
+and display deduplication, or withhold the benchmark rather than claim the original
+denominator. This source adapter does not create or
 attest that run. NOT_RUN, FAILED, wrong scope, wrong pins and excessive
 predictions are withheld, never silently converted into a successful zero
 prediction result.

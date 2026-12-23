@@ -32,7 +32,8 @@ def prepared(texts=("Aéதமிழ்", "Page two")):
 
 
 def receipt_for(projection, raw):
-    return {"schema":"KE_RAW_PRECONSOLIDATION_V1", "status":"COMPLETED", "arm":"semantic-only",
+    return {"schema":"KE_RAW_PRECONSOLIDATION_V1", "status":"COMPLETED",
+            "capture_stage":"before_any_dedup_or_eligibility_filter", "arm":"semantic-only",
             "source":{k:getattr(projection,k) for k in ("case_id","document_id","index_job_id","source_sha256",
                 "native_packet_sha256","snapshot_sha256","route_generation","receipt_sha256","selection_sha256","point_set_sha256")},
             "raw_candidate_count":len(raw), "candidate_artifact_sha256":digest(encode(raw)),
@@ -73,6 +74,7 @@ class CanonicalBenchmarkAdapterTests(TestCase):
         p,rows=prepared()
         base=receipt_for(p,rows)
         for changes in ({"status":"NOT_RUN"},{"status":"FAILED"},{"arm":"unknown"},
+                        {"capture_stage":"after_chunk_deduplication"},
                         {"raw_candidate_count":1},{"candidate_artifact_sha256":"9"*64},
                         {"source":{**base["source"],"receipt_sha256":"9"*64}},
                         {"measurements":{"wall_seconds":0,"peak_rss_bytes":1}},
