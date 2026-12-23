@@ -51,3 +51,33 @@ not a new scorer or improvised labels. Store actual artifacts in protected
 local custody, never in Git or public comments. Report strict/whitespace and
 semantic adjudication separately, preserve all existing canonical authority
 and workload gates.
+
+## Benchmark-only raw occurrence capture placement
+
+An explicit BenchmarkOccurrenceCapture keyword sink now exists for an enrolled
+future benchmark runner; ordinary Pass A/B never construct it and CLI/server
+startup do not expose an activation switch. It validates the complete exact
+canonical page roster in an owner-private existing output directory. A captures
+each constructed raw candidate immediately before optional completeness duplicate
+suppression; B captures immediately before appending to the relationship output.
+Serialization at capture time prevents later mutations/dedup from changing a
+raw occurrence. Nothing is written by the sink (in-memory bounded JSON only). It captures
+all constructed candidate occurrences before KE's duplicate suppression; it
+does not observe any malformed provider rows suppressed inside the upstream
+LangExtract parser. A separately verified runner must reconcile the exact raw
+provider receipt/parse completeness before asserting the measured capture-stage
+receipt or using these bytes. An explicit pipeline-completion artifact is not
+by itself a claim that every model response row parsed.
+Failed/partial/smoke, incomplete pass order/roster, scope drift, oversized capture
+or unclassified attempted Pass B with completeness flag refuse the artifact,
+never report a truncated complete result. The ordinary pipeline retains its
+existing behavior, file set and provider call plan when the keyword is absent.
+
+The existing legacy completeness parser still expects legacy 64hex document
+and revision IDs. The synthetic mocked duplicate-capture test qualifies only
+placement/denominator behavior, not actual canonical completeness/admission.
+The full canonical producer, delegated job authority, exact page eligibility
+and actual benchmark runner remain unavailable. Raw bytes may be handed to
+the existing protected evidence writer and independently measured-run receipt
+only after that runner rechecks authority; the sink itself does not create a
+receipt, write a file, authorize or invoke a provider.
