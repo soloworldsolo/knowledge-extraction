@@ -22,8 +22,10 @@ def test_stock_parser_reopens_exact_a_and_b_without_transport(tmp_path, monkeypa
         response = requests.Response()
         response.status_code = 200
         response._content = body
+        response._content_consumed = True
+        response.headers["Content-Type"] = "application/json"
         return response
-    monkeypatch.setattr(requests, "post", post)
+    monkeypatch.setattr(requests.Session, "post", lambda self, *args, **kwargs: post(*args, **kwargs))
     def run(name):
         scratch = tmp_path / name
         scratch.mkdir()
@@ -58,7 +60,7 @@ def test_real_pipeline_interrupted_provider_intent_is_not_dispatched_again(tmp_p
             return run_pass_a([page],path,model="gemma4:e2b",model_url="http://localhost:9",checkpoint=cp)
     def die(*args, **kwargs):
         os._exit(41)
-    monkeypatch.setattr(requests,"post",die)
+    monkeypatch.setattr(requests.Session,"post",lambda self,*args,**kwargs:die(*args,**kwargs))
     pid=os.fork()
     if pid==0:
         try:run(tmp_path/"child")
@@ -68,7 +70,7 @@ def test_real_pipeline_interrupted_provider_intent_is_not_dispatched_again(tmp_p
     def unexpected(*args,**kwargs):
         attempted.append(True)
         raise AssertionError("uncertain request repeated")
-    monkeypatch.setattr(requests,"post",unexpected)
+    monkeypatch.setattr(requests.Session,"post",lambda self,*args,**kwargs:unexpected(*args,**kwargs))
     with pytest.raises(Exception,match="uncertain or incompatible"):
         run(tmp_path/"reopen")
     assert not attempted
@@ -84,6 +86,8 @@ def test_actual_child_exit_after_raw_before_parser_reuses_durable_response(tmp_p
         response = requests.Response()
         response.status_code = 200
         response._content = body
+        response._content_consumed = True
+        response.headers["Content-Type"] = "application/json"
         return response
     def run(path, cls):
         path.mkdir()
@@ -94,7 +98,7 @@ def test_actual_child_exit_after_raw_before_parser_reuses_durable_response(tmp_p
             super()._put(name,content)
             if name.endswith("-raw"):
                 os._exit(51)
-    monkeypatch.setattr(requests,"post",supply)
+    monkeypatch.setattr(requests.Session,"post",lambda self,*args,**kwargs:supply(*args,**kwargs))
     pid=os.fork()
     if pid==0:
         try:run(tmp_path/"before-parser",Child)
@@ -104,7 +108,7 @@ def test_actual_child_exit_after_raw_before_parser_reuses_durable_response(tmp_p
     def forbidden(*args,**kwargs):
         calls.append(True)
         raise AssertionError("durable response redispatched")
-    monkeypatch.setattr(requests,"post",forbidden)
+    monkeypatch.setattr(requests.Session,"post",lambda self,*args,**kwargs:forbidden(*args,**kwargs))
     rows=run(tmp_path/"after-parser",DurableExtraction)
     assert len(rows)==1 and rows[0]["exact_quote"]==text and not calls
 
@@ -164,3 +168,30 @@ def test_replay_revalidates_terminal_even_when_local_digests_match(tmp_path, mon
         with pytest.raises(DurableHold,match="terminal response invalid"):
             _Transport(cp,["A",1],requests).post("http://localhost:9",**args)
     assert len(calls)==1
+
+@pytest.mark.parametrize("code",[307,308])
+def test_scoped_actual_requests_declines_redirect_before_body_or_second_send(monkeypatch,code):
+    from unittest.mock import Mock
+    from knowledge_engine.ollama_transport import ScopedOllamaTransport
+    calls=[]
+    raw=Mock()
+    raw._original_response=None
+    raw.read.side_effect=AssertionError("redirect body must not be read")
+    def send(_adapter,req,**kwargs):
+        calls.append(req.url)
+        response=requests.Response()
+        response.status_code=code
+        response.headers["Location"]="https://unexpected.invalid/"
+        response.request=req
+        response.url=req.url
+        response.raw=raw
+        return response
+    monkeypatch.setattr(requests.adapters.HTTPAdapter,"send",send)
+    url="http://127.0.0.1:9"
+    scoped=ScopedOllamaTransport(url,"fixture:tag",1)
+    with pytest.raises(requests.exceptions.RequestException):
+        scoped.post(url+"/api/generate",headers={"Content-Type":"application/json","Accept":"application/json"},
+                    json={"model":"fixture:tag","stream":False},timeout=1)
+    assert calls==[url+"/api/generate"]
+    raw.read.assert_not_called()
+    raw.close.assert_called_once()

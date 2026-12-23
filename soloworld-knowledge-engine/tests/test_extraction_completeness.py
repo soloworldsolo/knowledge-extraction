@@ -84,13 +84,20 @@ def transport(pinned, monkeypatch):
     from requests.exceptions import ReadTimeout
     from collections import deque
     fixtures, calls = deque(), []
-    def send(url, *, headers, json, timeout):
+    def send(_session, url, *, headers, json, timeout, **kwargs):
         calls.append((url, json["prompt"]))
         reply = fixtures.popleft()
         if reply == "READ_TIMEOUT":
             raise ReadTimeout("test-only synthetic timeout")
-        return Mock(status_code=200, json=Mock(return_value={"response": reply}))
-    monkeypatch.setattr("requests.post", send)
+        import requests
+        import json as codec
+        response = requests.Response()
+        response.status_code = 200
+        response._content = codec.dumps({"model": json["model"], "done": True, "response": reply}).encode()
+        response._content_consumed = True
+        response.headers["Content-Type"] = "application/json"
+        return response
+    monkeypatch.setattr("requests.Session.post", send)
     return fixtures, calls
 
 

@@ -13,6 +13,10 @@ on:
       - 'soloworld-knowledge-engine/tests/test_collaborative_read_only.py'
       - 'soloworld-knowledge-engine/tests/test_local_provider_configuration.py'
       - 'soloworld-knowledge-engine/tests/test_collaborative_configuration.py'
+      - 'soloworld-knowledge-engine/src/knowledge_engine/ollama_transport.py'
+      - 'soloworld-knowledge-engine/src/knowledge_engine/durable_extraction.py'
+      - 'soloworld-knowledge-engine/src/knowledge_engine/extraction_completeness.py'
+      - 'soloworld-knowledge-engine/tests/test_ollama_transport.py'
   workflow_dispatch:
 permissions:
   contents: read
@@ -41,6 +45,7 @@ jobs:
               "test_collaborative_read_only.py",
               "test_local_provider_configuration.py",
               "test_collaborative_configuration.py",
+              "test_ollama_transport.py",
           ):
               part = unittest.defaultTestLoader.discover("tests", pattern=name)
               count = part.countTestCases()

@@ -118,3 +118,37 @@ clients now enforce the same unambiguous authority predicate while retaining
 their existing scheme, HTTPS/loopback, port, path, TLS and credential rules.
 Use plain DNS, IPv4, or ordinary bracketed IPv6; if necessary, use an explicitly
 configured ordinary TLS hostname rather than percent-encoding a host.
+
+## Pinned model transport proposal
+
+The installed LangExtract 1.7.2 Ollama provider delegates to module-level
+requests.post: defaults allow proxy/netrc environment discovery and redirect
+following. Its normal factory also resolves a provider from the model name and
+can inject ambient cloud API keys based on that name. KE stock Pass A/B,
+completeness and durable checkpoint provider setup must share one explicit
+OllamaLanguageModel selection with api_key=None, existing local model/URL
+configuration and exact expected response model; no provider/model fallback.
+
+The per-instance transport creates a fresh Requests Session for each POST,
+trust_env=False, allow_redirects=False, response-hook refusal before Requests
+can consume a redirect body to prepare a next request, explicit proxy-free
+settings, immutable origin/model paths (only Ollama /api/generate or /api/chat)
+and no auth-bearing headers. TLS verification is never disabled: configured
+REQUESTS_CA_BUNDLE, CURL_CA_BUNDLE or existing launcher SSL_CERT_FILE retains
+explicit trust for HTTPS; multiple nonempty settings must resolve to the same
+absolute existing CA file. Conflicting or invalid references fail closed, never
+silently replace the intended CA. Absent a configured file, Requests uses its
+verified default CA bundle. The approved launcher remains responsible for CA
+file custody/pins; a valid path alone does not prove this trust enrollment.
+This does not make a global trust change or alter actual environment files.
+
+The existing provider timeout bounds connect/read; monotonic checks additionally
+withhold a late response before body parsing/release. Streaming is bounded by
+the existing durable checkpoint 32 MiB size ceiling, identity content encoding,
+and validated JSON/terminal exact model; no extra provider retry. This is not
+a claim of an absolute asynchronous socket cancellation watchdog. Protected
+native supervision and actual loaded-model acceptance remain separate gates.
+
+Synthetic adapter tests use no model/network. A real installed library factory
+construction and mocked adapter test confirm the exact class selection and
+redirect-body refusal; actual provider readiness remains unqualified.
