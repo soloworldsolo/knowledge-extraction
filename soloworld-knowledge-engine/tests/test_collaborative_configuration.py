@@ -214,6 +214,8 @@ class ActiveIdentityClaimTests(TestCase):
 
         def response(claims):
             result = io.BytesIO(json.dumps(claims).encode("utf-8"))
+            result.status = 200
+            result.geturl = lambda: ENV["KE_OIDC_INTROSPECTION_URL"]
             result.headers = Message()
             result.headers["Content-Type"] = "application/json"
             return result
@@ -254,6 +256,8 @@ class ActiveIdentityClaimTests(TestCase):
                   "aud": ENV["KE_OIDC_AUDIENCE"], "sub": "default-only",
                   "exp": 200}
         result = io.BytesIO(json.dumps(claims).encode("utf-8"))
+        result.status = 200
+        result.geturl = lambda: ENV["KE_OIDC_INTROSPECTION_URL"]
         result.headers = Message()
         result.headers["Content-Type"] = "application/json"
         with patch.object(verifier._opener, "open", return_value=result):

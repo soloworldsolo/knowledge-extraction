@@ -182,3 +182,18 @@ security fences and all workload activation holds remain unchanged.
 Tests are synthetic/no-network. Actual TLS trust, protected process environment,
 CA file custody, model admission and current private-case evidence authority
 remain independent prerequisites; no actual or restored workload was run.
+
+### Reviewed-draft delta: exact introspection response and release deadline
+
+The existing five-second urllib socket inactivity timeout remains unchanged.
+The approved URL (no redirects/proxy), HTTP 200, single JSON media type and
+identity content encoding are required; optional Content-Length must match
+bounded bytes and duplicate or oversized lengths are rejected. Raw response
+reads use a bounded incremental `read1` loop with checks before/after each
+read, and strict UTF-8 JSON (no BOM, duplicate keys, nonfinite values or implicit
+UTF-16/32). An elapsed monotonic five-second window, including parsing, transport
+closure and final expiry check, withholds authorization. This is **late-result
+rejection, not independent hard wall-clock socket cancellation**: a stalled or
+trickling stdlib transport may still occupy its request slot until it returns or
+its inactivity timeout fires. Protected process supervision and verified
+runtime deployment remain prerequisites; no real Keycloak calls were made.
