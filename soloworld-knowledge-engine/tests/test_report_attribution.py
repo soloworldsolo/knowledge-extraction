@@ -73,3 +73,56 @@ class AttributionReportTests(TestCase):
             self.assertEqual(report["quarantined_candidate_count"], 1)
             self.assertEqual(report["status"], "incomplete")
             self.assertEqual(json.loads((output / "unverified_candidates.json").read_text()), [quarantined])
+
+    def test_human_reports_display_proposed_class_actor_and_literal_citation(self):
+        witness = self.row(1)
+        finding = self.row(2, evidence_class="judicial_finding", attribution="fixture tribunal")
+        missing = self.row(3, attribution=None, evidence_class=None)
+        unknown = self.row(4, attribution={"malformed": "do not infer actor"}, evidence_class=None)
+        with TemporaryDirectory() as directory:
+            output = Path(directory)
+            write_outputs(output, {"source_name": "synthetic-only", "sha256": "a" * 64},
+                          [{"page_number": 1}], [witness, finding, missing, unknown], [])
+            md = (output / "knowledge_report.md").read_text()
+            html = (output / "knowledge_visualization.html").read_text()
+            for report, rendered_unknown in ((md, "Not specified"), (html, "Not specified")):
+                # Markdown underscore entities decode to identical visible class labels.
+                from html import unescape
+                visible = unescape(report)
+                self.assertIn("witness_statement", visible)
+                self.assertIn("judicial_finding", visible)
+                self.assertIn("fixture witness 1", visible)
+                self.assertIn("fixture tribunal", visible)
+                self.assertIn(rendered_unknown, visible)
+                self.assertIn("Ada spoke.", visible)
+                self.assertIn("not independently verified", visible)
+                self.assertNotIn("do not infer actor", visible)
+            self.assertNotIn("href='#p", html)
+            self.assertIn("(p. 1)", html)
+            self.assertIn("(page 1", md)
+            raw = json.loads((output / "knowledge_candidates.json").read_text())
+            self.assertEqual([c["attribution"] for c in raw],
+                             [witness["attribution"], finding["attribution"], None, unknown["attribution"]])
+
+    def test_untrusted_markup_and_link_text_are_inert_in_both_reports(self):
+        from html import escape, unescape
+        hostile = "![fetch](https://fixture.invalid/x)\n# <script>bad</script> `\\` & www.fixture.invalid synthetic@fixture.invalid Tamil தமிழ்"
+        row = self.row(1, extracted_statement=hostile, exact_quote=hostile,
+                       knowledge_type=hostile, evidence_class=hostile, attribution=hostile)
+        with TemporaryDirectory() as directory:
+            output = Path(directory)
+            write_outputs(output, {"source_name": hostile, "sha256": "a" * 64},
+                          [{"page_number": 1}], [row], [])
+            md = (output / "knowledge_report.md").read_text()
+            html = (output / "knowledge_visualization.html").read_text()
+            self.assertNotIn("![fetch](https://", md)
+            self.assertNotIn("\n# <script>", md)
+            self.assertNotIn("<script>", md)
+            self.assertNotIn("https://fixture.invalid", md)
+            self.assertNotIn("www.fixture.invalid", md)
+            self.assertNotIn("synthetic@fixture.invalid", md)
+            self.assertIn(hostile, unescape(md))
+            self.assertNotIn("<script>", html)
+            self.assertNotIn("<img", html)
+            self.assertIn(escape(hostile, quote=True), html)
+            self.assertEqual(json.loads((output / "knowledge_candidates.json").read_text())[0]["exact_quote"], hostile)
