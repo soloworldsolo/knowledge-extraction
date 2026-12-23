@@ -16,7 +16,7 @@ The approved project-level launcher owns environment loading and startup. Do not
 
 ## Configuration
 
-Use the protected per-environment deployment profile prepared by the Investigations launcher, not source edits or a copied actual environment. Keep test and actual endpoints, trust stores, model/artifact pins, workspace and credentials separate. See [deployment configuration](docs/local-deployment-config.md), the [source audit](docs/DEPLOYMENT_CONFIGURATION_AUDIT.md) and [.env.example](.env.example).
+Use the protected per-environment deployment profile prepared by the Investigations launcher, not source edits or a copied actual environment. The named prod/local/dev profile selector is launcher-only; see the [explicit profile service contract](docs/local-deployment-config.md#explicit-selected-deployment-profiles-prod-local-dev). Profile names never authorize workloads. Keep test and actual endpoints, trust stores, model/artifact pins, workspace and credentials separate. See [deployment configuration](docs/local-deployment-config.md), the [source audit](docs/DEPLOYMENT_CONFIGURATION_AUDIT.md) and [.env.example](.env.example).
 
 An approved model is selected explicitly using `KE_LOCAL_MODEL` and `KE_LOCAL_MODEL_URL`. Standalone `--model`/`--model-url` override those values only for an expressly authorized invocation. All active HTTPS clients verify certificate and hostname; explicit CA references must agree. OIDC introspection must use the exact configured HTTPS issuer, endpoint and resource/audience, with a distinct human client. Protected private-case CA bytes remain independently pinned. The launcher must exclude ambient provider credentials and TLS key logging. Readiness mode does not need unrelated credentials or CAs.
 

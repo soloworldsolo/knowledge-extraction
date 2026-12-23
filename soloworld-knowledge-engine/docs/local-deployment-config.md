@@ -101,3 +101,82 @@ inactivity timeout plus monotonic late-result denial, not a hard socket
 cancellation guarantee. See the source audit for exact active references and
 retained limits. Actual protected profile admission, current authority
 producer and native model/runtime evidence remain separate release gates.
+
+## Explicit selected deployment profiles: prod, local, dev
+
+This source contract accompanies the Investigations #64/#84 launcher work.
+`SWI_PROFILE` and the selected private `.env.prod`, `.env.local` or `.env.dev`
+file are **launcher-only** configuration; KE must not independently load a
+second dotenv file, infer a profile from an endpoint, or reinterpret a profile
+label as authorization. The launcher keeps the existing deployment security
+classification and independently reviewed target identity separate from the
+friendly profile name. Profiles use the same source/build process. A selected
+profile is not proof of enrollment, runtime readiness or permission to execute
+models.
+
+| Selected profile | Target decision | KE behavior and remaining prerequisites |
+|---|---|---|
+| `local` | Existing real local `swi_investigations`, actual canonical realm and BFF, exact existing restricted target pins | Preserve the current authorized BFF-only pre-index boundary. The deterministic intake path does not invoke KE. Future KE activation requires the missing purpose-bound workload/database/eligible canonical evidence producer and exact profile authorization; never promote from a profile label. |
+| `dev` | Existing real `soloworld_test`, its independently reviewed target identity and existing test realm | Product development should be functional with the same application and approved existing infrastructure once its exact role/session, certificate and profile authorization gates are independently qualified. Current legacy health-only compatibility is not functional KE acceptance. A specialized disposable restore remains a separate qualification environment, not a mandatory product database substitute or enrollment shortcut. |
+| `prod` | Explicit independently reviewed deployment target; no default target, realm or identity assumed | Withhold unqualified runtime. Do not copy `local`/`dev` credentials or infer acceptance because infrastructure is shared. |
+
+### One authoritative service allowlist
+
+The existing central launcher owns filesystem custody and selects only the
+reviewed profile's values. `KE_PROJECT` and `KE_PYTHON` are launcher source and
+interpreter paths, `KE_HTTPS_ORIGIN` is the external verified endpoint, and
+`KE_COLLABORATIVE_PORT` is its distinct KE loopback listener. The read-only
+entrypoint accepts only its listener port (plus platform process necessities):
+no Keycloak, CA, workspace, model or evidence credentials are needed for that
+health route. The relay, not this health process, owns inbound HTTPS. No
+additional KE environment loader or profile gate is required.
+
+For a future authorized active KE service, keep the existing exact setting
+contracts, forwarded by an explicit per-service allowlist rather than by the
+parent process's complete environment:
+
+| Configuration group | Existing KE runtime keys / launcher references | Required profile boundary |
+|---|---|---|
+| Human authentication | `KE_OIDC_ISSUER`, `KE_OIDC_INTROSPECTION_URL`, `KE_OIDC_AUDIENCE`, `KE_OIDC_CLIENT_ID`, `KE_OIDC_HUMAN_CLIENT_ID`; `KE_OIDC_CLIENT_SECRET_FILE` resolved by launcher into `KE_OIDC_CLIENT_SECRET` only for authorized active process | Exact HTTPS issuer and its introspection URL; audience equals resource client and differs from human BFF client; explicit role and enrolled human `azp`, no workload-as-human or alternate issuer fallback. |
+| Evidence | `RAG_EVIDENCE_ORIGIN`, `RAG_EVIDENCE_API_KEY_FILE` resolved only into approved `RAG_EVIDENCE_API_KEY` | Exact same-profile approved RAG HTTPS origin; legacy shared evidence key is not a private-case authorization fallback. Current canonical KE producer and independent eligible source/workload proof remain missing. |
+| Transport trust | launcher-protected CA reference, explicit `SSL_CERT_FILE` / `REQUESTS_CA_BUNDLE` / `CURL_CA_BUNDLE` referring to one verified file where needed | Each selected profile trusts the exact reviewed endpoint/issuer and CA reference; shared trust root or Keycloak server alone does not establish same realm/scope. Do not forward `SSLKEYLOGFILE`, proxy, ambient provider credentials or unrelated protected service secrets. |
+| Workspace and results | `KE_WORKSPACE`, canonical absolute standalone CLI output only when explicitly authorized | Distinct selected-profile private directories, no symlink or alias to another profile's workspace/output, no evidence sharing simply because application/model source is shared. Existing ownership and mode checks remain. |
+| Model and bounds | `KE_LOCAL_MODEL`, `KE_LOCAL_MODEL_URL`, optional `KE_POLL_SECONDS`, existing reviewed artifact/model digest and execution constraints | Shared approved Ollama daemon and installed model bytes may be reused when independently bound; model name/origin explicit, no implicit provider/download, no shared workload authorization or result custody. Existing experimental parser/model pins are qualification-specific, not grants. |
+| Existing guarded capabilities | eleven default-off boolean gates, distinct lifecycle key, experimental private-case/disposable scope and exact authority-specific proof | Do not activate a guard, workload or model by changing profile. Preserve independently reviewed current authority and credential separation. |
+
+**Isolation is not a name comparison.** Sharing one Keycloak instance or CA
+can be safe only with independently verified exact issuer/audience/client and
+human `azp` per profile, source case authorization and existing workload
+identity/SQL-session mapping. If two profiles use the same issuer, resource
+client/audience and human client tuple, KE cannot distinguish their tokens from
+those fields alone. Do not assert cross-profile denial in that case: require
+independently approved distinct enrolled identities/authorization scope or keep
+protected activation withheld. A new realm, client or database role is not
+assumed or approved by this documentation. KE has no direct PostgreSQL or
+vector-store connection; a shared PostgreSQL server/physical model store does
+not supply source evidence eligibility or current case/job authority.
+
+### Required verification before active integration
+
+- The launcher selects exactly one owner-private profile and checks its
+  reviewed target/issuer, component listener/relay origins, trust and artifact
+  references, separate output paths, credential file custody, database identity
+  and restricted role proofs. Wrong profile, missing settings, duplicate
+  listener/path/credential aliases and unapproved target are denied without a
+  fallback. The selected-file name is never permission to start a service.
+- KE's existing exact issuer/audience/azp and scoped evidence/current case
+  proofs must deny genuine other-profile issuer/audience/identity, stale
+  authority, cross-case/document/revision, and malformed or unavailable
+  observation. Prove the real independently bound workload-to-database
+  identity and committed KE-purpose execution before any source release or
+  extraction, rather than using query/indexing UUIDs or shared evidence keys.
+- Verify workspace/output storage and authenticated source selection are not
+  mixed when multiple profiles share approved executable/model bytes. Model,
+  provider, PostgreSQL, Keycloak and vector data access are not exercised by
+  profile-source or health-only checks. No experiment or benchmark activation
+  is implied.
+
+These are source-level integration requirements and retained security
+invariants, not a report of actual config values or tested live profiles.
+The separately reviewed launcher selection, current-purpose authorization,
+artifact repinning and actual application acceptance remain distinct gates.
