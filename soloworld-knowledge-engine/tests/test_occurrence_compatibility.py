@@ -205,7 +205,7 @@ class ExactFixture(unittest.TestCase):
 
 
 class BoundSyntheticControls(unittest.TestCase):
-    """Compare the real compatibility projection with the lossy stock report key."""
+    """Compare the real private occurrence projection with display consolidation."""
     def setUp(self):
         self.binding = {k: sha(k.encode()) for k in (
             "document_id", "revision_id", "source_sha256", "snapshot_sha256",
@@ -270,7 +270,7 @@ class BoundSyntheticControls(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError, "Private occurrence proof withheld"):
                     project(bundle, rows, self.binding, self.pages)
 
-    def test_project_retains_each_of_five_report_omissions(self):
+    def test_project_retains_each_report_variant(self):
         from knowledge_engine.outputs import deduplicate
         from knowledge_engine.occurrence_compatibility import encode
         for name, alternative in {
@@ -284,7 +284,10 @@ class BoundSyntheticControls(unittest.TestCase):
             with self.subTest(name=name):
                 rows = [self.row(), alternative]
                 before = encode(rows)
-                self.assertEqual(len(deduplicate(rows)), 1)
+                # Display now preserves distinct evidence class/attributed actor.
+                # Pass/page/qualifier variants still coalesce in this helper,
+                # but private occurrence identity/denominators never depend on it.
+                self.assertEqual(len(deduplicate(rows)), 2 if name in {"attribution", "evidence class"} else 1)
                 bundle = self.bundle(rows)
                 frame, selected = project(bundle, rows, self.binding, self.pages)
                 self.assertEqual(encode(rows), before)

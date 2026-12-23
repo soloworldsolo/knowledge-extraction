@@ -14,9 +14,20 @@ def write_json(path: Path, value) -> None:
 
 
 def deduplicate(candidates: list[dict]) -> list[dict]:
+    """Consolidate display-equivalent candidates without erasing attribution.
+
+    This is not raw occurrence deduplication or a fact assertion. Keep exact
+    evidence class, attributable actor and document/revision scope distinct;
+    retain incumbent coalescing across physical pages for equivalent statements
+    and preserve all supporting candidate references in insertion order.
+    """
     groups: dict[str, dict] = {}
     for candidate in candidates:
         key = (
+            candidate.get("document_id"),
+            candidate.get("revision_id"),
+            candidate.get("evidence_class"),
+            candidate.get("attribution"),
             candidate["knowledge_type"],
             candidate["subject"],
             candidate["predicate"],
