@@ -104,3 +104,17 @@ tests. It does not modify accepted provider/prompt/parser hashes, resource
 limits, Keycloak realm, service or workload gates, models, database, RAG
 storage, or actual/test configuration. Runtime API acceptance, inference
 dependency closure and live evidence admission remain separately unqualified.
+
+## Exact transport authority correction
+
+Configuration must also reject backslashes anywhere in a URL and percent
+escapes in its authority, including encoded DNS host characters and scoped IPv6
+zone syntax. URI parsers and HTTP provider libraries can interpret those forms
+differently: a configuration-only reproduction with Python urllib and the
+installed requests library showed an escaped authority normalizing to another
+hostname and a backslash authority normalizing into a URL path. No request was
+sent. Shared evidence, model, OIDC introspection/issuer and private case proof
+clients now enforce the same unambiguous authority predicate while retaining
+their existing scheme, HTTPS/loopback, port, path, TLS and credential rules.
+Use plain DNS, IPv4, or ordinary bracketed IPv6; if necessary, use an explicitly
+configured ordinary TLS hostname rather than percent-encoding a host.

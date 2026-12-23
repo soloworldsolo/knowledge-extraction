@@ -9,7 +9,7 @@ from urllib.error import HTTPError, URLError
 from urllib.parse import urlsplit, urlencode
 from urllib.request import ProxyHandler, Request, build_opener
 
-from knowledge_engine.evidence_client import _NoRedirect, _unique_keys, _reject_constant
+from knowledge_engine.evidence_client import _NoRedirect, _unique_keys, _reject_constant, _has_exact_authority
 
 
 USER, ADMINISTRATOR = "USER", "ADMINISTRATOR"
@@ -28,14 +28,14 @@ class IdentityUnavailable(ValueError):
 def _validated_https_identity_url(value, *, require_path):
     """Reject malformed raw URLs before splitting can discard their characters."""
     if type(value) is not str or not value or any(
-            c.isspace() or ord(c) < 32 or 127 <= ord(c) <= 159 or c in "?#" for c in value):
+            c.isspace() or ord(c) < 32 or 127 <= ord(c) <= 159 or c in "?#\\" for c in value):
         raise ValueError("Configure an exact HTTPS OIDC URL")
     try:
         target = urlsplit(value)
         port = target.port
     except ValueError:
         raise ValueError("Configure an exact HTTPS OIDC URL") from None
-    if (target.scheme != "https" or not target.hostname
+    if (target.scheme != "https" or not _has_exact_authority(target)
             or target.username is not None or target.password is not None
             or target.fragment or target.query or port == 0 or target.netloc.endswith(":")
             or (require_path and not target.path)):

@@ -259,6 +259,48 @@ class ActiveIdentityClaimTests(TestCase):
         with patch.object(verifier._opener, "open", return_value=result):
             self.assertIsNone(verifier("synthetic-token"))
 
+class ExactTransportAuthorityTests(TestCase):
+    def test_ambiguous_authority_rejected_before_transport_or_model(self):
+        from knowledge_engine.collaborative_auth import IntrospectionVerifier, validate_guarded_introspection_endpoint
+        from knowledge_engine.evidence_client import EvidenceClient, EvidenceError
+        from knowledge_engine.pipeline import validated_model_url
+        for origin in ("https://example.invalid\\suffix", "https://%65xample.invalid",
+                       "https://example%2einvalid", "https://[fe80::1%25en0]:8443",
+                       "https://example.invalid/\\"):
+            with self.subTest(origin=origin), patch(
+                    "knowledge_engine.evidence_client.build_opener", unexpected), patch(
+                    "knowledge_engine.collaborative_auth.build_opener", unexpected):
+                with self.assertRaises(EvidenceError):
+                    EvidenceClient(origin, "synthetic-key")
+                with self.assertRaises(ValueError):
+                    validated_model_url(origin)
+                issuer = origin.rstrip("/") + "/realms/example"
+                introspection = issuer + "/protocol/openid-connect/token/introspect"
+                with self.assertRaises(ValueError):
+                    validate_guarded_introspection_endpoint(introspection, issuer, "resource", "resource", "human")
+                with self.assertRaises(ValueError):
+                    IntrospectionVerifier(introspection, issuer, "resource", "resource", "synthetic-secret")
+
+    def test_valid_https_and_exact_loopback_origins_still_supported(self):
+        from knowledge_engine.collaborative_auth import IntrospectionVerifier, validate_guarded_introspection_endpoint
+        from knowledge_engine.evidence_client import EvidenceClient
+        from knowledge_engine.pipeline import validated_model_url
+        for origin in ("https://example.invalid", "https://127.0.0.1:8443/",
+                       "https://[::1]:8443", "http://localhost", "http://127.0.0.1:8443",
+                       "http://[::1]:8443"):
+            with self.subTest(origin=origin), patch(
+                    "knowledge_engine.evidence_client.build_opener", return_value=object()), patch(
+                    "knowledge_engine.collaborative_auth.build_opener", return_value=object()):
+                self.assertEqual(EvidenceClient(origin, "synthetic-key")._origin, origin.rstrip("/"))
+                self.assertEqual(validated_model_url(origin), origin.rstrip("/"))
+                if origin.startswith("https://"):
+                    issuer = origin.rstrip("/") + "/realms/example"
+                    introspection = issuer + "/protocol/openid-connect/token/introspect"
+                    validate_guarded_introspection_endpoint(introspection, issuer, "resource", "resource", "human")
+                    verifier = IntrospectionVerifier(introspection, issuer, "resource", "resource", "synthetic-secret")
+                    self.assertEqual(verifier._url, introspection)
+
+
 class PrivateCaseOriginConfigurationTests(TestCase):
     def test_raw_private_case_authority_origin_denied_before_transport(self):
         from knowledge_engine.case_authority import CaseAuthorityGate, SOURCE
@@ -279,6 +321,8 @@ class PrivateCaseOriginConfigurationTests(TestCase):
             "https://127.0.0.1:8443/\\", "https://127.0.0.1:8443/\x85",
             "https://127.0.0.1:", "https://remote.invalid:8443",
             "http://127.0.0.1:8443", "https://127.0.0.1:0",
+            "https://127.0.0.1\\suffix:8443", "https://%31%32%37.0.0.1:8443",
+            "https://[::1%25en0]:8443",
         )
         for origin in invalid:
             with self.subTest(origin=origin), patch(
@@ -286,3 +330,9 @@ class PrivateCaseOriginConfigurationTests(TestCase):
                 with self.assertRaises(ValueError):
                     CaseAuthorityGate(binding, binding["issuer"], "f" * 64, origin,
                                       "k" * 32, "j" * 32, object())
+
+        for origin in ("https://localhost:8443", "https://127.0.0.1:8443/", "https://[::1]:8443"):
+            with self.subTest(origin=origin):
+                gate = CaseAuthorityGate(binding, binding["issuer"], "f" * 64, origin,
+                    "k" * 32, "j" * 32, object(), _opener=object())
+                self.assertEqual(gate._url, origin.rstrip("/") + "/internal/ke/case-authority/v1/observe")

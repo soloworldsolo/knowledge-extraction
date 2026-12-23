@@ -10,6 +10,8 @@ import os
 import stat
 from urllib.parse import urlsplit
 
+from knowledge_engine.evidence_client import _has_exact_authority
+
 
 
 DEFAULT_MODEL_URL = None
@@ -33,14 +35,14 @@ def validated_provider_timeout(value: int) -> int:
 def validated_model_url(value: str) -> str:
     """Allow an explicitly configured HTTPS or loopback inference origin."""
     if type(value) is not str or not value or any(
-            c.isspace() or ord(c) < 32 or 127 <= ord(c) <= 159 or c in "?#" for c in value):
+            c.isspace() or ord(c) < 32 or 127 <= ord(c) <= 159 or c in "?#\\" for c in value):
         raise ValueError("Invalid model origin")
     try:
         url = urlsplit(value)
         port = url.port
     except ValueError as exc:
         raise ValueError("Invalid model origin") from exc
-    if (url.scheme not in {"http", "https"} or not url.hostname or port == 0
+    if (url.scheme not in {"http", "https"} or not _has_exact_authority(url) or port == 0
             or url.username is not None or url.password is not None or url.netloc.endswith(":")
             or url.path not in {"", "/"} or url.query or url.fragment
             or (url.scheme == "http" and url.hostname not in {"127.0.0.1", "::1", "localhost"})):

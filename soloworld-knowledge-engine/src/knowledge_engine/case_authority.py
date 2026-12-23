@@ -17,7 +17,7 @@ from urllib.request import HTTPSHandler, ProxyHandler, Request, build_opener
 from uuid import UUID
 
 from knowledge_engine.evidence_client import (
-    EvidenceClient, _NoRedirect, _reject_constant, _unique_keys, canonical_sha256,
+    EvidenceClient, _NoRedirect, _reject_constant, _unique_keys, canonical_sha256, _has_exact_authority,
 )
 
 SOURCE = ("document_id", "revision_id", "source_sha256", "snapshot_sha256",
@@ -200,7 +200,8 @@ class CaseAuthorityGate:
             port = endpoint.port
         except (TypeError, ValueError):
             raise ValueError("Invalid case authority origin") from None
-        if (endpoint.scheme != "https" or endpoint.hostname not in ("localhost", "127.0.0.1", "::1")
+        if (endpoint.scheme != "https" or not _has_exact_authority(endpoint)
+                or endpoint.hostname not in ("localhost", "127.0.0.1", "::1")
                 or port is None or not 1024 <= port <= 65535
                 or endpoint.username is not None or endpoint.password is not None
                 or endpoint.path not in ("", "/") or endpoint.query or endpoint.fragment):
