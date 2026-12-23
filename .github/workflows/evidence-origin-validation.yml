@@ -13,6 +13,8 @@ on:
       - 'soloworld-knowledge-engine/tests/test_collaborative_read_only.py'
       - 'soloworld-knowledge-engine/tests/test_local_provider_configuration.py'
       - 'soloworld-knowledge-engine/tests/test_collaborative_configuration.py'
+      - 'soloworld-knowledge-engine/src/knowledge_engine/private_canonical_evidence.py'
+      - 'soloworld-knowledge-engine/tests/test_private_canonical_evidence.py'
       - 'soloworld-knowledge-engine/src/knowledge_engine/ollama_transport.py'
       - 'soloworld-knowledge-engine/src/knowledge_engine/durable_extraction.py'
       - 'soloworld-knowledge-engine/src/knowledge_engine/extraction_completeness.py'
@@ -52,6 +54,7 @@ jobs:
               "test_collaborative_read_only.py",
               "test_local_provider_configuration.py",
               "test_collaborative_configuration.py",
+              "test_private_canonical_evidence.py",
               "test_ollama_transport.py",
               "test_tls_trust.py",
               "test_introspection_wire.py",
