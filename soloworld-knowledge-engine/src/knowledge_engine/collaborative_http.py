@@ -12,7 +12,7 @@ import threading
 from urllib.parse import parse_qs, urlsplit
 
 from knowledge_engine.collaborative import (
-    Workspace, WorkspaceError, engine_discovery, validate_discovery_endpoint,
+    COLLABORATIVE_DISCOVERY_TIMEOUT_SECONDS, Workspace, WorkspaceError, engine_discovery, validate_discovery_endpoint,
 )
 from knowledge_engine.collaborative_auth import (
     IdentityUnavailable, IntrospectionVerifier, Principal, validate_guarded_introspection_endpoint,
@@ -336,6 +336,15 @@ def _configured_port(env):
     return port
 
 
+def _configured_discovery_timeout(env):
+    # Active-only operational bound: no increase over reviewed stock default.
+    value = env.get("KE_DISCOVERY_TIMEOUT_SECONDS", str(COLLABORATIVE_DISCOVERY_TIMEOUT_SECONDS))
+    if (type(value) is not str or not re.fullmatch(r"[1-9][0-9]{0,2}", value)
+            or not 1 <= int(value) <= COLLABORATIVE_DISCOVERY_TIMEOUT_SECONDS):
+        raise ValueError("Invalid collaborative discovery timeout")
+    return int(value)
+
+
 def _active_options(env):
     """Validate operator switches and server configuration before opening a workspace."""
     flags = {}
@@ -384,6 +393,7 @@ def main():
         # preparation, reading credential values or constructing transports.
         evidence_origin = env["RAG_EVIDENCE_ORIGIN"]
         validate_evidence_origin(evidence_origin, require_https=True)
+        discovery_timeout = _configured_discovery_timeout(env)
         flags, port, interval, workspace_path, lifecycle_key = _active_options(env)
         guarded_admission = flags["KE_GUARDED_EVIDENCE_ADMISSION"]
         model, model_url = env["KE_LOCAL_MODEL"], env["KE_LOCAL_MODEL_URL"]
@@ -407,7 +417,7 @@ def main():
         extended = ({"checkpoint_factory": checkpoint_factory(checkpoints, env, lambda: workspace, case_gate=case_gate)}
                     if checkpoints is not None else {})
         workspace = Workspace(workspace_path, evidence,
-            engine_discovery(evidence, model, model_url,
+            engine_discovery(evidence, model, model_url, timeout=discovery_timeout,
                              numeric_fidelity=flags["KE_NUMERIC_EVIDENCE_FIDELITY"],
                              canonical_anchor_recovery=flags["KE_CANONICAL_ANCHOR_RECOVERY"],
                              extraction_completeness=flags["KE_EXTRACTION_COMPLETENESS"], **extended),

@@ -70,6 +70,66 @@ class ActiveConfigurationTests(TestCase):
                 with self.subTest(name=name, value=bad):
                     self.refused({**ENV, name: bad}, before_clients=True)
 
+    def test_invalid_discovery_timeout_refused_before_options_or_credentials(self):
+        # Only already-validated evidence origin and the timeout may be read.
+        for bad in ("", "0", "121", "300", "999", "0001", "+1", "-1", " 60", "60 ",
+                    "1.0", "1e2", "１２", "60\n"):
+            for guarded in ("0", "1"):
+                with self.subTest(bad=bad, guarded=guarded), patch.object(http, "_active_options", unexpected):
+                    self.refused({**ENV, "KE_DISCOVERY_TIMEOUT_SECONDS": bad,
+                                  "KE_GUARDED_EVIDENCE_ADMISSION": guarded,
+                                  "KE_RAG_ACTIVATION_RECONCILIATION": guarded}, before_clients=True)
+        class TimeoutOnly(dict):
+            def __getitem__(self, key):
+                if key not in {"RAG_EVIDENCE_ORIGIN", "KE_DISCOVERY_TIMEOUT_SECONDS"}:
+                    unexpected()
+                return super().__getitem__(key)
+            def get(self, key, default=None):
+                if key != "KE_DISCOVERY_TIMEOUT_SECONDS":
+                    unexpected()
+                return super().get(key, default)
+        settings = TimeoutOnly(RAG_EVIDENCE_ORIGIN=ENV["RAG_EVIDENCE_ORIGIN"],
+                               KE_DISCOVERY_TIMEOUT_SECONDS="121")
+        with patch.object(http.os, "environ", settings), patch.object(http, "_active_options", unexpected):
+            with self.assertRaisesRegex(SystemExit, "Incomplete or invalid private Knowledge Extraction configuration"):
+                http.main()
+
+    def test_read_only_does_not_read_or_validate_active_timeout(self):
+        @contextmanager
+        def capture(address, workspace, verify, **kwargs):
+            self.assertEqual(address, ("127.0.0.1", 19487))
+            self.assertEqual((workspace, verify, kwargs), (None, None, {"read_only": True}))
+            class Server:
+                def serve_forever(self):
+                    pass
+            yield Server()
+        class PortOnly(dict):
+            def __getitem__(self, key):
+                if key != "KE_COLLABORATIVE_PORT":
+                    unexpected()
+                return super().__getitem__(key)
+            def get(self, *args):
+                unexpected()
+        with patch.object(http.os, "environ", PortOnly(KE_COLLABORATIVE_PORT="19487")), patch.multiple(
+                http, create_server=capture, _configured_discovery_timeout=unexpected, _active_options=unexpected,
+                EvidenceClient=unexpected, IntrospectionVerifier=unexpected, Workspace=unexpected):
+            self.assertEqual(http.main_read_only(), 0)
+
+    def test_shorter_discovery_timeout_reaches_both_extraction_passes(self):
+        from knowledge_engine import collaborative
+        class StopBeforeOutput(Exception):
+            pass
+        discover = collaborative.engine_discovery(object(), "fixture-only", "http://127.0.0.1:9", timeout=37)
+        row = {"document_id": "a" * 64, "revision_id": "b" * 64}
+        with patch.multiple(collaborative, ingest_revision=lambda *args: {},
+                            load_pages=lambda *args: []), patch.object(
+                collaborative, "run_pass_a", return_value=[]) as pass_a, patch.object(
+                collaborative, "run_pass_b", side_effect=StopBeforeOutput) as pass_b:
+            with self.assertRaises(StopBeforeOutput):
+                discover(row, Path("/synthetic/not-created"))
+        self.assertEqual(pass_a.call_args.kwargs["timeout"], 37)
+        self.assertEqual(pass_b.call_args.kwargs["timeout"], 37)
+
     def test_noncanonical_workspace_symlink_refused_before_clients(self):
         from tempfile import TemporaryDirectory
         with TemporaryDirectory() as directory:
@@ -190,7 +250,7 @@ class ActiveConfigurationTests(TestCase):
             self.assertFalse(path.exists())
         self.assertEqual(calls, [(row["document_id"], row["revision_id"], 64)])
 
-    def run_synthetic(self, settings, expected_enabled):
+    def run_synthetic(self, settings, expected_enabled, expected_timeout=120):
         calls = []
         @contextmanager
         def capture(address, workspace, verify, **kwargs):
@@ -215,13 +275,24 @@ class ActiveConfigurationTests(TestCase):
             calls.append("workspace")
             return object()
         with patch.dict(os.environ, settings, clear=True), patch.multiple(http,
-                Workspace=workspace, create_server=capture):
+                Workspace=workspace, create_server=capture), patch.object(
+                http, "engine_discovery", wraps=http.engine_discovery) as discovery:
             self.assertEqual(http.main(), 0)
+            discovery.assert_called_once()
+            self.assertEqual(discovery.call_args.kwargs["timeout"], expected_timeout)
         self.assertEqual(calls, ["workspace", "serve"])
 
     def test_absent_switches_and_explicit_zero_preserve_stock_defaults(self):
         self.run_synthetic(ENV, False)
         self.run_synthetic({**ENV, **dict.fromkeys(SWITCHES, "0")}, False)
+
+    def test_active_discovery_timeout_explicit_bounds_and_guarded_mode(self):
+        for value in (1, 37, 120):
+            with self.subTest(value=value):
+                self.run_synthetic({**ENV, "KE_DISCOVERY_TIMEOUT_SECONDS": str(value)}, False, value)
+        self.run_synthetic({**ENV, **dict.fromkeys(SWITCHES, "1"),
+                            "KE_GUARDED_LIFECYCLE_API_KEY": "life" * 8,
+                            "KE_POLL_SECONDS": "30", "KE_DISCOVERY_TIMEOUT_SECONDS": "60"}, True, 60)
 
     def test_every_active_mode_rejects_unbound_endpoint_and_clients_before_clients(self):
         for guarded in ("0", "1"):

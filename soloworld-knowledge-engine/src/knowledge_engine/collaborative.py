@@ -30,6 +30,8 @@ _PUBLIC = frozenset({"knowledge_type", "extracted_statement", "subject", "predic
                             "char_start", "char_end", "exact_quote", "anchor_status", "page_extraction_status",
                             "fact_validation_status", "pass", "evidence_class", "numeric_observation",
                             "canonical_anchor_recovery"})
+# Active collaborative startup may only shorten this incumbent per-call budget.
+COLLABORATIVE_DISCOVERY_TIMEOUT_SECONDS = 120
 _MAX_STATE = 32 * 1024 * 1024
 _MAX_REVISION_CANDIDATES = 10000
 _MAX_CANDIDATE_VERSION = 2147483647
@@ -1743,7 +1745,8 @@ def validate_discovery_endpoint(model, model_url):
     return model_url
 
 
-def engine_discovery(evidence, model, model_url, *, page_limit=64, text_limit=2*1024*1024, timeout=120,
+def engine_discovery(evidence, model, model_url, *, page_limit=64, text_limit=2*1024*1024,
+                     timeout=COLLABORATIVE_DISCOVERY_TIMEOUT_SECONDS,
                      numeric_fidelity=False, canonical_anchor_recovery=False, extraction_completeness=False,
                      checkpoint_factory=None):
     """Existing guarded revision/anchor handling, with reviewed startup runtime only."""
