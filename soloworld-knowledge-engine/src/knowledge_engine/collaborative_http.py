@@ -232,7 +232,7 @@ def create_server(address, workspace, verify_token, *, poll_interval=None, revie
                         allowed = expected
                     if data.keys() != allowed:
                         raise WorkspaceError(422, "Invalid review fields")
-                    if data["action"] == "approve":
+                    if data["action"] in ("approve", "merge"):
                         # A fresh legacy witness read can outlast the initial
                         # token observation; reverify the same human afterwards.
                         review_auth = {"reauthorize":lambda: self._require_same_principal(subject)}
