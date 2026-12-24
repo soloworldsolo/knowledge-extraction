@@ -174,6 +174,7 @@ class CanonicalProjectionTests(TestCase):
             self.assertEqual(result.document_id, projection.document_id)
             self.assertEqual(result.index_job_id, projection.index_job_id)
             self.assertEqual(result.receipt_sha256, projection.receipt_sha256)
+            self.assertEqual(result.point_count, projection.point_count)
             self.assertEqual(result.revision_id, projection.pages[0].revision_id)
             self.assertEqual((result.cp_start, result.cp_end, result.utf8_start, result.utf8_end), (1, 3, 1, 6))
             self.assertEqual(result.span_sha256, digest("éத"))
@@ -216,6 +217,25 @@ class CanonicalProjectionTests(TestCase):
         b = bind_candidate_source(changed, raw)
         self.assertNotEqual(a.attribution_sha256, b.attribution_sha256)
         self.assertEqual(a.span_sha256, b.span_sha256)
+
+    def test_attribution_digest_binds_full_publication_count_and_version(self):
+        from dataclasses import asdict
+        from knowledge_engine.evidence_client import canonical_sha256
+        packet, manifest = fixture()
+        original = self.verify(packet, manifest)
+        changed = self.verify(packet, {**manifest, "pointCount": original.point_count + 1})
+        raw = self.raw_candidate(original)
+        a = bind_candidate_source(original, raw)
+        b = bind_candidate_source(changed, raw)
+        self.assertEqual(a.candidate_id, b.candidate_id)
+        self.assertEqual(a.span_sha256, b.span_sha256)
+        self.assertEqual((a.point_count, b.point_count), (2, 3))
+        self.assertNotEqual(a.attribution_sha256, b.attribution_sha256)
+        self.assertEqual(a.attribution_sha256, canonical_sha256({
+            "schema": "KE_CANONICAL_CANDIDATE_SOURCE_V2", "source": asdict(a)}))
+        legacy = asdict(a)
+        del legacy["point_count"]
+        self.assertNotEqual(a.attribution_sha256, canonical_sha256(legacy))
 
     @staticmethod
     def wire(value):
