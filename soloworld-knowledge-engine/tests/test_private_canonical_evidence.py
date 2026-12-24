@@ -5,6 +5,7 @@ import json
 from unittest import TestCase
 
 from knowledge_engine.evidence_client import EvidenceError
+from knowledge_engine.pipeline import raw_candidate_id
 from knowledge_engine.private_canonical_evidence import (MAX_PACKET_WIRE_BYTES, MAX_PUBLICATION_WIRE_BYTES,
     bind_candidate_source, verify_canonical_wire, verify_projection)
 
@@ -129,14 +130,34 @@ class CanonicalProjectionTests(TestCase):
 
     def raw_candidate(self, projection):
         page = projection.pages[0]
-        return {
-            "candidate_id": "cand-" + "b"*16, "document_id": projection.document_id,
+        row = {
+            "candidate_id": "", "document_id": projection.document_id,
             "revision_id": page.revision_id, "page_number": page.physical_page,
             "text_sha256": page.text_sha256, "pass": "A",
             "exact_quote": "éத", "extracted_statement": "éத",
             "char_start": 1, "char_end": 3, "validation_status": "verified",
-            "anchor_status": "exact_unique_text",
+            "anchor_status": "exact_unique_text", "attribution": "synthetic speaker",
+            "subject": "synthetic subject", "predicate": "states", "object": "synthetic object",
         }
+        row["candidate_id"] = raw_candidate_id(row)
+        return row
+
+    def test_existing_candidate_id_binds_raw_attribution_and_relationship(self):
+        projection = self.verify(*fixture())
+        raw = self.raw_candidate(projection)
+        before = deepcopy(raw)
+        mapped = bind_candidate_source(projection, raw)
+        for key, value in (("attribution", "different synthetic speaker"),
+                           ("subject", "different subject"),
+                           ("predicate", "denies"), ("object", "different object"),
+                           ("candidate_id", "cand-"+"0"*16)):
+            with self.subTest(key=key), self.assertRaises(EvidenceError):
+                bind_candidate_source(projection, {**raw, key: value})
+        changed = {**raw, "attribution": "different synthetic speaker"}
+        changed["candidate_id"] = raw_candidate_id(changed)
+        self.assertNotEqual(mapped.attribution_sha256,
+                             bind_candidate_source(projection, changed).attribution_sha256)
+        self.assertEqual(raw, before)
 
     def test_canonical_candidate_preserves_uuid_publication_and_multibyte_offsets(self):
         projection = self.verify(*fixture())
@@ -144,7 +165,9 @@ class CanonicalProjectionTests(TestCase):
         before = deepcopy(raw)
         digests = []
         for stage in ("A", "B"):
-            result = bind_candidate_source(projection, {**raw, "pass": stage})
+            stage_row = {**raw, "pass": stage}
+            stage_row["candidate_id"] = raw_candidate_id(stage_row)
+            result = bind_candidate_source(projection, stage_row)
             self.assertEqual(result.candidate_pass, stage)
             digests.append(result.attribution_sha256)
             self.assertEqual(result.case_id, projection.case_id)
@@ -155,7 +178,7 @@ class CanonicalProjectionTests(TestCase):
             self.assertEqual((result.cp_start, result.cp_end, result.utf8_start, result.utf8_end), (1, 3, 1, 6))
             self.assertEqual(result.span_sha256, digest("éத"))
             self.assertEqual(result.attribution_sha256,
-                             bind_candidate_source(projection, {**raw, "pass": stage}).attribution_sha256)
+                             bind_candidate_source(projection, stage_row).attribution_sha256)
             self.assertFalse(hasattr(result, "accepted"))
             self.assertFalse(hasattr(result, "generation_authorized"))
             self.assertNotIn(raw["exact_quote"], repr(result))
@@ -174,7 +197,10 @@ class CanonicalProjectionTests(TestCase):
             ("anchor_status", "unresolved_text"), ("validation_status", "quarantined"),
         ):
             with self.subTest(key=key), self.assertRaises(EvidenceError):
-                bind_candidate_source(projection, {**raw, key: invalid})
+                altered = {**raw, key: invalid}
+                if key != "candidate_id":
+                    altered["candidate_id"] = raw_candidate_id(altered)
+                bind_candidate_source(projection, altered)
         repeated = self.verify(*fixture(("Aéதமிழ் éத",)))
         with self.assertRaises(EvidenceError):
             bind_candidate_source(repeated, self.raw_candidate(repeated))
