@@ -6,7 +6,7 @@ from urllib.parse import urlencode
 from urllib.error import HTTPError
 from urllib.request import Request, urlopen
 
-from test_collaborative import ADMIN, USER, CID, CID2, D, R, H, S, UNRES, REV, Evidence, raw, review_path
+from test_collaborative import ADMIN, USER, CID, CID2, D, R, H, S, UNRES, REV, PAGE_DIGEST, PAGE_TEXT, Evidence, raw, review_path
 from knowledge_engine.collaborative import Workspace
 from knowledge_engine.collaborative_http import create_server
 
@@ -44,8 +44,12 @@ def client(workspace, enabled=True, approved_receipts=False):
 def observed(cid, eligible, label, quote=None):
     record = raw(cid, eligible)
     quote = quote if quote is not None else record["exact_quote"]
+    start=PAGE_TEXT.find(quote)
+    # Custom read-only malformed/overlong synthetic rows retain their chosen
+    # offset but are never treated as genuine current approval witnesses.
+    start=start if start>=0 else 2
     return dict(record, knowledge_type=label, exact_quote=quote, extracted_statement=quote,
-                char_start=2, char_end=2 + len(quote))
+                char_start=start, char_end=start + len(quote))
 
 
 def seed(path, evidence=None, rows=None):
@@ -77,7 +81,7 @@ def test_actual_workspace_http_scope_review_generation_and_bilingual_filter(tmp_
         proof = first["evidence"]
         assert first["candidate_id"] == CID and first["status"] == "provisional" and first["eligible"]
         assert proof["candidate_id"] == first["candidate_id"]
-        assert proof["text_sha256"] == "9"*64 and proof["char_end"] - proof["char_start"] == len(proof["exact_quote"])
+        assert proof["text_sha256"] == PAGE_DIGEST and proof["char_end"] - proof["char_start"] == len(proof["exact_quote"])
         next_page = CANDIDATES+"?"+urlencode({"view":"provisional","offset":1,"limit":1,"generation":start["generation"]})
         assert send(next_page)[1]["candidates"][0]["candidate_id"] == CID2
         status, match, _ = send(CANDIDATES+"?"+urlencode({"view":"provisional","kind":"event","q":"இனியா"}))

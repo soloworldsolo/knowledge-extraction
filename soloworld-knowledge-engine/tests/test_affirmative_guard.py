@@ -43,7 +43,8 @@ class Authority:
             return {"documents":[dict(REV)]}
         if path == f"/documents/{D}/revisions/{R}":
             return {**REV, "page_count":self.page_count}
-        if path == f"/documents/{D}/revisions/{R}/pages?offset=0&limit=32":
+        if path in (f"/documents/{D}/revisions/{R}/pages?offset=0&limit=32",
+                    f"/documents/{D}/revisions/{R}/pages?offset=0&limit=25"):
             return {**REV, "next_offset":None, "pages":[{"physical_page":1,"text":TEXT,
                     "text_sha256":PAGEDIGEST,"extraction_status":self.status,"redacted":self.redacted,"geometry":None}]}
         assert path == "/reconcile"

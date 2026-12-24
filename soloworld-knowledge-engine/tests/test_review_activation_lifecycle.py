@@ -115,7 +115,7 @@ class EvidenceAuthority:
                                      expected_activation_lineage=expected_activation_lineage)
 
     def read(self,document,revision,**limits):
-        assert limits=={"limit":32,"max_pages":32}
+        assert limits in ({"limit":32,"max_pages":32},{"max_pages":128})
         return self.client.read(document,revision,**limits)
 
     def documents(self):
