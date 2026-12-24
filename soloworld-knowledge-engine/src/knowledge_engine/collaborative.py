@@ -1034,19 +1034,25 @@ class Workspace:
             event.update(reviewer_issuer=self._reviewer_issuer, reviewer_role=ADMINISTRATOR)
         state["audit"].append(event)
 
-    def _require_legacy_approval_witness(self, item, candidate, candidate_id, document, revision):
-        """Legacy human review still requires the exact current source witness.
+    def _require_legacy_review_witnesses(self, item, candidates, document, revision):
+        """Legacy approval/merge require each exact current source witness.
 
-        This is a bounded read of the existing evidence authority, not guarded
-        admission, canonical private-case authorization or graph publication.
+        Read the existing evidence authority once for the reviewed shortlist,
+        not guarded admission, canonical private-case authorization or graph publication.
         """
         try:
-            if (candidate.get("candidate_id") != candidate_id or candidate.get("eligible") is not True
-                    or candidate.get("status") != "provisional"):
-                raise WorkspaceError(409, "Approval requires a complete, uniquely anchored provisional candidate")
-            witness = self._workspace_candidate(candidate, document, revision)["evidence"]
-            if witness.get("candidate_id") != candidate_id or "exact_quote" not in witness:
-                raise WorkspaceError(409, "Candidate evidence withheld")
+            witnesses = []
+            for candidate_id, candidate in candidates:
+                if (candidate.get("candidate_id") != candidate_id or candidate.get("eligible") is not True
+                        or candidate.get("status") != "provisional"):
+                    reason = ("Approval requires a complete, uniquely anchored provisional candidate"
+                              if len(candidates) == 1 else
+                              "Merge requires two current anchored provisional candidates in one revision")
+                    raise WorkspaceError(409, reason)
+                witness = self._workspace_candidate(candidate, document, revision)["evidence"]
+                if witness.get("candidate_id") != candidate_id or "exact_quote" not in witness:
+                    raise WorkspaceError(409, "Candidate evidence withheld")
+                witnesses.append(witness)
             # The existing discovery boundary permits at most 128 physical
             # pages. EvidenceClient.read independently checks the complete
             # pagination, page digests and stable before/after manifest.
@@ -1057,20 +1063,21 @@ class Workspace:
                     or manifest.get("document_id") != document or manifest.get("revision_id") != revision
                     or any(manifest.get(k) != item[k] for k in ("source_sha256", "snapshot_sha256"))):
                 raise WorkspaceError(409, "Candidate evidence withheld")
-            number = witness["page_number"]
-            if number > len(pages):
-                raise WorkspaceError(409, "Candidate evidence withheld")
-            page = pages[number - 1]
-            text = page.get("text") if type(page) is dict else None
-            start, end, quote = (witness[k] for k in ("char_start", "char_end", "exact_quote"))
-            if (type(text) is not str or type(page.get("physical_page")) is not int
-                    or page["physical_page"] != number or page.get("redacted") is not False
-                    or page.get("extraction_status") != "extracted_unverified"
-                    or page.get("text_sha256") != witness["text_sha256"]
-                    or hashlib.sha256(text.encode("utf-8")).hexdigest() != witness["text_sha256"]
-                    or end > len(text) or text[start:end] != quote
-                    or text.find(quote) != start or text.find(quote, start + 1) >= 0):
-                raise WorkspaceError(409, "Candidate evidence withheld")
+            for witness in witnesses:
+                number = witness["page_number"]
+                if number > len(pages):
+                    raise WorkspaceError(409, "Candidate evidence withheld")
+                page = pages[number - 1]
+                text = page.get("text") if type(page) is dict else None
+                start, end, quote = (witness[k] for k in ("char_start", "char_end", "exact_quote"))
+                if (type(text) is not str or type(page.get("physical_page")) is not int
+                        or page["physical_page"] != number or page.get("redacted") is not False
+                        or page.get("extraction_status") != "extracted_unverified"
+                        or page.get("text_sha256") != witness["text_sha256"]
+                        or hashlib.sha256(text.encode("utf-8")).hexdigest() != witness["text_sha256"]
+                        or end > len(text) or text[start:end] != quote
+                        or text.find(quote) != start or text.find(quote, start + 1) >= 0):
+                    raise WorkspaceError(409, "Candidate evidence withheld")
         except WorkspaceError:
             raise
         except (EvidenceError, AttributeError, OSError, TypeError, ValueError, KeyError, IndexError):
@@ -1090,7 +1097,7 @@ class Workspace:
         active = {} if historical_rejection else self._active()
         prechecked = None
         legacy_prechecked = None
-        if not self._activation_reconciliation and action == "approve":
+        if not self._activation_reconciliation and action in ("approve", "merge"):
             with self._transaction() as state:
                 self._authorize(subject, admin=True)
                 item = state["revisions"].get(key)
@@ -1099,10 +1106,20 @@ class Workspace:
                     raise WorkspaceError(404, "Candidate not found")
                 if c["version"] != version or version == _MAX_CANDIDATE_VERSION:
                     raise WorkspaceError(409, "Candidate version changed or exhausted")
-                legacy_prechecked = (item["source_sha256"], item["snapshot_sha256"], c)
+                shortlist = [(candidate_id, c)]
+                if action == "merge":
+                    if (type(target) is not str or not _CANDIDATE.fullmatch(target)
+                            or type(target_version) is not int or not 1 <= target_version <= _MAX_CANDIDATE_VERSION):
+                        raise WorkspaceError(422, "Invalid merge target/version")
+                    other = item["candidates"].get(target)
+                    if (other is None or target == candidate_id or other["version"] != target_version
+                            or target_version == _MAX_CANDIDATE_VERSION):
+                        raise WorkspaceError(409, "Merge target version changed or exhausted")
+                    shortlist.append((target, other))
+                legacy_prechecked = (item["source_sha256"], item["snapshot_sha256"], tuple(shortlist))
             # Release the local lock during the existing bounded authority read;
-            # recheck the same candidate and current revision before mutation.
-            self._require_legacy_approval_witness(item, c, candidate_id, document, revision)
+            # recheck both candidate rows and the current revision before mutation.
+            self._require_legacy_review_witnesses(item, shortlist, document, revision)
             active = self._active()
             if reauthorize is not None:
                 reauthorize()
@@ -1139,8 +1156,12 @@ class Workspace:
                 raise WorkspaceError(409, "Candidate version changed or exhausted")
             if c["status"] in ("merged", "rejected"):
                 raise WorkspaceError(409, "Candidate decision is terminal")
-            if legacy_prechecked is not None and legacy_prechecked != (item["source_sha256"], item["snapshot_sha256"], c):
-                raise WorkspaceError(409, "Candidate or evidence changed")
+            if legacy_prechecked is not None:
+                shortlist = [(candidate_id, c)]
+                if action == "merge":
+                    shortlist.append((target, item["candidates"].get(target)))
+                if legacy_prechecked != (item["source_sha256"], item["snapshot_sha256"], tuple(shortlist)):
+                    raise WorkspaceError(409, "Candidate or evidence changed")
             if not historical_rejection:
                 selected = [c]
                 if self._activation_reconciliation and action == "merge":
