@@ -29,8 +29,9 @@ empty or malformed value is a startup error, never an implicit disabled security
 gate. Guarded admission still requires activation reconciliation. The existing
 receipt lifecycle key must be distinct from the evidence and OIDC credentials
 and is checked before workspace state is opened. Port and polling interval
-(30–3600 seconds, default 60 when absent), explicit local inference model/origin,
-scoped evidence and HTTPS issuer/introspection configuration are validated before
+(30–3600 seconds, default 60 when absent), optional collaborative discovery
+per-provider-call timeout (canonical integer 1–120 seconds, absent=120),
+explicit local inference model/origin, scoped evidence and HTTPS issuer/introspection configuration are validated before
 case-authority observation or workspace setup. Readiness-only startup remains
 provider-free and consumes only its explicit port.
 
@@ -74,6 +75,7 @@ without the applicable activation review.
 | `KE_COLLABORATIVE_PORT` | readiness and active | explicit nonprivileged port, fixed loopback host |
 | `KE_WORKSPACE` | active | explicit canonical absolute owner-private directory |
 | `KE_POLL_SECONDS` | active | optional 30–3600 seconds, stock absent=60 |
+| `KE_DISCOVERY_TIMEOUT_SECONDS` | active | optional canonical 1–120 seconds per provider call; stock absent=120, may only shorten established budget; validated before credentials/clients |
 | `RAG_EVIDENCE_ORIGIN` | authorized evidence consumer | explicit exact HTTPS or local-loopback HTTP origin, no path/query/fragment or embedded credentials |
 | `RAG_EVIDENCE_API_KEY` | authorized legacy evidence consumer | protected key; no default, do not commit or include in command arguments |
 | `KE_LOCAL_MODEL`, `KE_LOCAL_MODEL_URL` | model operation / active collaborative | explicit approved model tag and exact origin; collaborative requires explicit loopback HTTP; standalone permits verified HTTPS; no fallback |
@@ -95,7 +97,11 @@ Fixed loopback bind, request/response size ceilings, bounded retries, guarded
 model and parser policy, fixed relative private custody files, and source
 identity/authorization invariants are intentionally not arbitrary tuning
 knobs. Explicit standalone `--timeout` remains bounded 1–600 seconds;
-collaborative qualified stock timeout, context and concurrency stay pinned.
+collaborative configured timeout can only shorten the stock 120-second
+per-provider-call budget. It is passed unchanged to both extraction passes;
+it is not a total job, poll, authority or hard process-cancellation deadline.
+Context and concurrency stay pinned. Existing provider/authority/recovery
+guards and timeout failure behavior remain unchanged.
 The OIDC introspection response guard uses the existing five-second socket
 inactivity timeout plus monotonic late-result denial, not a hard socket
 cancellation guarantee. See the source audit for exact active references and
@@ -141,7 +147,7 @@ parent process's complete environment:
 | Evidence | `RAG_EVIDENCE_ORIGIN`, `RAG_EVIDENCE_API_KEY_FILE` resolved only into approved `RAG_EVIDENCE_API_KEY` | Exact same-profile approved RAG HTTPS origin; legacy shared evidence key is not a private-case authorization fallback. Current canonical KE producer and independent eligible source/workload proof remain missing. |
 | Transport trust | launcher-protected CA reference, explicit `SSL_CERT_FILE` / `REQUESTS_CA_BUNDLE` / `CURL_CA_BUNDLE` referring to one verified file where needed | Each selected profile trusts the exact reviewed endpoint/issuer and CA reference; shared trust root or Keycloak server alone does not establish same realm/scope. Do not forward `SSLKEYLOGFILE`, proxy, ambient provider credentials or unrelated protected service secrets. |
 | Workspace and results | `KE_WORKSPACE`, canonical absolute standalone CLI output only when explicitly authorized | Distinct selected-profile private directories, no symlink or alias to another profile's workspace/output, no evidence sharing simply because application/model source is shared. Existing ownership and mode checks remain. |
-| Model and bounds | `KE_LOCAL_MODEL`, `KE_LOCAL_MODEL_URL`, optional `KE_POLL_SECONDS`, existing reviewed artifact/model digest and execution constraints | Shared approved Ollama daemon and installed model bytes may be reused when independently bound; model name/origin explicit, no implicit provider/download, no shared workload authorization or result custody. Existing experimental parser/model pins are qualification-specific, not grants. |
+| Model and bounds | `KE_LOCAL_MODEL`, `KE_LOCAL_MODEL_URL`, optional `KE_POLL_SECONDS` and `KE_DISCOVERY_TIMEOUT_SECONDS`, existing reviewed artifact/model digest and execution constraints | Shared approved Ollama daemon and installed model bytes may be reused when independently bound; model name/origin explicit, no implicit provider/download, no shared workload authorization or result custody. Existing experimental parser/model pins are qualification-specific, not grants. |
 | Existing guarded capabilities | eleven default-off boolean gates, distinct lifecycle key, experimental private-case/disposable scope and exact authority-specific proof | Do not activate a guard, workload or model by changing profile. Preserve independently reviewed current authority and credential separation. |
 
 **Isolation is not a name comparison.** Sharing one Keycloak instance or CA

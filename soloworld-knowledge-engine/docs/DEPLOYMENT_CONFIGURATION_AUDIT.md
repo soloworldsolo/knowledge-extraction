@@ -18,7 +18,7 @@ only. Line references below are to this audit branch (module names relative to
 |---|---|---|---|
 | D | `collaborative_http.py:325–333,425–438`; `pyproject.toml:14–16` | Explicit `KE_COLLABORATIVE_PORT` (canonical decimal 1024–65535); no inferred port. `main_read_only()` takes only this variable and uses GET /health; actual launcher selects this entry rather than the active console script. | Externalized; no credentials, workspace, provider or authority initialized. |
 | S | `collaborative_http.py:63–76,154–165,412–436` | Fixed listener 127.0.0.1; health mode accepts only exact GET /health, returns read-only marker; private routes absent and mixed caller configuration rejected. | Keep loopback invariant. External HTTPS bind, certificate and relay ports belong to Investigations local stack, not KE. |
-| D | `collaborative_http.py:335–370`; `collaborative.py:155–172`; `pipeline.py:125–141` | `KE_WORKSPACE` active-only canonical absolute private directory. `KE_POLL_SECONDS` optional bounded decimal 30–3600 (stock 60). The workspace path itself is never defaulted; owner 0700 storage remains required at use. | Corrected relative, control-character and noncanonical/symlink workspace admission in this branch. Use separate actual/test roots. |
+| D | `collaborative_http.py:335–370`; `collaborative.py:155–172`; `pipeline.py:125–141` | `KE_WORKSPACE` active-only canonical absolute private directory. `KE_POLL_SECONDS` optional bounded decimal 30–3600 (stock 60). Active `KE_DISCOVERY_TIMEOUT_SECONDS` now optionally shortens the existing 120-second per-provider-call budget (canonical integer 1–120, absent=120); read-only does not consume it. The workspace path itself is never defaulted; owner 0700 storage remains required at use. | Corrected relative, control-character and noncanonical/symlink workspace admission in this branch. Use separate actual/test roots. |
 | D | `cli.py:25–65`; `collaborative_http.py:379–394`; `evidence_client.py:76–110,179–234,246–283,344–365` | `RAG_EVIDENCE_ORIGIN` or standalone `--evidence-origin`. Explicit HTTPS (or loopback HTTP for isolated consumers). Active deployment must match the enrolled RAG HTTPS origin. | Externalized; no ambient endpoint, HTTP redirect or proxy fallback. |
 | P | `cli.py:65`; `collaborative_http.py:391–392`; `evidence_client.py:94–105` | `RAG_EVIDENCE_API_KEY` (bounded printable string) protected; launcher reads its approved `RAG_EVIDENCE_API_KEY_FILE` only for an authorized active consumer. | Never include value in template, reports or browser bundle. No access in readiness mode. |
 | D | `collaborative_http.py:381–395`; `collaborative_auth.py:28–76,97–129` | `KE_OIDC_ISSUER` exact HTTPS, `KE_OIDC_INTROSPECTION_URL` exact issuer + /protocol/openid-connect/token/introspect, `KE_OIDC_AUDIENCE` equal to `KE_OIDC_CLIENT_ID` and distinct `KE_OIDC_HUMAN_CLIENT_ID`. | Externalized and verified at every active listener startup by #23. No default issuer, realm, user/client ID or anonymous USER fallback. |
@@ -84,6 +84,7 @@ Active-only documented shape, not a command to activate:
 
     KE_WORKSPACE=<canonical-absolute-private-workspace>
     KE_POLL_SECONDS=60
+    KE_DISCOVERY_TIMEOUT_SECONDS=120
     KE_LOCAL_MODEL=<approved-model-label>
     KE_LOCAL_MODEL_URL=<explicit-loopback-http-origin-and-port>
     RAG_EVIDENCE_ORIGIN=<approved-rag-https-origin>
