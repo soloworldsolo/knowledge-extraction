@@ -34,10 +34,10 @@ def prepared(texts=("Aéதமிழ்", "Page two")):
 
 
 def receipt_for(projection, raw):
-    return {"schema":"KE_RAW_PRECONSOLIDATION_V1", "status":"COMPLETED",
+    return {"schema":"KE_RAW_PRECONSOLIDATION_V2", "status":"COMPLETED",
             "capture_stage":"before_any_dedup_or_eligibility_filter", "arm":"semantic-only",
             "source":{k:getattr(projection,k) for k in ("case_id","document_id","index_job_id","source_sha256",
-                "native_packet_sha256","snapshot_sha256","route_generation","receipt_sha256","selection_sha256","point_set_sha256")},
+                "native_packet_sha256","snapshot_sha256","route_generation","receipt_sha256","selection_sha256","point_set_sha256","point_count")},
             "raw_candidate_count":len(raw), "candidate_artifact_sha256":digest(encode(raw)),
             "measurements":{"wall_seconds":1.5,"peak_rss_bytes":1234}, "abstentions":[]}
 
@@ -92,6 +92,36 @@ class CanonicalBenchmarkAdapterTests(TestCase):
         with self.assertRaises(ValueError):
             adapt_raw_result(p,candidates_bytes=raw,candidates_sha256=digest(raw),
                              run_receipt_bytes=run,run_receipt_sha256="0"*64)
+
+    def test_receipt_requires_exact_current_integer_point_count_and_v2(self):
+        p, rows = prepared()
+        base = receipt_for(p, rows)
+        packet, publication = fixture()
+        other_publication = {**publication, "pointCount": p.point_count + 1}
+        changed = verify_projection(packet, publication_before=other_publication,
+                                    publication_after=deepcopy(other_publication))
+        # Identical pages, raw candidate bytes and other scope pins do not
+        # make a previous measured receipt valid against changed metadata.
+        self.assertEqual(p.pages, changed.pages)
+        with self.assertRaises(ValueError):
+            adapt(changed, rows, base)
+        self.assertTrue(adapt(changed, rows).result["claims"][0]["evidence"])
+        legacy = deepcopy(base)
+        del legacy["source"]["point_count"]
+        for receipt in (legacy, {**legacy, "schema": "KE_RAW_PRECONSOLIDATION_V1"},
+                        {**base, "schema": "KE_RAW_PRECONSOLIDATION_V1"},
+                        {**base, "source": {**base["source"], "point_count": float(p.point_count)}},
+                        {**base, "source": {**base["source"], "point_count": str(p.point_count)}}):
+            with self.subTest(receipt=receipt["schema"]), self.assertRaises(ValueError):
+                adapt(p, rows, receipt)
+
+    def test_one_point_count_rejects_boolean_substitution(self):
+        p, rows = prepared(("Aéதமிழ்",))
+        base = receipt_for(p, rows)
+        self.assertEqual(p.point_count, 1)
+        with self.assertRaises(ValueError):
+            adapt(p, rows, {**base, "source": {**base["source"], "point_count": True}})
+        self.assertTrue(adapt(p, rows).result["claims"][0]["evidence"])
 
     def test_reused_candidate_id_with_modified_attribution_is_counted_but_unbound(self):
         p, rows = prepared()

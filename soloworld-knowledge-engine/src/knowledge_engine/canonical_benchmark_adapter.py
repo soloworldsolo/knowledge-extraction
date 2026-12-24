@@ -70,15 +70,20 @@ def adapt_raw_result(projection, *, candidates_bytes, candidates_sha256,
     _need(type(receipt) is dict and set(receipt) == {
         "schema", "status", "capture_stage", "arm", "source", "candidate_artifact_sha256",
         "raw_candidate_count", "measurements", "abstentions"})
-    _need(receipt["schema"] == "KE_RAW_PRECONSOLIDATION_V1" and receipt["status"] == "COMPLETED"
+    _need(receipt["schema"] == "KE_RAW_PRECONSOLIDATION_V2" and receipt["status"] == "COMPLETED"
           and receipt["capture_stage"] == "before_any_dedup_or_eligibility_filter"
           and receipt["arm"] in _ARMS and receipt["candidate_artifact_sha256"] == candidates_sha256
           and type(raw) is list and len(raw) <= _MAX_CANDIDATES
           and type(receipt["raw_candidate_count"]) is int and receipt["raw_candidate_count"] == len(raw))
     expected_scope = {k: getattr(projection, k) for k in (
         "case_id", "document_id", "index_job_id", "source_sha256", "native_packet_sha256",
-        "snapshot_sha256", "route_generation", "receipt_sha256", "selection_sha256", "point_set_sha256")}
-    _need(type(receipt["source"]) is dict and receipt["source"] == expected_scope)
+        "snapshot_sha256", "route_generation", "receipt_sha256", "selection_sha256", "point_set_sha256",
+        "point_count")}
+    # Match every publication field. Strict type prevents Python bool/float equality
+    # from silently substituting a non-integer count. V1 receipts omitted this pin.
+    _need(type(receipt["source"]) is dict
+          and type(receipt["source"].get("point_count")) is int
+          and receipt["source"] == expected_scope)
     measures = receipt["measurements"]
     _need(type(measures) is dict and set(measures) == {"wall_seconds", "peak_rss_bytes"})
     seconds, rss = measures["wall_seconds"], measures["peak_rss_bytes"]

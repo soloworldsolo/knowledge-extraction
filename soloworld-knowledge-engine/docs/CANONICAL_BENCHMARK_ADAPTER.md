@@ -10,9 +10,9 @@ reviewed #26 score format.
 
 Inputs are the integrity-verified canonical #25 projection, exact raw candidate
 list bytes with independently obtained SHA-256, and exact measured-run receipt
-JSON bytes and SHA-256. The receipt must have schema KE_RAW_PRECONSOLIDATION_V1,
+JSON bytes and SHA-256. The receipt must have schema KE_RAW_PRECONSOLIDATION_V2,
 status COMPLETED, capture_stage before_any_dedup_or_eligibility_filter, one existing arm (semantic-only, deterministic-only,
-combined), exact current publication scope, candidate artifact digest/count,
+combined), exact current publication scope (including integer point_count), candidate artifact digest/count,
 measured wall_seconds and peak_rss_bytes, and explicit abstentions. A genuine
 runner must supply this receipt before consolidation and independently record
 the raw occurrence count/measurement. When the existing optional Pass A completeness
@@ -23,7 +23,9 @@ and display deduplication, or withhold the benchmark rather than claim the origi
 denominator. This source adapter does not create or
 attest that run. NOT_RUN, FAILED, wrong scope, wrong pins and excessive
 predictions are withheld, never silently converted into a successful zero
-prediction result.
+prediction result. Historical V1 receipts omitted the point count; they remain
+historical nonqualifying evidence and are withheld rather than upgraded or
+silently interpreted against a different publication. No real run is recreated.
 
 Outputs are the existing #26 result/revisions/page-text shape plus a private
 occurrence-to-scorer-ID mapping. UUIDv5 IDs are deterministic *benchmark-local*
@@ -31,6 +33,9 @@ identities keyed by receipt pin and raw occurrence ordinal; they are never
 PostgreSQL document/revision/candidate IDs or execution authorization.
 Duplicate occurrences therefore remain distinct rows for the one-to-one scorer.
 The existing projector and candidate attribution verifier bind UTF-8 offsets;
+source association digests use KE_CANONICAL_CANDIDATE_SOURCE_V2 framing with
+all publication fields including point_count. Candidate producer IDs and literal
+spans remain unchanged; historical association digests are not V2 proofs.
 unbound, malformed, or partial-page rows are represented with empty evidence,
 so they count as invalid predictions rather than disappearing. Exact anchor
 integrity is explicitly not canonical eligibility, semantic support, or

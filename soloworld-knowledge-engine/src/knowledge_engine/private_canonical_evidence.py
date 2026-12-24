@@ -183,6 +183,7 @@ class CanonicalCandidateSource:
     receipt_sha256: str
     selection_sha256: str
     point_set_sha256: str
+    point_count: int
     physical_page: int
     revision_id: str
     page_sha256: str
@@ -194,8 +195,13 @@ class CanonicalCandidateSource:
 
     @property
     def attribution_sha256(self):
-        """Stable exact source association for matching/replay checks, not a grant."""
-        return canonical_sha256(asdict(self))
+        """Versioned, exact publication association, not a grant.
+
+        V2 includes every observed publication field, including point count.
+        Historical digests without this field are not V2 equivalents.
+        """
+        return canonical_sha256({"schema": "KE_CANONICAL_CANDIDATE_SOURCE_V2",
+                                 "source": asdict(self)})
 
 
 _CANDIDATE_ID = re.compile(r"cand-[a-f0-9]{16}\Z")
@@ -247,7 +253,7 @@ def bind_candidate_source(projection, candidate):
         candidate_id, candidate["pass"], projection.case_id, projection.document_id, projection.index_job_id,
         projection.route_generation, projection.source_sha256, projection.native_packet_sha256,
         projection.snapshot_sha256, projection.receipt_sha256, projection.selection_sha256,
-        projection.point_set_sha256, physical, page.revision_id, page.text_sha256,
+        projection.point_set_sha256, projection.point_count, physical, page.revision_id, page.text_sha256,
         start, end, utf8_start, utf8_end, span_sha256)
 
 def _wire_positive_integer(value):
