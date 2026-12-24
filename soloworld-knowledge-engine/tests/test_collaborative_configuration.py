@@ -99,6 +99,48 @@ class ActiveConfigurationTests(TestCase):
         self.refused({**{key: value for key, value in ENV.items() if key != "KE_OIDC_HUMAN_CLIENT_ID"},
                       "KE_GUARDED_EVIDENCE_ADMISSION": "1", "KE_RAG_ACTIVATION_RECONCILIATION": "1"})
 
+    def test_active_evidence_origin_requires_https_before_options_or_clients(self):
+        # Plaintext loopback is permitted only in standalone/disposable direct
+        # consumers; neither active stock nor guarded/experimental listener
+        # may reach workspace resolution or any credential-bearing client.
+        for guarded in ("0", "1"):
+            settings = {**ENV, "KE_GUARDED_EVIDENCE_ADMISSION": guarded,
+                        "KE_RAG_ACTIVATION_RECONCILIATION": guarded}
+            for origin in ("http://127.0.0.1:19486", "http://localhost", "http://[::1]:19486",
+                           "http://remote.invalid:9", "", "https://127.0.0.1:0",
+                           "https://127.0.0.1:19486/path", "https://user@127.0.0.1:19486",
+                           "https://%65xample.invalid", "https://example.invalid\\suffix",
+                           "https://127.0.0.1:19486?x=1"):
+                for experimental in ("0", "1"):
+                    with self.subTest(guarded=guarded, experimental=experimental, origin=origin), \
+                            patch.object(http, "_active_options", unexpected):
+                        self.refused({**settings, "RAG_EVIDENCE_ORIGIN": origin,
+                                      "KE_EXPERIMENTAL_DURABLE_EXTRACTION": experimental},
+                                     before_clients=True)
+
+    def test_insecure_active_origin_reads_no_other_configuration(self):
+        class OriginOnly(dict):
+            def __getitem__(self, key):
+                if key != "RAG_EVIDENCE_ORIGIN":
+                    unexpected()
+                return super().__getitem__(key)
+        with patch.object(http.os, "environ", OriginOnly(RAG_EVIDENCE_ORIGIN="http://127.0.0.1:19486")), \
+                patch.object(http, "_active_options", unexpected):
+            with self.assertRaisesRegex(SystemExit, "Incomplete or invalid private Knowledge Extraction configuration"):
+                http.main()
+
+    def test_active_origin_validation_preserves_valid_https_and_standalone_loopback(self):
+        from knowledge_engine.evidence_client import EvidenceClient, EvidenceError, validate_evidence_origin
+        for origin in ("https://127.0.0.1:19486", "https://example.invalid", "https://[::1]:19486/"):
+            with self.subTest(origin=origin):
+                self.assertEqual(validate_evidence_origin(origin, require_https=True).scheme, "https")
+        for origin in ("http://127.0.0.1:19486", "http://localhost", "http://[::1]:19486"):
+            with self.subTest(origin=origin), patch(
+                    "knowledge_engine.evidence_client.build_opener", return_value=object()):
+                with self.assertRaisesRegex(EvidenceError, "requires an explicit HTTPS"):
+                    validate_evidence_origin(origin, require_https=True)
+                self.assertEqual(EvidenceClient(origin, "synthetic-key")._origin, origin)
+
     def test_invalid_model_names_rejected_before_workspace_or_clients(self):
         for bad in ("bad model", "remote@provider", "http://remote.invalid/model",
                     "literal%20model", "model#fragment", "model?flag", "model\\path", "மாதிரி"):
@@ -166,6 +208,7 @@ class ActiveConfigurationTests(TestCase):
             yield Server()
         def workspace(path, evidence, discover, **kwargs):
             self.assertEqual(path, Path(ENV["KE_WORKSPACE"]))
+            self.assertEqual(evidence._origin, settings["RAG_EVIDENCE_ORIGIN"])
             self.assertEqual(kwargs["guarded_admission"], expected_enabled)
             self.assertEqual(kwargs["activation_reconciliation"], expected_enabled)
             self.assertTrue(callable(discover))
