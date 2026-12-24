@@ -19,7 +19,7 @@ def source(quote, obj=None, *, label=MONETARY, partial=False, text=None):
         text = "ஆவணம்:\n" + quote + "\nEnd."
     page = {
         "page_number": 1, "physical_page": 1, "document_id": D, "revision_id": R,
-        "extraction_status": "partial" if partial else "extracted_unverified",
+        "extraction_status": "partial" if partial else "extracted_unverified", "redacted": False,
         "text": text, "text_sha256": hashlib.sha256(text.encode()).hexdigest(),
     }
     start = text.index(quote)
@@ -139,7 +139,7 @@ def test_worker_status_and_existing_approval_contract(tmp_path, quote, enabled, 
         def documents(self):
             return {"documents": [identity]}
         def read(self, *keys, max_pages):
-            assert max_pages == 64
+            assert max_pages in (64,128)
             return identity, [page]
 
     evidence = Evidence()

@@ -1,4 +1,5 @@
 import io
+from hashlib import sha256
 import json
 import sys
 import threading
@@ -32,11 +33,17 @@ def review_path(cid=CID):
     return f"/v1/admin/revisions/{D}/{R}/candidates/{cid}/review"
 
 
+PEOPLE = {CID:("Iniya Raman","Iniya Raman recorded the event."),
+          CID2:("இனியா ராமன்","இனியா ராமன் நிகழ்வைப் பதிவு செய்தார்.")}
+PAGE_TEXT = "📑 " + "\n".join(quote for _,quote in PEOPLE.values()) + "\nதமிழ் evidence"
+PAGE_DIGEST = sha256(PAGE_TEXT.encode()).hexdigest()
+
+
 def raw(cid, eligible):
-    people = {CID:("Iniya Raman","Iniya Raman recorded the event."),
-              CID2:("இனியா ராமன்","இனியா ராமன் நிகழ்வைப் பதிவு செய்தார்.")}
-    person,quote=people.get(cid,("Unknown","தமிழ் evidence"))
-    return {"candidate_id":cid,"document_id":D,"revision_id":R,"text_sha256":"9"*64,
+    person,quote=PEOPLE.get(cid,("Unknown","தமிழ் evidence"))
+    start=PAGE_TEXT.index(quote)
+    return {"candidate_id":cid,"document_id":D,"revision_id":R,"text_sha256":PAGE_DIGEST,
+            "char_start":start,"char_end":start+len(quote),
             "anchor_status":"exact_unique_text" if eligible else "unresolved_text",
             "page_extraction_status":"extracted_unverified" if eligible else "partial",
             "validation_status":"verified" if eligible else "quarantined",
@@ -47,6 +54,14 @@ def raw(cid, eligible):
 class Evidence:
     def documents(self):
         return {"documents":[REV]}
+
+    def read(self, document, revision, *, max_pages):
+        assert (document,revision,max_pages)==(D,R,128)
+        texts=("Synthetic first page.",PAGE_TEXT)
+        return dict(REV,page_count=2), [
+            {"physical_page":i,"text":text,"text_sha256":sha256(text.encode()).hexdigest(),
+             "extraction_status":"extracted_unverified","redacted":False,"geometry":None}
+            for i,text in enumerate(texts,1)]
 
 
 @pytest.fixture
