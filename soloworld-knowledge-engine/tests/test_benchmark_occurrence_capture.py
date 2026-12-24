@@ -1,5 +1,6 @@
 """Synthetic parser rows only; no real model or provider branch invoked."""
 import json
+from hashlib import sha256
 from pathlib import Path
 import sys
 from tempfile import TemporaryDirectory
@@ -62,6 +63,16 @@ class RawOccurrenceCaptureTests(TestCase):
             self.assertEqual(raw[0],raw[1])
             self.assertEqual(raw[2]["validation_status"],"quarantined")
             self.assertEqual(raw[-1]["pass"],"B")
+            # Actual producer output has the historical raw-ID framing;
+            # verify independently, then exercise the inert mapper on the
+            # actual captured Pass A/B rows rather than invented IDs.
+            from knowledge_engine.private_canonical_evidence import bind_candidate_source
+            for row in raw:
+                legacy_id = "cand-" + sha256(json.dumps({**row, "candidate_id": ""},
+                    sort_keys=True).encode()).hexdigest()[:16]
+                self.assertEqual(row["candidate_id"], legacy_id)
+                if row["validation_status"] == "verified":
+                    self.assertEqual(bind_candidate_source(p, row).candidate_id, legacy_id)
             self.assertEqual({f.name for f in captured.iterdir()},{f.name for f in normal.iterdir()})
 
     def test_completeness_hook_observes_duplicate_before_suppression_and_unclassified_b_denies(self):

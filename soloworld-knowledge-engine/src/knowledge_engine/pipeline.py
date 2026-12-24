@@ -237,6 +237,16 @@ def exact_match(page_text: str, quote: str) -> tuple[int, int] | None:
     return start, start + len(quote)
 
 
+def raw_candidate_id(candidate: dict) -> str:
+    """Existing deterministic Pass A/B raw-row identifier (not authorization).
+
+    The ID field is blank in the original producer framing. Recompute with
+    that same field for exact pre-consolidation rows without mutating the input.
+    """
+    return "cand-" + hashlib.sha256(json.dumps({**candidate, "candidate_id": ""},
+        sort_keys=True).encode()).hexdigest()[:16]
+
+
 def _anchor_provenance(page, match):
     return {
         "page_extraction_status": page.get("extraction_status"),
@@ -352,7 +362,7 @@ def run_pass_a(pages: list[dict], output_dir: Path, model: str,
                         **_anchor_provenance(page, match),
                         "supporting_candidate_references": [],
                     }
-                    candidate["candidate_id"] = "cand-" + hashlib.sha256(json.dumps(candidate, sort_keys=True).encode()).hexdigest()[:16]
+                    candidate["candidate_id"] = raw_candidate_id(candidate)
                     if benchmark_capture is not None:
                         benchmark_capture.record(candidate)
                     if scope is None:
@@ -518,7 +528,7 @@ def run_pass_b(pages: list[dict], candidates: list[dict], output_dir: Path,
                     **_anchor_provenance(page, match),
                     "supporting_candidate_references": [],
                 }
-                candidate["candidate_id"] = "cand-" + hashlib.sha256(json.dumps(candidate, sort_keys=True).encode()).hexdigest()[:16]
+                candidate["candidate_id"] = raw_candidate_id(candidate)
                 if benchmark_capture is not None:
                     benchmark_capture.record(candidate)
                 relationship_candidates.append(candidate)

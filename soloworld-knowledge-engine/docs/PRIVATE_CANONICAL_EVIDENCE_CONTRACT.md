@@ -35,7 +35,11 @@ The canonical candidate source mapper now binds existing Pass A/B raw candidate
 output to exact UUID page and publication provenance, using the current
 pipeline's unique-literal validation and both offset systems. Its deterministic
 attribution digest is a replay/matching aid only, not a permit or substitute for
-an authenticated current job. It does not trust model anchor offsets or create
+an authenticated current job. The mapper also recomputes the existing raw
+Pass A/B row ID with the original blank-ID JSON framing; a copied candidate
+ID from a changed attribution or relationship is withheld. A valid ID only
+establishes producer-row consistency, not a signature or semantic proof.
+It does not trust model anchor offsets or create
 a legacy revision ID, accept a fact, persist an output or execute inference.
 
 Remaining implementation dependency:

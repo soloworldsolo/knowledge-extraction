@@ -208,7 +208,7 @@ def bind_candidate_source(projection, candidate):
     or its anchor status. Do not pass the result into legacy workspace import,
     mark it accepted, or persist/release it without independent job authority.
     """
-    from knowledge_engine.pipeline import exact_match
+    from knowledge_engine.pipeline import exact_match, raw_candidate_id
 
     _need(type(projection) is VerifiedCanonicalProjection and type(candidate) is dict)
     candidate_id = candidate.get("candidate_id")
@@ -219,6 +219,14 @@ def bind_candidate_source(projection, candidate):
           and type(physical) is int and 1 <= physical <= len(projection.pages)
           and candidate.get("validation_status") == "verified"
           and candidate.get("anchor_status") == "exact_unique_text")
+    # The existing producer derives each raw candidate ID from the original
+    # full row before any consolidation. A copied valid-looking ID from a
+    # different speaker/statement/relationship must not reuse its source
+    # association. This consistency check is not a signature or a job grant.
+    try:
+        _need(candidate_id == raw_candidate_id(candidate))
+    except (ValueError, TypeError, UnicodeError, RecursionError):
+        raise EvidenceError("Canonical private evidence withheld") from None
     page = projection.pages[physical - 1]
     _need(page.physical_page == physical and candidate.get("revision_id") == page.revision_id
           and candidate.get("text_sha256") == page.text_sha256)

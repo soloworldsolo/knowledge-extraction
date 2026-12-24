@@ -7,6 +7,7 @@ from uuid import UUID
 
 from test_private_canonical_evidence import fixture
 from knowledge_engine.private_canonical_evidence import verify_projection
+from knowledge_engine.pipeline import raw_candidate_id
 from knowledge_engine.canonical_benchmark_adapter import adapt_raw_result
 
 
@@ -22,11 +23,12 @@ def prepared(texts=("Aéதமிழ்", "Page two")):
     packet, pub = fixture(texts)
     projection = verify_projection(packet, publication_before=pub, publication_after=deepcopy(pub))
     page=projection.pages[0]
-    row={"candidate_id":"cand-"+"b"*16,"document_id":projection.document_id,
+    row={"candidate_id":"","document_id":projection.document_id,
          "revision_id":page.revision_id,"page_number":1,"text_sha256":page.text_sha256,
          "pass":"A","exact_quote":"éத","extracted_statement":"éத","char_start":1,"char_end":3,
          "validation_status":"verified","anchor_status":"exact_unique_text",
          "attribution":"synthetic speaker","page_extraction_status":"extracted_unverified"}
+    row["candidate_id"] = raw_candidate_id(row)
     rows = [row, deepcopy(row), {**row, "validation_status":"quarantined"}, {**row, "page_extraction_status":"partial"}]
     return projection, rows
 
@@ -90,6 +92,15 @@ class CanonicalBenchmarkAdapterTests(TestCase):
         with self.assertRaises(ValueError):
             adapt_raw_result(p,candidates_bytes=raw,candidates_sha256=digest(raw),
                              run_receipt_bytes=run,run_receipt_sha256="0"*64)
+
+    def test_reused_candidate_id_with_modified_attribution_is_counted_but_unbound(self):
+        p, rows = prepared()
+        altered = {**rows[0], "attribution": "another synthetic speaker"}
+        inputs = adapt(p, [rows[0], altered])
+        self.assertEqual(len(inputs.result["claims"]), 2)
+        self.assertTrue(inputs.result["claims"][0]["evidence"])
+        self.assertEqual(inputs.result["claims"][1]["evidence"], [])
+        self.assertIsNone(inputs.mapping[1]["source_attribution_sha256"])
 
     def test_invalid_occurrences_not_filtered_and_retrieval_scope_unchanged(self):
         p,rows=prepared()
