@@ -197,3 +197,26 @@ rejection, not independent hard wall-clock socket cancellation**: a stalled or
 trickling stdlib transport may still occupy its request slot until it returns or
 its inactivity timeout fires. Protected process supervision and verified
 runtime deployment remain prerequisites; no real Keycloak calls were made.
+
+## Active evidence transport configuration correction (#64)
+
+The active collaborative listener previously reused the generic EvidenceClient
+origin parser and therefore accepted explicit plaintext loopback RAG endpoints.
+That compatibility is deliberately retained for standalone and disposable
+direct consumers only, not for the credential-bearing active service. Active
+startup now validates the configured `RAG_EVIDENCE_ORIGIN` as HTTPS before
+workspace resolution, checkpoint and credential/client construction, and
+passes that same validated string to both measured and ordinary evidence
+clients. Both paths use the same strict origin parser as the standalone
+consumer; no scheme or provider fallback, no new environment setting.
+
+The centralized Investigations profile must still supply the separately
+approved exact RAG HTTPS origin and matching TLS trust. This source guard
+does not establish deployment identity, actual audience/case authority or
+permit a workload. Existing no-proxy, no-redirect, certificate/hostname,
+credential, evidence revision, response bounds and guarded runtime switches
+are unchanged. Health-only startup does not consume or require the evidence
+origin or credentials. The legacy direct test fixture is still usable without
+a TLS dependency, but the active service no longer accepts it. No service
+startup, real credentials, model/provider call or environment modification
+is needed for the synthetic preflight regression.

@@ -84,25 +84,37 @@ def _has_exact_authority(endpoint):
     return bool(endpoint.hostname) and not any(c in endpoint.netloc for c in "%\\")
 
 
+def validate_evidence_origin(origin, *, require_https=False):
+    """Validate one explicit authority without opening a client or reading secrets.
+
+    Loopback plaintext remains available to explicitly isolated standalone
+    consumers. The collaborative listener always requests the HTTPS subset.
+    """
+    # Validate raw characters before urlsplit can discard them.
+    _require(type(origin) is str and not any(
+        c.isspace() or ord(c) < 32 or 127 <= ord(c) <= 159 or c in "?#\\"
+        for c in origin
+    ), "Invalid evidence origin")
+    try:
+        endpoint = urlsplit(origin)
+        port = endpoint.port
+    except (TypeError, ValueError) as exc:
+        raise EvidenceError("Invalid evidence origin") from exc
+    _require(
+        endpoint.scheme in {"http", "https"} and _has_exact_authority(endpoint) and port != 0
+        and endpoint.username is None and endpoint.password is None and not endpoint.netloc.endswith(":")
+        and endpoint.path in {"", "/"} and not endpoint.query and not endpoint.fragment
+        and (endpoint.scheme == "https" or endpoint.hostname in {"127.0.0.1", "::1", "localhost"}),
+        "Use an HTTPS or loopback HTTP evidence origin without credentials",
+    )
+    if require_https:
+        _require(endpoint.scheme == "https", "Active KE requires an explicit HTTPS evidence origin")
+    return endpoint
+
+
 class EvidenceClient:
     def __init__(self, origin, api_key, *, timeout=20.0, attempts=3):
-        # Validate raw characters before urlsplit can discard them.
-        _require(type(origin) is str and not any(
-            c.isspace() or ord(c) < 32 or 127 <= ord(c) <= 159 or c in "?#\\"
-            for c in origin
-        ), "Invalid evidence origin")
-        try:
-            endpoint = urlsplit(origin)
-            port = endpoint.port
-        except (TypeError, ValueError) as exc:
-            raise EvidenceError("Invalid evidence origin") from exc
-        _require(
-            endpoint.scheme in {"http", "https"} and _has_exact_authority(endpoint) and port != 0
-            and endpoint.username is None and endpoint.password is None and not endpoint.netloc.endswith(":")
-            and endpoint.path in {"", "/"} and not endpoint.query and not endpoint.fragment
-            and (endpoint.scheme == "https" or endpoint.hostname in {"127.0.0.1", "::1", "localhost"}),
-            "Use an HTTPS or loopback HTTP evidence origin without credentials",
-        )
+        endpoint = validate_evidence_origin(origin)
         _require(type(api_key) is str and 0 < len(api_key) <= 1024
                  and all(32 < ord(c) < 127 for c in api_key), "Missing or invalid evidence access key")
         _require(type(timeout) in (int, float) and 0 < timeout <= 60

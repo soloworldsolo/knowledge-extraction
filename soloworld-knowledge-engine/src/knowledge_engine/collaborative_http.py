@@ -17,7 +17,7 @@ from knowledge_engine.collaborative import (
 from knowledge_engine.collaborative_auth import (
     IdentityUnavailable, IntrospectionVerifier, Principal, validate_guarded_introspection_endpoint,
 )
-from knowledge_engine.evidence_client import EvidenceClient, _reject_constant, _unique_keys
+from knowledge_engine.evidence_client import EvidenceClient, _reject_constant, _unique_keys, validate_evidence_origin
 from knowledge_engine.experimental_authority import configuration, checkpoint_factory, resolution_configuration
 from knowledge_engine.case_authority import AuthorityMetrics, MeasuredEvidenceClient, case_configuration, write_metrics
 
@@ -374,6 +374,12 @@ def main():
     """Explicit startup configuration; no public listener or implicit endpoints."""
     env = os.environ
     try:
+        # Active service credentials must never leave this process over the
+        # standalone client's intentionally supported disposable loopback HTTP.
+        # Validate the exact configured origin before workspace/checkpoint
+        # preparation, reading credential values or constructing transports.
+        evidence_origin = env["RAG_EVIDENCE_ORIGIN"]
+        validate_evidence_origin(evidence_origin, require_https=True)
         flags, port, interval, workspace_path, lifecycle_key = _active_options(env)
         guarded_admission = flags["KE_GUARDED_EVIDENCE_ADMISSION"]
         model, model_url = env["KE_LOCAL_MODEL"], env["KE_LOCAL_MODEL_URL"]
@@ -388,8 +394,8 @@ def main():
         if checkpoints is not None and not flags["KE_RAG_ACTIVATION_RECONCILIATION"]:
             raise ValueError("Experimental extraction requires guarded reconciliation")
         metrics = AuthorityMetrics() if checkpoints is not None else None
-        evidence = (MeasuredEvidenceClient(env["RAG_EVIDENCE_ORIGIN"], env["RAG_EVIDENCE_API_KEY"], metrics=metrics)
-                    if metrics is not None else EvidenceClient(env["RAG_EVIDENCE_ORIGIN"], env["RAG_EVIDENCE_API_KEY"]))
+        evidence = (MeasuredEvidenceClient(evidence_origin, env["RAG_EVIDENCE_API_KEY"], metrics=metrics)
+                    if metrics is not None else EvidenceClient(evidence_origin, env["RAG_EVIDENCE_API_KEY"]))
         verify = IntrospectionVerifier(env["KE_OIDC_INTROSPECTION_URL"], env["KE_OIDC_ISSUER"],
             env["KE_OIDC_AUDIENCE"], env["KE_OIDC_CLIENT_ID"], env["KE_OIDC_CLIENT_SECRET"],
             human_client_id=human_client)

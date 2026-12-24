@@ -156,7 +156,7 @@ def test_main_dispatch_configuration(monkeypatch, disposable, enabled):
            "KE_EXPERIMENTAL_PARSER_SHA256":hashlib.sha256(Path(pipeline.__file__).read_bytes()).hexdigest(),
            "KE_GUARDED_EVIDENCE_ADMISSION":"1","KE_RAG_ACTIVATION_RECONCILIATION":"1",
            "KE_LOCAL_MODEL":"gemma4:e2b","KE_LOCAL_MODEL_URL":"http://127.0.0.1:9",
-           "RAG_EVIDENCE_ORIGIN":"http://127.0.0.1:9","RAG_EVIDENCE_API_KEY":"fixture-evidence",
+           "RAG_EVIDENCE_ORIGIN":"https://127.0.0.1:9443","RAG_EVIDENCE_API_KEY":"fixture-evidence",
            "KE_OIDC_HUMAN_CLIENT_ID":"fixture-human","KE_OIDC_CLIENT_ID":"fixture",
            "KE_OIDC_AUDIENCE":"fixture","KE_OIDC_CLIENT_SECRET":"fixture-oidc-secret",
            "KE_OIDC_ISSUER":"https://fixture.invalid/realms/test",
@@ -171,6 +171,8 @@ def test_main_dispatch_configuration(monkeypatch, disposable, enabled):
     def capture(address, workspace, verify, **_):
         assert address == ("127.0.0.1",12345)
         assert workspace._occurrence_compatibility is enabled
+        assert workspace._evidence._origin == env["RAG_EVIDENCE_ORIGIN"]
+        assert isinstance(workspace._evidence, collaborative_http.MeasuredEvidenceClient) is enabled
         assert verify._human_client_id == "fixture-human"
         yield FakeServer()
     monkeypatch.setattr(collaborative_http.os,"environ",env)
