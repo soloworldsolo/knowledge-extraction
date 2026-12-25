@@ -82,8 +82,9 @@ def main(argv: list[str] | None = None) -> int:
     discover.add_argument("--document-id", required=True)
     discover.add_argument("--revision-id", required=True)
     discover.add_argument("--output", required=True, help="Canonical absolute private output directory")
-    discover.add_argument("--receipts", type=Path)
-    discover.add_argument("--receipts-sha256")
+    discover.add_argument("--receipts", type=Path,
+                          help="Owner-private pinned specialist receipt bundle; validated before evidence read")
+    discover.add_argument("--receipts-sha256", help="Exact SHA-256 of the receipt bundle bytes")
 
     args = parser.parse_args(argv)
     try:
@@ -95,6 +96,17 @@ def main(argv: list[str] | None = None) -> int:
             except ValueError as exc:
                 raise EvidenceError(str(exc)) from None
         output = configured_output(args.output) if args.command in {"ingest", "smoke", "run", "discover"} else None
+        receipt_bundle = None
+        if args.command == "discover":
+            from knowledge_engine.atomic_discovery import (discover, read_receipt_bundle, write_discovery)
+
+            if (args.receipts is None) != (args.receipts_sha256 is None):
+                raise EvidenceError("Supply both --receipts and --receipts-sha256 or neither")
+            if args.receipts is not None:
+                receipt_bundle = read_receipt_bundle(args.receipts, args.receipts_sha256)
+                if (receipt_bundle["binding"]["document_id"], receipt_bundle["binding"]["revision_id"]) != (
+                        args.document_id, args.revision_id):
+                    raise EvidenceError("Invalid specialist receipts or source binding")
         client = EvidenceClient(args.evidence_origin, os.getenv("RAG_EVIDENCE_API_KEY"))
         if args.command == "documents":
             print(json.dumps(client.documents(), ensure_ascii=False, indent=2))
@@ -104,13 +116,12 @@ def main(argv: list[str] | None = None) -> int:
                              ensure_ascii=False, indent=2))
             return 0
         if args.command == "discover":
-            from knowledge_engine.atomic_discovery import (discover, read_receipts, write_discovery)
-
-            if bool(args.receipts) != bool(args.receipts_sha256):
-                raise EvidenceError("Supply both --receipts and --receipts-sha256 or neither")
-            manifest = ingest_revision(client, args.document_id, args.revision_id, output)
+            manifest = ingest_revision(client, args.document_id, args.revision_id, output,
+                    **({"expected_source_binding": receipt_bundle["binding"]} if receipt_bundle is not None else {}))
             pages = load_pages(output, manifest)
-            receipts = read_receipts(args.receipts, args.receipts_sha256, manifest) if args.receipts else ()
+            # These are the same in-memory parsed receipt bundle pinned above;
+            # do not re-open a path after the independently bound evidence read.
+            receipts = receipt_bundle["receipts"] if receipt_bundle is not None else ()
             result = discover(manifest, pages, receipts)
             result["receipt_sha256"] = args.receipts_sha256
             write_discovery(output, result)
