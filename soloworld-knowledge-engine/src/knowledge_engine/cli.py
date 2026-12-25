@@ -9,6 +9,7 @@ from pathlib import Path
 
 from knowledge_engine.evidence_client import EvidenceClient, EvidenceError
 from knowledge_engine.outputs import write_outputs
+from knowledge_engine.tls_trust import client_tls_context, configured_ca_file, reject_key_logging
 from knowledge_engine.pipeline import (ingest_revision, load_pages,
                                        run_pass_a, run_pass_b, validated_model_url, validated_provider_timeout,
                                        _private_output)
@@ -21,7 +22,14 @@ def configured_model(value: str | None, url: str | None) -> tuple[str, str]:
         raise ValueError("Set a valid KE_LOCAL_MODEL or pass --model explicitly")
     if not url:
         raise ValueError("Set KE_LOCAL_MODEL_URL or pass --model-url explicitly")
-    return value, validated_model_url(url)
+    origin = validated_model_url(url)
+    # The existing provider denies key logging for every transport. Validate
+    # its explicit HTTPS CA references before admitting/persisting evidence,
+    # rather than discovering invalid configuration after ingestion.
+    reject_key_logging()
+    if origin.lower().startswith("https://") and configured_ca_file() is not None:
+        client_tls_context(https=True)
+    return value, origin
 
 
 def configured_output(value: str) -> Path:
