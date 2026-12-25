@@ -254,7 +254,11 @@ def test_cli_fresh_private_output_does_not_depend_on_archived_checkout(tmp_path,
             assert pinned[0]["text_sha256"] == page_hash
             if stage == "A":
                 (output / "raw_extractions.jsonl").write_text('{"synthetic": true}\n', encoding="utf-8")
-            stats.append({"pass": stage, "status": "succeeded"})
+            # Match the real producer's per-page attempted/terminal contract.
+            statuses = ("attempted", "succeeded") if stage == "A" else ("no_eligible_anchor",)
+            stats.extend({"pass": stage, "physical_page": pinned[0]["page_number"],
+                          "extraction_status": pinned[0]["extraction_status"], "status": status}
+                         for status in statuses)
             return []
         return run
 
