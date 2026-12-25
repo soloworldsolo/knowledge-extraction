@@ -171,9 +171,25 @@ def _private_read(path: Path, *, max_bytes: int | None = None) -> bytes:
         os.close(fd)
 
 
-def ingest_revision(client, document_id: str, revision_id: str, output_dir: Path) -> dict:
+def ingest_revision(client, document_id: str, revision_id: str, output_dir: Path, *,
+                    expected_source_binding=None) -> dict:
+    """Commit independently read evidence only after any extra source pins match."""
+    from knowledge_engine.evidence_client import EvidenceError, _id
+
     _private_output(output_dir, create=False, empty=True)
+    if expected_source_binding is not None:
+        # Optional specialist receipt pins are a restriction, never authority.
+        # Copy the closed scalar binding so it cannot change during the read.
+        if (type(expected_source_binding) is not dict or set(expected_source_binding) != {
+                "document_id", "revision_id", "source_sha256", "snapshot_sha256"}
+                or expected_source_binding["document_id"] != document_id
+                or expected_source_binding["revision_id"] != revision_id):
+            raise EvidenceError("Invalid specialist receipt source binding")
+        expected_source_binding = {key: _id(value) for key, value in expected_source_binding.items()}
     manifest, pages = client.read(document_id, revision_id)
+    if expected_source_binding is not None and any(
+            manifest.get(key) != value for key, value in expected_source_binding.items()):
+        raise EvidenceError("Specialist receipt source binding changed")
     records = [{
         **page,
         "document_id": document_id,
