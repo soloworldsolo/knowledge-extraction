@@ -1,5 +1,7 @@
 import io
-from contextlib import redirect_stderr
+from contextlib import redirect_stderr, redirect_stdout
+from pathlib import Path
+from tempfile import TemporaryDirectory
 from unittest import TestCase
 from unittest.mock import Mock, patch
 
@@ -72,3 +74,88 @@ class LocalProviderConfigurationTests(TestCase):
                     with redirect_stderr(io.StringIO()):
                         self.assertEqual(cli.main(["documents"]), 1)
                 config.assert_not_called()
+
+    def test_model_keylogging_denied_before_evidence_or_output(self):
+        with TemporaryDirectory() as scratch:
+            root = Path(scratch).resolve()
+            output = root / "uncreated-output"
+            keylog = root / "forbidden-keylog"
+            for origin in ("http://127.0.0.1:9", "https://fixture.invalid"):
+                env = {"KE_LOCAL_MODEL": "fixture-only", "KE_LOCAL_MODEL_URL": origin,
+                       "SSLKEYLOGFILE": str(keylog)}
+                for mode in ("smoke", "run"):
+                    with self.subTest(origin=origin, mode=mode), patch.dict("os.environ", env, clear=True), \
+                            patch.object(cli, "EvidenceClient") as evidence, \
+                            patch.object(cli, "configured_output") as configured_output, \
+                            patch.object(cli, "ingest_revision") as ingest, \
+                            patch.object(cli, "run_pass_a") as model, redirect_stderr(io.StringIO()) as error:
+                        self.assertEqual(cli.main([mode, "--document-id", "a"*64,
+                            "--revision-id", "b"*64, "--output", str(output)]), 1)
+                        self.assertEqual(error.getvalue(),
+                            "Knowledge Engine: TLS key logging is not permitted for KE clients\n")
+                        evidence.assert_not_called()
+                        configured_output.assert_not_called()
+                        ingest.assert_not_called()
+                        model.assert_not_called()
+            self.assertFalse(output.exists())
+            self.assertFalse(keylog.exists())
+
+    def test_explicit_model_https_ca_invalid_before_evidence_or_output(self):
+        with TemporaryDirectory() as scratch:
+            root = Path(scratch).resolve()
+            output = root / "uncreated-output"
+            invalid = root / "private-invalid-ca.pem"
+            invalid.write_text("not a certificate")
+            other = root / "private-other-ca.pem"
+            other.touch()
+            settings = ({"SSL_CERT_FILE": "private-relative-ca.pem"},
+                        {"SSL_CERT_FILE": str(root / "private-missing-ca.pem")},
+                        {"SSL_CERT_FILE": str(invalid)},
+                        {"SSL_CERT_FILE": str(invalid), "CURL_CA_BUNDLE": str(other)})
+            for mode, origin in (("smoke", "https://fixture.invalid"), ("run", "HTTPS://fixture.invalid")):
+                for ca in settings:
+                    env = {"KE_LOCAL_MODEL": "fixture-only", "KE_LOCAL_MODEL_URL": origin, **ca}
+                    with self.subTest(mode=mode, ca=ca), patch.dict("os.environ", env, clear=True), \
+                            patch.object(cli, "EvidenceClient") as evidence, \
+                            patch.object(cli, "configured_output") as configured_output, \
+                            patch.object(cli, "ingest_revision") as ingest, \
+                            patch.object(cli, "run_pass_a") as model, redirect_stderr(io.StringIO()) as error:
+                        self.assertEqual(cli.main([mode, "--document-id", "a"*64,
+                            "--revision-id", "b"*64, "--output", str(output)]), 1)
+                        self.assertIn("configured KE TLS trust", error.getvalue())
+                        self.assertNotIn("private-", error.getvalue())
+                        evidence.assert_not_called()
+                        configured_output.assert_not_called()
+                        ingest.assert_not_called()
+                        model.assert_not_called()
+            self.assertFalse(output.exists())
+
+    def test_model_transport_preflight_keeps_loopback_and_model_free_scope(self):
+        with patch.dict("os.environ", {"KE_LOCAL_MODEL": "fixture-only",
+                "KE_LOCAL_MODEL_URL": "https://fixture.invalid",
+                "SSL_CERT_FILE": "/not-used-private-fixture.pem"}, clear=True), \
+                patch.object(cli, "client_tls_context") as context:
+            self.assertEqual(cli.configured_model("fixture-only", "http://127.0.0.1:9/"),
+                             ("fixture-only", "http://127.0.0.1:9"))
+            context.assert_not_called()
+        # Model-free commands do not validate an unrelated model transport.
+        with patch.dict("os.environ", {"SSLKEYLOGFILE": "not-used"}, clear=True), \
+                patch.object(cli, "reject_key_logging") as model_guard, \
+                patch.object(cli, "EvidenceClient") as evidence, redirect_stdout(io.StringIO()):
+            evidence.return_value.documents.return_value = {"documents": []}
+            self.assertEqual(cli.main(["documents"]), 0)
+            model_guard.assert_not_called()
+
+    def test_explicit_verified_model_https_ca_checks_existing_trust_policy(self):
+        with TemporaryDirectory() as scratch:
+            ca = Path(scratch).resolve() / "fixture.pem"
+            ca.touch()
+            with patch.dict("os.environ", {"SSL_CERT_FILE": str(ca)}, clear=True), \
+                    patch.object(cli, "client_tls_context") as context:
+                self.assertEqual(cli.configured_model("fixture-only", "https://fixture.invalid/"),
+                                 ("fixture-only", "https://fixture.invalid"))
+                context.assert_called_once_with(https=True)
+        with patch.dict("os.environ", {}, clear=True), patch.object(cli, "client_tls_context") as context:
+            self.assertEqual(cli.configured_model("fixture-only", "https://fixture.invalid"),
+                             ("fixture-only", "https://fixture.invalid"))
+            context.assert_not_called()

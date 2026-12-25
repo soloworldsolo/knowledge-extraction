@@ -41,11 +41,18 @@ def _binding(manifest):
     return {key: manifest.get(key) for key in BINDING}
 
 
-def read_receipts(path, expected_sha256, manifest):
-    """Read an owner-private, explicitly pinned local file; no network or model calls."""
+def read_receipt_bundle(path, expected_sha256):
+    """Read and validate the exact owner-private receipt bytes before evidence I/O.
+
+    The bundle carries pins only, not source authority. Its complete binding
+    must still match the independently fetched revision before publishing pages.
+    """
     if not _is_hex(expected_sha256):
         raise EvidenceError("Invalid or oversized specialist receipt file")
-    raw = _private_read(path, max_bytes=16 * 1024 * 1024)
+    try:
+        raw = _private_read(path, max_bytes=16 * 1024 * 1024)
+    except OSError:
+        raise EvidenceError("Specialist receipt file unavailable") from None
     if sha256(raw).hexdigest() != expected_sha256:
         raise EvidenceError("Specialist receipt digest mismatch")
     try:
@@ -53,8 +60,18 @@ def read_receipts(path, expected_sha256, manifest):
     except (ValueError, RecursionError):
         raise EvidenceError("Invalid specialist receipt JSON") from None
     if (type(payload) is not dict or set(payload) != {"version", "binding", "receipts"}
-            or payload["version"] != RECEIPT_VERSION or payload["binding"] != _binding(manifest)
+            or payload["version"] != RECEIPT_VERSION or type(payload["binding"]) is not dict
+            or set(payload["binding"]) != set(BINDING)
+            or not all(map(_is_hex, payload["binding"].values()))
             or type(payload["receipts"]) is not list or len(payload["receipts"]) > RECEIPTS_MAX):
+        raise EvidenceError("Invalid specialist receipts or source binding")
+    return payload
+
+
+def read_receipts(path, expected_sha256, manifest):
+    """Retain the existing exact receipt/manifest check for direct callers."""
+    payload = read_receipt_bundle(path, expected_sha256)
+    if payload["binding"] != _binding(manifest):
         raise EvidenceError("Invalid specialist receipts or source binding")
     return payload["receipts"]
 
