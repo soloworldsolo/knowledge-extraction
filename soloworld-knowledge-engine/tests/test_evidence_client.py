@@ -114,9 +114,10 @@ def test_wrong_revision_and_invalid_explicit_id_rejected():
 def test_search_is_explicit_and_hash_checked():
     point = {**page(1,"உரை"),"id":"i","chunk_id":"c","score":0.95}
     result = {"document_id":DOC,"revision_id":REV,"points":[point],"snapshot_sha256":"e"*64}
-    c = client(response(MANIFEST),response(result))
+    c = client(response(MANIFEST),response(result),response(MANIFEST))
     assert c.search(DOC,REV,"கேள்வி",3)==result
-    sent = c._opener.open.call_args.args[0]
+    sent = c._opener.open.call_args_list[1].args[0]
+    assert c._opener.open.call_args.args[0].selector == PATH
     assert sent.selector=="/v1/evidence/search" and sent.get_method()=="POST"
     assert json.loads(sent.data)=={"document_id":DOC,"revision_id":REV,"query":"கேள்வி","top_k":3}
     point["text"] = "different"
@@ -167,7 +168,7 @@ def test_search_offsets_use_code_point_lengths(offsets,okay):
     a,b=offsets
     point=dict(page(1,"abc"),id="i",chunk_id="c",score=0.95,start=a,end=b)
     result={"document_id":DOC,"revision_id":REV,"points":[point],"snapshot_sha256":"e"*64}
-    c=client(response(MANIFEST),response(result))
+    c=client(response(MANIFEST),response(result),response(MANIFEST))
     if okay:
         assert c.search(DOC,REV,"q") == result
     else:
