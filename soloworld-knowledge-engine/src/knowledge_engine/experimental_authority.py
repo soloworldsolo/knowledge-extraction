@@ -72,12 +72,20 @@ def observe(workspace, item, candidates=(), *, exact_spans=False):
         raise ValueError("Current activation not observed")
 
 
-def checkpoint_factory(directory, env, workspace, *, case_gate=None):
+def checkpoint_factory(directory, env, workspace, *, case_gate=None, discovery_timeout=None):
     """Bind checkpoint scope to explicit externally verified runtime pins."""
     from knowledge_engine.durable_extraction import DurableExtraction, DurableHold
     from knowledge_engine.evidence_client import canonical_sha256
     from knowledge_engine.collaborative import WorkspaceError
     from knowledge_engine.case_authority import authority_phase, configuration_digest
+
+    case_binding = case_gate.binding if case_gate is not None else None
+    captured_timeout = discovery_timeout
+    if case_binding is not None:
+        if type(captured_timeout) is not int:
+            raise ValueError("Private case requires a captured discovery timeout")
+        if configuration_digest(env, discovery_timeout=captured_timeout) != case_binding["extraction_config_sha256"]:
+            raise ValueError("Case checkpoint configuration mismatch")
 
     names = ("model_manifest_sha256", "parser_sha256")
     pins = {name: env["KE_EXPERIMENTAL_" + name.upper()] for name in names}
@@ -92,9 +100,10 @@ def checkpoint_factory(directory, env, workspace, *, case_gate=None):
     identity_fields = ("document_id", "revision_id", "source_sha256", "snapshot_sha256",
                        "guarded_original_id", "guarded_activation_lineage")
 
-    case_binding = case_gate.binding if case_gate is not None else None
-
-    def build(row, _path):
+    def build(row, _path, *, discovery_timeout=None):
+        if case_binding is not None and (type(discovery_timeout) is not int
+                or discovery_timeout != captured_timeout):
+            raise DurableHold("Case checkpoint discovery timeout mismatch")
         item = {k: row.get(k) for k in identity_fields}
         if any(type(v) is not str or not HASH.fullmatch(v) for v in item.values()):
             raise DurableHold("Missing exact guarded checkpoint identity")
@@ -108,11 +117,12 @@ def checkpoint_factory(directory, env, workspace, *, case_gate=None):
                 ws = workspace()
                 if case_binding is not None and (ws._case_gate is not case_gate
                         or case_gate.binding != case_binding
-                        or configuration_digest(env) != case_binding["extraction_config_sha256"]):
+                        or configuration_digest(env, discovery_timeout=captured_timeout)
+                           != case_binding["extraction_config_sha256"]):
                     raise ValueError("Case checkpoint binding changed")
                 with authority_phase("checkpoint_" + phase):
                     observe(ws, item)
-            except (OSError, ValueError, WorkspaceError):
+            except (KeyError, OSError, ValueError, WorkspaceError):
                 raise DurableHold("Current checkpoint source authority withheld") from None
 
         binding = {**item, **runtime}

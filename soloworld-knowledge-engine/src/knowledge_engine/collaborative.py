@@ -16,6 +16,7 @@ from tempfile import NamedTemporaryFile
 from time import perf_counter, time
 
 from knowledge_engine.anchor_recovery import prepare_page
+from knowledge_engine.discovery_configuration import COLLABORATIVE_DISCOVERY_TIMEOUT_SECONDS
 from knowledge_engine.collaborative_auth import ADMINISTRATOR, USER, Principal
 from knowledge_engine.evidence_client import EvidenceError, _unique_keys, _reject_constant, canonical_sha256
 from knowledge_engine.outputs import write_outputs
@@ -30,8 +31,6 @@ _PUBLIC = frozenset({"knowledge_type", "extracted_statement", "subject", "predic
                             "char_start", "char_end", "exact_quote", "anchor_status", "page_extraction_status",
                             "fact_validation_status", "pass", "evidence_class", "numeric_observation",
                             "canonical_anchor_recovery"})
-# Active collaborative startup may only shorten this incumbent per-call budget.
-COLLABORATIVE_DISCOVERY_TIMEOUT_SECONDS = 120
 _MAX_STATE = 32 * 1024 * 1024
 _MAX_REVISION_CANDIDATES = 10000
 _MAX_CANDIDATE_VERSION = 2147483647
@@ -1779,7 +1778,7 @@ def engine_discovery(evidence, model, model_url, *, page_limit=64, text_limit=2*
     def discover(row, path):
         if checkpoint_factory is None:
             return discover_body(row,path,None)
-        with checkpoint_factory(row,path) as checkpoint:
+        with checkpoint_factory(row, path, discovery_timeout=timeout) as checkpoint:
             return discover_body(row,path,checkpoint)
 
     def discover_body(row, path, checkpoint):

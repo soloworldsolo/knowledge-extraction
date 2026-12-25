@@ -15,6 +15,7 @@ from urllib.parse import urlsplit
 from urllib.request import HTTPSHandler, ProxyHandler, Request, build_opener
 from uuid import UUID
 
+from knowledge_engine.discovery_configuration import configured_discovery_timeout
 from knowledge_engine.tls_trust import client_tls_context
 from knowledge_engine.evidence_client import (
     EvidenceClient, _NoRedirect, _reject_constant, _unique_keys, canonical_sha256, _has_exact_authority,
@@ -141,9 +142,18 @@ def _scope(binding, issuer, config):
     return dict(binding)
 
 
-def configuration_digest(env):
-    """Canonical exact job configuration. No secret enters the binding."""
+def configuration_digest(env, *, discovery_timeout=None):
+    """Versioned canonical exact job configuration. No secret enters the binding.
+
+    V1 used a literal 120 even for shorter configured calls, so no V1
+    binding can prove its effective timeout. V2 admits no legacy fallback.
+    """
+    effective_timeout = configured_discovery_timeout(env)
+    if discovery_timeout is not None and (
+            type(discovery_timeout) is not int or discovery_timeout != effective_timeout):
+        raise ValueError("Case discovery timeout does not match captured configuration")
     return canonical_sha256({
+        "configuration_protocol": "KE_PRIVATE_CASE_EXTRACTION_CONFIG_V2",
         "model": env["KE_LOCAL_MODEL"],
         "model_origin": env["KE_LOCAL_MODEL_URL"],
         "source_origin": env["RAG_EVIDENCE_ORIGIN"],
@@ -154,7 +164,7 @@ def configuration_digest(env):
         "numeric_fidelity": env.get("KE_NUMERIC_EVIDENCE_FIDELITY") == "1",
         "canonical_anchor_recovery": env.get("KE_CANONICAL_ANCHOR_RECOVERY") == "1",
         "extraction_completeness": env.get("KE_EXTRACTION_COMPLETENESS") == "1",
-        "page_limit": 64, "text_limit": 2 * 1024 * 1024, "timeout": 120,
+        "page_limit": 64, "text_limit": 2 * 1024 * 1024, "timeout": effective_timeout,
         "langextract": "1.7.2", "scope": "private-case",
     })
 
@@ -279,7 +289,7 @@ class CaseAuthorityGate:
             raise ValueError("Current case authority withheld") from None
 
 
-def case_configuration(env, checkpoint_directory, metrics=None):
+def case_configuration(env, checkpoint_directory, metrics=None, *, discovery_timeout=None):
     scope = env.get("KE_EXPERIMENTAL_EXTRACTION_SCOPE", "shared")
     if scope not in ("shared", "private-case"):
         raise ValueError("Unknown extraction scope")
@@ -289,6 +299,9 @@ def case_configuration(env, checkpoint_directory, metrics=None):
         return None
     if checkpoint_directory is None:
         raise ValueError("Private extraction requires the durable experimental flag")
+    if type(discovery_timeout) is not int:
+        raise ValueError("Private case requires a captured discovery timeout")
+    config = configuration_digest(env, discovery_timeout=discovery_timeout)
     raw = _read_private_file(checkpoint_directory.parent / "case-job-binding.json", 16384)
     binding = json.loads(raw.decode("utf-8"), object_pairs_hook=_unique_keys, parse_constant=_reject_constant)
     ca = _read_private_file(Path(env["KE_EXPERIMENTAL_CASE_CA"]), 65536)
@@ -299,7 +312,7 @@ def case_configuration(env, checkpoint_directory, metrics=None):
     if key in (env["RAG_EVIDENCE_API_KEY"], env["KE_OIDC_CLIENT_SECRET"],
                env.get("KE_GUARDED_LIFECYCLE_API_KEY")):
         raise ValueError("Distinct case proof machine credential required")
-    gate = CaseAuthorityGate(binding, env["KE_OIDC_ISSUER"], configuration_digest(env),
+    gate = CaseAuthorityGate(binding, env["KE_OIDC_ISSUER"], config,
                              env["KE_EXPERIMENTAL_CASE_AUTHORITY_ORIGIN"], key,
                              env["KE_EXPERIMENTAL_CASE_JOB_TOKEN"], context, metrics=metrics)
     with authority_phase("startup"):
