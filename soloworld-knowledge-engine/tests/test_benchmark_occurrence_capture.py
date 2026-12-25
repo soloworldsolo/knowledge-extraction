@@ -75,6 +75,31 @@ class RawOccurrenceCaptureTests(TestCase):
                     self.assertEqual(bind_candidate_source(p, row).candidate_id, legacy_id)
             self.assertEqual({f.name for f in captured.iterdir()},{f.name for f in normal.iterdir()})
 
+    def test_legacy_completeness_rejects_verified_canonical_uuid_before_provider(self):
+        from knowledge_engine.extraction_completeness import run_page
+
+        _, pages = prepared(("Unique statement.",))
+        canonical, = pages
+        # Real canonical UUIDs are an integrity-only projection, not a legacy
+        # shared-document extraction admission. Check each identity separately
+        # as well as the intact projection; a valid text digest is retained.
+        for page in (canonical, {**canonical, "document_id": "a" * 64},
+                     {**canonical, "revision_id": "b" * 64}):
+            with self.subTest(document_id=page["document_id"], revision_id=page["revision_id"]):
+                request = Mock(side_effect=AssertionError("provider must not run"))
+                with patch("knowledge_engine.extraction_completeness.version",
+                           side_effect=AssertionError("must deny before provider preparation")) as version:
+                    rows, receipt = run_page(page, request=request, description="synthetic", examples=[])
+                request.assert_not_called()
+                version.assert_not_called()
+                self.assertEqual(rows, [])
+                self.assertEqual(receipt, {
+                    "document_id": page["document_id"], "revision_id": page["revision_id"],
+                    "physical_page": page["physical_page"], "text_sha256": page["text_sha256"],
+                    "source_status": page["extraction_status"], "outcome": "unprocessed",
+                    "retained_count": 0, "chunks": [],
+                })
+
     def test_completeness_hook_observes_duplicate_before_suppression_and_unclassified_b_denies(self):
         p,pages=prepared(("Unique statement.",))
         page=pages[0]
