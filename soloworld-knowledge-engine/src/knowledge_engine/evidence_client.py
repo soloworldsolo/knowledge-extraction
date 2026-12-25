@@ -55,6 +55,14 @@ def _reject_constant(_):
     raise EvidenceError("Nonfinite value in evidence response")
 
 
+def _parse_finite_float(value):
+    # JSON's number grammar permits exponents that overflow to infinity in
+    # Python. parse_constant alone only rejects lexical NaN/Infinity tokens.
+    parsed = float(value)
+    _require(math.isfinite(parsed), "Nonfinite value in evidence response")
+    return parsed
+
+
 def _finite(value):
     return type(value) in (float, int) and -1e20 <= value <= 1e20 and math.isfinite(value)
 
@@ -148,7 +156,7 @@ class EvidenceClient:
                         raise EvidenceError("Evidence response is not JSON")
                 _require(len(raw) <= response_limit, "Evidence response exceeds limit")
                 result = json.loads(raw.decode("utf-8"), object_pairs_hook=_unique_keys,
-                                    parse_constant=_reject_constant)
+                                    parse_constant=_reject_constant, parse_float=_parse_finite_float)
                 _require(type(result) is dict, "Evidence response is not an object")
                 return result
             except HTTPError as exc:
@@ -158,7 +166,9 @@ class EvidenceClient:
             except (URLError, TimeoutError, ConnectionError):
                 if index + 1 == attempts:
                     raise EvidenceError("Evidence API unavailable") from None
-            except (UnicodeError, json.JSONDecodeError, RecursionError):
+            except EvidenceError:
+                raise
+            except (UnicodeError, ValueError, RecursionError, OverflowError):
                 raise EvidenceError("Malformed evidence JSON") from None
             time.sleep(0.1 * (2 ** index))
         raise AssertionError("Unreachable request state")
@@ -397,7 +407,7 @@ class EvidenceClient:
                  "Invalid evidence search response")
         for point in result["points"]:
             _require(type(point) is dict and type(point.get("physical_page")) is int
-                     and 1 <= point["physical_page"] <= _MAX_PAGES
+                     and 1 <= point["physical_page"] <= manifest["page_count"]
                      and type(point.get("text")) is str, "Invalid evidence search point")
             try:
                 digest = hashlib.sha256(point["text"].encode("utf-8")).hexdigest()
@@ -408,5 +418,10 @@ class EvidenceClient:
             _require((a is None and b is None) or (
                 type(a) is int and type(b) is int and 0 <= a < b and b - a == len(point["text"])
             ), "Invalid evidence search offsets")
+        # Match the same immutable legacy revision observation after the only
+        # search POST, including when there are no hits. A changed or unavailable
+        # manifest withholds the result; never resubmit the query as a retry.
+        final_manifest = self.revision(document_id, revision_id)
+        _require(final_manifest == manifest, "Evidence search revision changed before publication")
         return result
 
