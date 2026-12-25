@@ -5,6 +5,7 @@ on:
       - '.github/workflows/evidence-origin-validation.yml'
       - 'soloworld-knowledge-engine/src/knowledge_engine/evidence_client.py'
       - 'soloworld-knowledge-engine/tests/test_evidence_origin_validation.py'
+      - 'soloworld-knowledge-engine/tests/test_evidence_search_fence.py'
       - 'soloworld-knowledge-engine/src/knowledge_engine/collaborative_http.py'
       - 'soloworld-knowledge-engine/src/knowledge_engine/collaborative_auth.py'
       - 'soloworld-knowledge-engine/src/knowledge_engine/collaborative.py'
@@ -56,6 +57,7 @@ jobs:
           suite = unittest.TestSuite()
           for name in (
               "test_evidence_origin_validation.py",
+              "test_evidence_search_fence.py",
               "test_collaborative_read_only.py",
               "test_legacy_review_witness.py",
               "test_local_provider_configuration.py",
