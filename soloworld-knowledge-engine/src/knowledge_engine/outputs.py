@@ -59,8 +59,68 @@ def _proposed_label(value) -> str:
     return value if type(value) is str and value.strip() else "Not specified"
 
 
+def _page_outcome_roster(pages, stats, *, smoke):
+    """Check processing telemetry against the exact selected physical roster.
+
+    This is internal processing coverage, not proof of model identity, source
+    authority or semantic correctness. Duplicate/missing/unexpected events
+    cannot turn a partial processing run into a complete one.
+    """
+    selected = pages[:1] if smoke else pages
+    expected = {}
+    for number, page in enumerate(selected, 1):
+        if (type(page.get("page_number")) is not int or page["page_number"] != number
+                or page.get("extraction_status") not in ("extracted_unverified", "partial", "empty")):
+            return False, 0
+        expected[number] = page["extraction_status"]
+    if not expected:
+        return False, 0
+    stages = ("A",) if smoke else ("A", "B")
+    order = {(stage, n): i for i, (stage, n) in enumerate(
+        (stage, n) for stage in stages for n in expected)}
+    observed = {key: [] for key in order}
+    invalid_keys = set()
+    valid = True
+    last = -1
+    for event in stats:
+        stage, page = event.get("pass"), event.get("physical_page")
+        if type(stage) is not str or type(page) is not int or (stage, page) not in order:
+            valid = False
+            continue
+        key = (stage, page)
+        position = order[key]
+        if position < last or event.get("extraction_status") != expected[page]:
+            valid = False
+            invalid_keys.add(key)
+        last = max(last, position)
+        observed[key].append(event.get("status"))
+    processed = 0
+    for (stage, page), sequence in observed.items():
+        if expected[page] == "empty":
+            # The optional Pass A completeness engine may explicitly attempt
+            # and fail on unavailable text. It is never a successful page.
+            allowed = (["empty"], ["attempted", "failed"]) if stage == "A" else (["empty"],)
+        else:
+            allowed = (["attempted", "succeeded"], ["attempted", "failed"])
+            if stage == "B":
+                allowed += (["no_eligible_anchor"],)
+        if sequence not in allowed:
+            valid = False
+        if (stage == "A" and (stage, page) not in invalid_keys and expected[page] != "empty"
+                and sequence == ["attempted", "succeeded"]):
+            processed += 1
+    return valid, processed
+
+
 def write_outputs(output: Path, manifest: dict, pages: list[dict], candidates: list[dict],
                   relationships: list[dict], smoke: bool = False, *, stats=()) -> dict:
+    from knowledge_engine.evidence_client import EvidenceError
+
+    # Retain every observed telemetry row in the report. Materialize once so
+    # a one-shot iterable cannot create different counts and page outcomes.
+    stats = list(stats)
+    if any(type(event) is not dict for event in stats):
+        raise EvidenceError("Invalid extraction outcome telemetry")
     output.mkdir(parents=True, exist_ok=True)
     all_candidates = candidates + relationships
     verified = [c for c in all_candidates if c["validation_status"] == "verified"]
@@ -70,14 +130,15 @@ def write_outputs(output: Path, manifest: dict, pages: list[dict], candidates: l
     quarantined = [c for c in all_candidates if c not in eligible]
     consolidated = deduplicate(eligible)
     pass_counts = {
-        stage: {status: sum(e["pass"] == stage and e["status"] == status for e in stats)
+        stage: {status: sum(e.get("pass") == stage and e.get("status") == status for e in stats)
                 for status in ("attempted", "succeeded", "failed", "empty", "no_eligible_anchor")}
         for stage in ("A", "B")
     }
     statuses = {p["page_number"]: p.get("extraction_status") for p in (pages[:1] if smoke else pages)}
     completeness = Counter(e["completeness"] for e in stats if "completeness" in e)
     pass_b_unclassified = bool(completeness and pass_counts["B"]["attempted"])
-    incomplete = (pass_counts["A"]["succeeded"] == 0
+    outcomes_complete, pages_processed = _page_outcome_roster(pages, stats, smoke=smoke)
+    incomplete = (not outcomes_complete or pages_processed == 0
                   or pass_b_unclassified
                   or any(phase["failed"] for phase in pass_counts.values())
                   or "partial" in statuses.values()
@@ -117,7 +178,8 @@ def write_outputs(output: Path, manifest: dict, pages: list[dict], candidates: l
         "document": manifest,
         "smoke_test": smoke,
         "pages_total": len(pages),
-        "pages_processed": pass_counts["A"]["succeeded"],
+        "pages_processed": pages_processed,
+        "page_outcomes_complete": outcomes_complete,
         "status": status,
         "pass_counts": pass_counts,
         "page_outcomes": list(stats),
