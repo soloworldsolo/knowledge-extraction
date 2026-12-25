@@ -126,3 +126,120 @@ class AttributionReportTests(TestCase):
             self.assertNotIn("<img", html)
             self.assertIn(escape(hostile, quote=True), html)
             self.assertEqual(json.loads((output / "knowledge_candidates.json").read_text())[0]["exact_quote"], hostile)
+
+
+class ProcessingRosterReportTests(TestCase):
+    """Fictional telemetry completeness only, never model/semantic acceptance."""
+    manifest = {"source_name": "synthetic-only", "sha256": "a" * 64}
+
+    def pages(self, *statuses):
+        return [{"page_number": n, "extraction_status": status} for n, status in enumerate(statuses, 1)]
+
+    def events(self, stage, number, source_status, *statuses):
+        return [{"pass": stage, "physical_page": number, "status": status,
+                 "extraction_status": source_status} for status in statuses]
+
+    def render(self, pages, stats, *, smoke=False):
+        with TemporaryDirectory() as directory:
+            output = Path(directory)
+            report = write_outputs(output, self.manifest, pages, [], [], smoke=smoke, stats=iter(stats))
+            persisted = json.loads((output / "benchmark_report.json").read_text())
+            self.assertEqual(persisted["page_outcomes"], stats)
+            self.assertEqual(report, persisted)
+            self.assertEqual(report["fact_validation_status"], "not_verified")
+            return report
+
+    def test_fully_accounted_normal_and_empty_pages_remain_complete(self):
+        pages = self.pages("extracted_unverified", "empty")
+        stats = self.events("A", 1, "extracted_unverified", "attempted", "succeeded") + \
+            self.events("A", 2, "empty", "empty") + \
+            self.events("B", 1, "extracted_unverified", "no_eligible_anchor") + \
+            self.events("B", 2, "empty", "empty")
+        report = self.render(pages, stats)
+        self.assertTrue(report["page_outcomes_complete"])
+        self.assertEqual((report["status"], report["pages_processed"], report["pages_total"]), ("complete", 1, 2))
+
+    def test_missing_later_page_or_pass_b_cannot_be_complete(self):
+        pages = self.pages("extracted_unverified", "extracted_unverified")
+        a1 = self.events("A", 1, "extracted_unverified", "attempted", "succeeded")
+        a2 = self.events("A", 2, "extracted_unverified", "attempted", "succeeded")
+        b1 = self.events("B", 1, "extracted_unverified", "no_eligible_anchor")
+        for stats, processed in ((a1, 1), (a1+a2, 2), (a1+a2+b1, 2)):
+            with self.subTest(observations=len(stats)):
+                report = self.render(pages, stats)
+                self.assertFalse(report["page_outcomes_complete"])
+                self.assertEqual((report["status"], report["pages_processed"]), ("incomplete", processed))
+
+    def test_duplicate_unexpected_out_of_order_or_wrong_scope_events_are_incomplete(self):
+        pages = self.pages("extracted_unverified")
+        a = self.events("A", 1, "extracted_unverified", "attempted", "succeeded")
+        b = self.events("B", 1, "extracted_unverified", "no_eligible_anchor")
+        for stats in (a+[a[-1]]+b, b+a, a+b+self.events("A", 2, "extracted_unverified", "succeeded"),
+                      [{**a[0], "physical_page": True}, a[1]]+b, a+[{**b[0], "extraction_status": "empty"}],
+                      [a[1]]+b):
+            with self.subTest(stats=stats):
+                report = self.render(pages, stats)
+                self.assertFalse(report["page_outcomes_complete"])
+                self.assertEqual(report["status"], "incomplete")
+                self.assertLessEqual(report["pages_processed"], len(pages))
+        self.assertEqual(self.render(pages, a+[a[-1]]+b)["pages_processed"], 0)
+        self.assertEqual(self.render(pages, [{**a[0], "extraction_status": "partial"}, a[1]]+b)["pages_processed"], 0)
+
+    def test_smoke_requires_only_selected_first_page_but_never_promotes_full_run(self):
+        pages = self.pages("extracted_unverified", "extracted_unverified")
+        a = self.events("A", 1, "extracted_unverified", "attempted", "succeeded")
+        smoke = self.render(pages, a, smoke=True)
+        self.assertTrue(smoke["smoke_test"] and smoke["page_outcomes_complete"])
+        self.assertEqual((smoke["status"], smoke["pages_processed"], smoke["pages_total"]), ("complete", 1, 2))
+        self.assertEqual(self.render(pages, a)["status"], "incomplete")
+        extra = self.events("B", 1, "extracted_unverified", "no_eligible_anchor")
+        self.assertEqual(self.render(pages, a+extra, smoke=True)["status"], "incomplete")
+
+    def test_complete_telemetry_does_not_promote_failed_or_partial_runs(self):
+        for status, a_status in (("extracted_unverified", "failed"), ("partial", "succeeded")):
+            with self.subTest(status=status):
+                stats = self.events("A", 1, status, "attempted", a_status) + \
+                    self.events("B", 1, status, "no_eligible_anchor")
+                report = self.render(self.pages(status), stats)
+                self.assertTrue(report["page_outcomes_complete"])
+                self.assertEqual(report["status"], "incomplete")
+
+    def test_cli_run_reports_nonzero_for_missing_telemetry_and_zero_for_complete_fixture(self):
+        from contextlib import redirect_stdout
+        from hashlib import sha256
+        import io
+        from unittest.mock import patch
+        from knowledge_engine import cli
+
+        manifest = dict(document_id="a"*64, revision_id="b"*64, source_sha256="c"*64,
+                        snapshot_sha256="d"*64, page_count=2)
+        pages = [{"physical_page": number, "text": text, "text_sha256": sha256(text.encode()).hexdigest(),
+                  "extraction_status": "extracted_unverified", "geometry": None}
+                 for number, text in enumerate(("Fictional first page.", "Fictional second page."), 1)]
+        settings = {"KE_LOCAL_MODEL": "fixture-only", "KE_LOCAL_MODEL_URL": "http://127.0.0.1:9"}
+        with TemporaryDirectory() as scratch:
+            root = Path(scratch).resolve()
+            for complete in (False, True):
+                out = root / ("complete" if complete else "incomplete")
+                def pass_a(pinned, output, *args, stats, **kwargs):
+                    for page in (pinned if complete else pinned[:1]):
+                        stats.extend(self.events("A", page["page_number"], page["extraction_status"],
+                                                 "attempted", "succeeded"))
+                    return []
+                def pass_b(pinned, candidates, output, *args, stats, **kwargs):
+                    if complete:
+                        for page in pinned:
+                            stats.extend(self.events("B", page["page_number"], page["extraction_status"],
+                                                     "no_eligible_anchor"))
+                    return []
+                with patch.dict("os.environ", settings, clear=True), patch.object(cli, "EvidenceClient") as client, \
+                        patch.object(cli, "run_pass_a", side_effect=pass_a), patch.object(cli, "run_pass_b", side_effect=pass_b), \
+                        redirect_stdout(io.StringIO()):
+                    client.return_value.read.return_value = (manifest, pages)
+                    self.assertEqual(cli.main(["run", "--document-id", manifest["document_id"],
+                        "--revision-id", manifest["revision_id"], "--output", str(out)]), 0 if complete else 2)
+                    client.return_value.read.assert_called_once()
+                report = json.loads((out / "benchmark_report.json").read_text())
+                self.assertEqual(report["status"], "complete" if complete else "incomplete")
+                self.assertIs(report["page_outcomes_complete"], complete)
+                self.assertEqual(report["pages_processed"], 2 if complete else 1)
