@@ -10,6 +10,7 @@ on:
       - 'soloworld-knowledge-engine/src/knowledge_engine/collaborative.py'
       - 'soloworld-knowledge-engine/src/knowledge_engine/pipeline.py'
       - 'soloworld-knowledge-engine/src/knowledge_engine/cli.py'
+      - 'soloworld-knowledge-engine/src/knowledge_engine/atomic_discovery.py'
       - 'soloworld-knowledge-engine/tests/test_collaborative_read_only.py'
       - 'soloworld-knowledge-engine/tests/test_legacy_review_witness.py'
       - 'soloworld-knowledge-engine/tests/test_local_provider_configuration.py'
