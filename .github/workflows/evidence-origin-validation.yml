@@ -8,6 +8,7 @@ on:
       - 'soloworld-knowledge-engine/tools/export_ke_contracts.py'
       - 'soloworld-knowledge-engine/docs/contracts/**'
       - 'soloworld-knowledge-engine/tests/test_ke_contract_export.py'
+      - 'soloworld-knowledge-engine/tests/test_ke_handler_contract.py'
       - 'soloworld-knowledge-engine/src/knowledge_engine/evidence_client.py'
       - 'soloworld-knowledge-engine/tests/test_evidence_origin_validation.py'
       - 'soloworld-knowledge-engine/src/knowledge_engine/collaborative_http.py'
@@ -74,6 +75,7 @@ jobs:
               "test_canonical_benchmark_adapter.py",
               "test_benchmark_occurrence_capture.py",
               "test_ke_contract_export.py",
+              "test_ke_handler_contract.py",
           ):
               part = unittest.defaultTestLoader.discover("tests", pattern=name)
               count = part.countTestCases()
@@ -90,9 +92,20 @@ jobs:
                   }
                   names = {test.id().rsplit(".", 1)[-1] for module in part for cls in module for test in cls}
                   assert count == 7 and names == expected, "Incomplete KE contract regression roster"
+              if name == "test_ke_handler_contract.py":
+                  expected = {
+                      "test_exact_source_roster_and_shared_read_only_health_identity",
+                      "test_read_only_health_wire_matches_exact_literal_schema",
+                      "test_read_only_denies_every_other_declared_pair_without_body_or_workspace",
+                      "test_active_health_is_process_only_without_authority_or_provider_calls",
+                      "test_active_declared_human_routes_deny_missing_auth_and_machine_route_held",
+                      "test_read_only_health_aliases_and_non_get_denied",
+                  }
+                  names = {test.id().rsplit(".", 1)[-1] for module in part for cls in module for test in cls}
+                  assert count == 6 and names == expected, "Incomplete KE handler contract regression roster"
               print(f"Discovered {count} tests for {name}", flush=True)
               suite.addTests(part)
           result = unittest.TextTestRunner(verbosity=2).run(suite)
-          contract_skipped = any(test.id().startswith("test_ke_contract_export.") for test, _ in result.skipped)
+          contract_skipped = any(test.id().startswith(("test_ke_contract_export.", "test_ke_handler_contract.")) for test, _ in result.skipped)
           raise SystemExit(0 if result.wasSuccessful() and not contract_skipped else 1)
           PY
