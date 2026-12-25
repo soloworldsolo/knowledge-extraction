@@ -1,0 +1,2342 @@
+{
+  "version": "SWI-KE-CONTRACT-SOURCE-V1",
+  "repository": "soloworldsolo/knowledge-extraction",
+  "sourceCommit": "52eb09ce84da5943390518360ff4d5cf6ee21308",
+  "sourceTree": "870aa02cd6e45945e05c9c72e33fc5c83c675e19",
+  "sourcePins": {
+    "src/knowledge_engine/anchor_recovery.py": "2e25a58ce94a7ab57d95713e3efca2a001dbbcff",
+    "src/knowledge_engine/__init__.py": "b91c75fcc491f267292172f4af5a3b6a97a9eb93",
+    "src/knowledge_engine/atomic_literal.py": "94fcd09906a32cd1d28a82a47c9f4761581a55b3",
+    "src/knowledge_engine/atomic_discovery.py": "bdd6d78b763dcf6b477eb742661c9567998455f4",
+    "src/knowledge_engine/atomic_identifier.py": "02900e123bb3ee4e55252ba12e195bae1fea2e20",
+    "src/knowledge_engine/atomic_name_boundary.py": "872c4193ae854528c3670350f9fa3c5111941f12",
+    "src/knowledge_engine/benchmark_occurrence_capture.py": "28a33dc03c61e32df966ce681cb8f172760dcd8b",
+    "src/knowledge_engine/canonical_benchmark_adapter.py": "ed2833055bb4a68b7805dc10c59a805f8a995b4e",
+    "src/knowledge_engine/collaborative_auth.py": "83639cb5d3e059fdf6a049de679c0059e6b47d9b",
+    "src/knowledge_engine/cli.py": "6fba4fbe436de06148cbcc51ed05ef472a3eeb01",
+    "src/knowledge_engine/case_authority.py": "3a1a5343c265d683a602c5c427d08f84f6c45ede",
+    "src/knowledge_engine/collaborative.py": "291311bd365952d8eb7d41c651ad59d7a453846b",
+    "src/knowledge_engine/evidence_resolution.py": "fc708d49dcc7cd10eeca1234585308641fb07114",
+    "src/knowledge_engine/evidence_client.py": "179c6554ccc66caac2c06e50773d1f066299c5ee",
+    "src/knowledge_engine/durable_extraction.py": "bcac57450bffba1c13a9da9c839406b9cb763aed",
+    "src/knowledge_engine/evidence_resolution_compact.py": "b1e59e17c6551ef6a9d7f0e25ef994e7b648b508",
+    "src/knowledge_engine/experimental_authority.py": "3b90d7f352e0c7994790b7b1545e89190d4709dd",
+    "src/knowledge_engine/collaborative_http.py": "7d09152f41e43b7ad3028bdd10026c809691d043",
+    "src/knowledge_engine/occurrence_compatibility.py": "a641c6770988b31ec85081a0520cdea4d7eedfbd",
+    "src/knowledge_engine/pipeline.py": "bce304aba467ca9681afd86d296defc73f58ada7",
+    "src/knowledge_engine/numeric_evidence.py": "ab41b0223e7a6d52add41af53df40fdd02029a89",
+    "src/knowledge_engine/outputs.py": "72f239d716ee7c4312de262d8936a81043d9416a",
+    "src/knowledge_engine/extraction_completeness.py": "08f73fd3d6f62af151165e8c17fa7733ce1e75b8",
+    "src/knowledge_engine/ollama_transport.py": "eef25b604f386272cb1eb7a192136955665047af",
+    "src/knowledge_engine/structured_bilingual_rules.py": "de12cee43a9c8f5acc0d37f7d182ee41ae4de583",
+    "src/knowledge_engine/structured_probe.py": "1b5838064d22f718057382588c0c57dcf15e73e2",
+    "src/knowledge_engine/regional_admission.py": "35bc3e16830d2f40c5d298691b561b20ecf92f6e",
+    "src/knowledge_engine/private_canonical_evidence.py": "e8bd2f0e11b1f5e12d3697e3968ebdc518f0af3d",
+    "src/knowledge_engine/structured_probe_v2.py": "aa8d7d25072cca49f5890cd33f384ab8ebef2477",
+    "src/knowledge_engine/regional_preparation.py": "50c7d0e6192f711bd8b2d0baa475d76701a092cb",
+    "pyproject.toml": "fcf9a6c8c4a521767f026e239833aca4e3000d77",
+    "src/knowledge_engine/tls_trust.py": "be4d3856799c2f1be402617430b846c108dde44c"
+  },
+  "http": [
+    {
+      "method": "GET",
+      "path": "/health",
+      "selector": "'/health'",
+      "handler": "_dispatch",
+      "access": "NONE",
+      "condition": "active; read-only alone",
+      "response": "HealthActive",
+      "request": null,
+      "query": [],
+      "sideEffect": "READ_ONLY",
+      "tests": [
+        "test_collaborative_read_only.py",
+        "test_collaborative_configuration.py"
+      ],
+      "qualification": "SOURCE_ONLY_RUNTIME_HOLD",
+      "owner": "knowledge-extraction"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/me",
+      "selector": "'/v1/me'",
+      "handler": "principal",
+      "access": "HUMAN",
+      "condition": "active",
+      "response": "Principal",
+      "request": null,
+      "query": [],
+      "sideEffect": "READ_ONLY",
+      "tests": [
+        "test_collaborative.py",
+        "test_introspection_wire.py"
+      ],
+      "qualification": "SOURCE_ONLY_RUNTIME_HOLD",
+      "owner": "knowledge-extraction"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/revisions",
+      "selector": "'/v1/revisions'",
+      "handler": "revisions",
+      "access": "HUMAN",
+      "condition": "active; guarded current source reauthorization; diagnostic reconciliation may return empty",
+      "response": "RevisionList",
+      "request": null,
+      "query": [],
+      "sideEffect": "READ_ONLY",
+      "tests": [
+        "test_collaborative.py"
+      ],
+      "qualification": "SOURCE_ONLY_RUNTIME_HOLD",
+      "owner": "knowledge-extraction"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/revisions/{document}/{revision}/candidates",
+      "selector": "_CANDIDATES",
+      "handler": "candidates",
+      "access": "HUMAN",
+      "condition": "active; guarded current scope",
+      "response": "CandidateList",
+      "request": null,
+      "query": [
+        [
+          "view",
+          {
+            "type": "string",
+            "enum": [
+              "provisional",
+              "unresolved",
+              "approved"
+            ]
+          },
+          true
+        ]
+      ],
+      "sideEffect": "READ_ONLY",
+      "tests": [
+        "test_collaborative.py",
+        "test_legacy_review_witness.py"
+      ],
+      "qualification": "SOURCE_ONLY_RUNTIME_HOLD",
+      "owner": "knowledge-extraction"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/revisions/{document}/{revision}/identity-links",
+      "selector": "_IDENTITY",
+      "handler": "identity_links",
+      "access": "HUMAN",
+      "condition": "active; current revision, anchored endpoints",
+      "response": "IdentityList",
+      "request": null,
+      "query": [],
+      "sideEffect": "READ_ONLY",
+      "tests": [
+        "test_collaborative.py"
+      ],
+      "qualification": "SOURCE_ONLY_RUNTIME_HOLD",
+      "owner": "knowledge-extraction"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/admin/audit",
+      "selector": "'/v1/admin/audit'",
+      "handler": "audit",
+      "access": "ADMIN",
+      "condition": "active; admin; up to last 500 events",
+      "response": "AuditList",
+      "request": null,
+      "query": [],
+      "sideEffect": "READ_ONLY",
+      "tests": [
+        "test_collaborative.py"
+      ],
+      "qualification": "SOURCE_ONLY_RUNTIME_HOLD",
+      "owner": "knowledge-extraction"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/admin/revisions/{document}/{revision}/identity-links",
+      "selector": "_ADMIN_IDENTITY",
+      "handler": "link_identity",
+      "access": "ADMIN",
+      "condition": "active; same revision/current literal names; principal recheck in guarded mode",
+      "response": "IdentityResponse",
+      "request": "IdentityLinkRequest",
+      "query": [],
+      "sideEffect": "LOCAL_WORKSPACE_AUDIT_MUTATION",
+      "tests": [
+        "test_collaborative.py",
+        "test_legacy_review_witness.py"
+      ],
+      "qualification": "SOURCE_ONLY_RUNTIME_HOLD",
+      "owner": "knowledge-extraction"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/admin/revisions/{document}/{revision}/candidates/{candidate}/review",
+      "selector": "_REVIEW",
+      "handler": "review",
+      "access": "ADMIN",
+      "condition": "active; optimistic version; exact current review witness; rejection may be historical guarded revocation",
+      "response": "ReviewResponse",
+      "request": "ReviewRequest",
+      "query": [],
+      "sideEffect": "LOCAL_WORKSPACE_AUDIT_MUTATION",
+      "tests": [
+        "test_collaborative.py",
+        "test_legacy_review_witness.py",
+        "test_review_activation_lifecycle.py"
+      ],
+      "qualification": "SOURCE_ONLY_RUNTIME_HOLD",
+      "owner": "knowledge-extraction"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/workspace/revisions",
+      "selector": "'/v1/workspace/revisions'",
+      "handler": "workspace_revisions",
+      "access": "HUMAN",
+      "condition": "active + KE_REVIEW_WORKSPACE_CATALOGUE; guarded authority and generation",
+      "response": "WorkspaceRevisions",
+      "request": null,
+      "query": [
+        [
+          "offset",
+          {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 1000000,
+            "default": 0
+          },
+          false
+        ],
+        [
+          "limit",
+          {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 40,
+            "default": 20
+          },
+          false
+        ],
+        [
+          "generation",
+          {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$"
+          },
+          false
+        ]
+      ],
+      "sideEffect": "READ_ONLY",
+      "tests": [
+        "test_review_workspace_catalogue.py"
+      ],
+      "qualification": "SOURCE_ONLY_RUNTIME_HOLD",
+      "owner": "knowledge-extraction"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/workspace/revisions/{document}/{revision}/candidates",
+      "selector": "_WORKSPACE_CANDIDATES",
+      "handler": "workspace_candidates",
+      "access": "HUMAN",
+      "condition": "active + KE_REVIEW_WORKSPACE_CATALOGUE; current authority and pagination generation",
+      "response": "WorkspaceCandidates",
+      "request": null,
+      "query": [
+        [
+          "offset",
+          {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 1000000,
+            "default": 0
+          },
+          false
+        ],
+        [
+          "limit",
+          {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 40,
+            "default": 20
+          },
+          false
+        ],
+        [
+          "generation",
+          {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$"
+          },
+          false
+        ],
+        [
+          "view",
+          {
+            "type": "string",
+            "enum": [
+              "provisional",
+              "unresolved",
+              "approved",
+              "rejected"
+            ]
+          },
+          true
+        ],
+        [
+          "kind",
+          {
+            "type": "string",
+            "enum": [
+              "entity",
+              "relationship",
+              "action",
+              "statement",
+              "event"
+            ]
+          },
+          false
+        ],
+        [
+          "q",
+          {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120
+          },
+          false
+        ]
+      ],
+      "sideEffect": "READ_ONLY",
+      "tests": [
+        "test_review_workspace_catalogue.py"
+      ],
+      "qualification": "SOURCE_ONLY_RUNTIME_HOLD",
+      "owner": "knowledge-extraction"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/workspace/revisions/{document}/{revision}/candidates/{candidate}/approved-receipt",
+      "selector": "_APPROVED_RECEIPT",
+      "handler": "approved_candidate_receipt",
+      "access": "HUMAN",
+      "condition": "active + KE_APPROVED_CANDIDATE_RECEIPTS; exact approved version, fresh evidence; legacy1 vs guarded2",
+      "response": "ReceiptResponse",
+      "request": null,
+      "query": [
+        [
+          "version",
+          {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 2147483647
+          },
+          true
+        ]
+      ],
+      "sideEffect": "READ_ONLY",
+      "tests": [
+        "test_approved_candidate_receipts.py",
+        "test_guarded_receipt_lifecycle.py"
+      ],
+      "qualification": "SOURCE_ONLY_RUNTIME_HOLD",
+      "owner": "knowledge-extraction"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/workspace/guarded-receipt-lifecycle",
+      "selector": "_LIFECYCLE",
+      "handler": "guarded_receipt_lifecycle",
+      "access": "LIFECYCLE_KEY",
+      "condition": "active + KE_GUARDED_RECEIPT_LIFECYCLE + guarded admission; private-case denied; no Bearer/Cookie/Origin",
+      "response": "LifecycleResponse",
+      "request": "LifecycleRequest",
+      "query": [],
+      "sideEffect": "READ_ONLY_AUTHORITY_OBSERVATION",
+      "tests": [
+        "test_guarded_receipt_lifecycle.py"
+      ],
+      "qualification": "SOURCE_ONLY_RUNTIME_HOLD",
+      "owner": "knowledge-extraction"
+    }
+  ],
+  "interfaces": [
+    {
+      "id": "ke.cli.documents",
+      "kind": "CLI",
+      "module": "cli.py",
+      "symbol": "documents",
+      "schema": null,
+      "tests": [
+        "test_evidence_client.py"
+      ],
+      "description": "Read authorized RAG catalogue; JSON stdout, no human authority manufactured.",
+      "qualification": "SOURCE_ONLY_RUNTIME_HOLD",
+      "schemaStatus": "PARTIAL_HOLD"
+    },
+    {
+      "id": "ke.cli.search",
+      "kind": "CLI",
+      "module": "cli.py",
+      "symbol": "search",
+      "schema": "LegacySearchRequest",
+      "tests": [
+        "test_evidence_client.py"
+      ],
+      "description": "Explicit immutable revision search; no automatic index or model.",
+      "qualification": "SOURCE_ONLY_RUNTIME_HOLD",
+      "schemaStatus": "STRUCTURAL"
+    },
+    {
+      "id": "ke.cli.ingest",
+      "kind": "CLI",
+      "module": "cli.py",
+      "symbol": "ingest",
+      "schema": null,
+      "tests": [
+        "test_cli_output_custody.py"
+      ],
+      "description": "Writes owner-private evidence pages and manifest. Never parse PDF directly.",
+      "qualification": "SOURCE_ONLY_RUNTIME_HOLD",
+      "schemaStatus": "PARTIAL_HOLD"
+    },
+    {
+      "id": "ke.cli.smoke",
+      "kind": "CLI",
+      "module": "cli.py",
+      "symbol": "smoke",
+      "schema": "StandaloneTimeout",
+      "tests": [
+        "test_pipeline.py"
+      ],
+      "description": "Actual inference only separately authorized. Defaults 600 seconds; first page Pass A.",
+      "qualification": "SOURCE_ONLY_RUNTIME_HOLD",
+      "schemaStatus": "STRUCTURAL"
+    },
+    {
+      "id": "ke.cli.run",
+      "kind": "CLI",
+      "module": "cli.py",
+      "symbol": "run",
+      "schema": "StandaloneTimeout",
+      "tests": [
+        "test_pipeline.py",
+        "test_report_attribution.py"
+      ],
+      "description": "Actual extraction separately authorized; defaults300, A+B, report exit0 complete,2 incomplete,1 handled failure.",
+      "qualification": "SOURCE_ONLY_RUNTIME_HOLD",
+      "schemaStatus": "STRUCTURAL"
+    },
+    {
+      "id": "ke.cli.discover",
+      "kind": "CLI",
+      "module": "cli.py",
+      "symbol": "discover",
+      "schema": null,
+      "tests": [
+        "test_atomic_discovery.py",
+        "test_cli_output_custody.py"
+      ],
+      "description": "Provisional model-free atomic discovery; optional specialist receipt pair. Prior preflight candidate changes validation order; not merged.",
+      "qualification": "SOURCE_ONLY_RUNTIME_HOLD",
+      "schemaStatus": "PARTIAL_HOLD"
+    },
+    {
+      "id": "ke.worker.poll",
+      "kind": "WORKER",
+      "module": "collaborative.py",
+      "symbol": "poll_once",
+      "schema": "CollaborativeTimeout",
+      "tests": [
+        "test_collaborative_configuration.py",
+        "test_collaborative.py"
+      ],
+      "description": "Active only; interval30–3600, captured per-call budget1–120. Private checkpoint digest V2 candidate1425f137 unmerged, hold.",
+      "qualification": "SOURCE_ONLY_RUNTIME_HOLD",
+      "schemaStatus": "STRUCTURAL"
+    },
+    {
+      "id": "ke.evidence.documents",
+      "kind": "OUTBOUND_HTTP",
+      "module": "evidence_client.py",
+      "symbol": "documents",
+      "schema": null,
+      "tests": [
+        "test_evidence_client.py"
+      ],
+      "description": "GET /v1/evidence/documents, X-API-Key; retry only GET <=3; no redirect/proxy.",
+      "qualification": "SOURCE_ONLY_RUNTIME_HOLD",
+      "schemaStatus": "PARTIAL_HOLD"
+    },
+    {
+      "id": "ke.evidence.revision",
+      "kind": "OUTBOUND_HTTP",
+      "module": "evidence_client.py",
+      "symbol": "revision",
+      "schema": null,
+      "tests": [
+        "test_evidence_client.py"
+      ],
+      "description": "GET /v1/evidence/documents/{document}/revisions/{revision}; legacy SHA identities, not canonical UUID.",
+      "qualification": "SOURCE_ONLY_RUNTIME_HOLD",
+      "schemaStatus": "PARTIAL_HOLD"
+    },
+    {
+      "id": "ke.evidence.pages",
+      "kind": "OUTBOUND_HTTP",
+      "module": "evidence_client.py",
+      "symbol": "read",
+      "schema": null,
+      "tests": [
+        "test_evidence_client.py"
+      ],
+      "description": "GET revision/pages; batch1–100, physical page1–10000, full roster and final manifest equality.",
+      "qualification": "SOURCE_ONLY_RUNTIME_HOLD",
+      "schemaStatus": "PARTIAL_HOLD"
+    },
+    {
+      "id": "ke.evidence.search",
+      "kind": "OUTBOUND_HTTP",
+      "module": "evidence_client.py",
+      "symbol": "search",
+      "schema": "LegacySearchRequest",
+      "tests": [
+        "test_evidence_client.py"
+      ],
+      "description": "POST /v1/evidence/search, one POST; separate reviewed manifest fence1b7171e unmerged.",
+      "qualification": "SOURCE_ONLY_RUNTIME_HOLD",
+      "schemaStatus": "STRUCTURAL"
+    },
+    {
+      "id": "ke.evidence.reconcile",
+      "kind": "OUTBOUND_HTTP",
+      "module": "evidence_client.py",
+      "symbol": "reconcile",
+      "schema": null,
+      "tests": [
+        "test_reconciliation_client.py"
+      ],
+      "description": "POST /v1/evidence/reconcile; <=32 page refs/spans; no fallback; exact admission binding only from authority.",
+      "qualification": "SOURCE_ONLY_RUNTIME_HOLD",
+      "schemaStatus": "PARTIAL_HOLD"
+    },
+    {
+      "id": "ke.evidence.activation",
+      "kind": "OUTBOUND_HTTP",
+      "module": "evidence_client.py",
+      "symbol": "activation_state",
+      "schema": null,
+      "tests": [
+        "test_guarded_receipt_lifecycle.py"
+      ],
+      "description": "POST /v1/evidence/activation-state; exact source/lineage binding; retired/unknown not readiness.",
+      "qualification": "SOURCE_ONLY_RUNTIME_HOLD",
+      "schemaStatus": "PARTIAL_HOLD"
+    },
+    {
+      "id": "ke.evidence.regional",
+      "kind": "OUTBOUND_HTTP",
+      "module": "evidence_client.py",
+      "symbol": "admit_regional",
+      "schema": "RegionalAdmissionPin",
+      "tests": [
+        "test_regional_admission.py"
+      ],
+      "description": "GET /v2/poppler-evidence/{case}/{document}/{revision}/ke-admission?scope_sha256=...; exact authenticated HTTPS, no fallback.",
+      "qualification": "SOURCE_ONLY_RUNTIME_HOLD",
+      "schemaStatus": "STRUCTURAL"
+    },
+    {
+      "id": "ke.identity.introspection",
+      "kind": "OUTBOUND_HTTP",
+      "module": "collaborative_auth.py",
+      "symbol": "IntrospectionVerifier",
+      "schema": null,
+      "tests": [
+        "test_introspection_wire.py"
+      ],
+      "description": "Operator configured Keycloak RFC7662 endpoint only; issuer/audience/human client; five seconds; 32768 bytes. No browser token persistence.",
+      "qualification": "SOURCE_ONLY_RUNTIME_HOLD",
+      "schemaStatus": "PARTIAL_HOLD"
+    },
+    {
+      "id": "ke.case.observe",
+      "kind": "OUTBOUND_HTTP",
+      "module": "case_authority.py",
+      "symbol": "CaseAuthorityGate",
+      "schema": null,
+      "tests": [
+        "test_case_authority.py"
+      ],
+      "description": "POST /internal/ke/case-authority/v1/observe; protected workload and human scope exact, independently committed authority required; V1 config digest timeout issue held.",
+      "qualification": "SOURCE_ONLY_RUNTIME_HOLD",
+      "schemaStatus": "PARTIAL_HOLD"
+    },
+    {
+      "id": "ke.provider.ollama",
+      "kind": "OUTBOUND_HTTP",
+      "module": "ollama_transport.py",
+      "symbol": "ScopedOllamaTransport",
+      "schema": null,
+      "tests": [
+        "test_ollama_transport.py",
+        "test_local_provider_configuration.py"
+      ],
+      "description": "Explicit configured local provider; no model calls by exporter.",
+      "qualification": "SOURCE_ONLY_RUNTIME_HOLD",
+      "schemaStatus": "PARTIAL_HOLD"
+    },
+    {
+      "id": "ke.canonical.publication",
+      "kind": "TYPED",
+      "module": "private_canonical_evidence.py",
+      "symbol": "verify_projection",
+      "schema": "CanonicalPublication",
+      "tests": [
+        "test_private_canonical_evidence.py"
+      ],
+      "description": "Integrity only; two independent committed 15f observations, equality/case authority not inferred.",
+      "qualification": "SOURCE_ONLY_RUNTIME_HOLD",
+      "schemaStatus": "STRUCTURAL"
+    },
+    {
+      "id": "ke.canonical.packet",
+      "kind": "TYPED",
+      "module": "private_canonical_evidence.py",
+      "symbol": "verify_canonical_wire",
+      "schema": "CanonicalPacket",
+      "tests": [
+        "test_private_canonical_evidence.py"
+      ],
+      "description": "32 pages, 64KiB UTF8/page, 2MiB cumulative, exact hashes/roster/readiness not proved.",
+      "qualification": "SOURCE_ONLY_RUNTIME_HOLD",
+      "schemaStatus": "STRUCTURAL"
+    },
+    {
+      "id": "ke.canonical.association",
+      "kind": "TYPED",
+      "module": "private_canonical_evidence.py",
+      "symbol": "bind_candidate_source",
+      "schema": "CanonicalAssociation",
+      "tests": [
+        "test_private_canonical_evidence.py",
+        "test_canonical_benchmark_adapter.py"
+      ],
+      "description": "V2 includes all publication pins point_count and cp/UTF8 offsets; source association not accepted facts.",
+      "qualification": "SOURCE_ONLY_RUNTIME_HOLD",
+      "schemaStatus": "STRUCTURAL"
+    },
+    {
+      "id": "ke.receipt.approved",
+      "kind": "TYPED",
+      "module": "collaborative.py",
+      "symbol": "approved_candidate_receipt",
+      "schema": "ReceiptResponse",
+      "tests": [
+        "test_approved_candidate_receipts.py"
+      ],
+      "description": "Guarded2 binds independent investigation import, exact audit/version and semantic witness; no mutation/authorization.",
+      "qualification": "SOURCE_ONLY_RUNTIME_HOLD",
+      "schemaStatus": "STRUCTURAL"
+    },
+    {
+      "id": "ke.checkpoint.durable",
+      "kind": "LOCAL_STATE",
+      "module": "durable_extraction.py",
+      "symbol": "DurableExtraction",
+      "schema": null,
+      "tests": [
+        "test_durable_pipeline.py",
+        "test_experimental_authority.py"
+      ],
+      "description": "Owner-private bounded checkpoint stage files; inspect/commit/recovery/release checks; actual authority held and not fabricated.",
+      "qualification": "SOURCE_ONLY_RUNTIME_HOLD",
+      "schemaStatus": "PARTIAL_HOLD"
+    },
+    {
+      "id": "ke.report.benchmark",
+      "kind": "ARTIFACT",
+      "module": "outputs.py",
+      "symbol": "write_outputs",
+      "schema": "BenchmarkReport",
+      "tests": [
+        "test_report_attribution.py",
+        "test_pipeline.py"
+      ],
+      "description": "Partial report fields dynamic; not factual verification; truthful roster candidate770f1973 pending.",
+      "qualification": "SOURCE_ONLY_RUNTIME_HOLD",
+      "schemaStatus": "STRUCTURAL"
+    },
+    {
+      "id": "ke.report.rawBenchmark",
+      "kind": "ARTIFACT",
+      "module": "canonical_benchmark_adapter.py",
+      "symbol": "adapt_raw_result",
+      "schema": "BenchmarkRawReceipt",
+      "tests": [
+        "test_canonical_benchmark_adapter.py",
+        "test_benchmark_occurrence_capture.py"
+      ],
+      "description": "Exact V2 independent measured run receipt, all raw occurrences; no genuine model/semantic verification.",
+      "qualification": "SOURCE_ONLY_RUNTIME_HOLD",
+      "schemaStatus": "STRUCTURAL"
+    },
+    {
+      "id": "ke.artifact.regionalPrep",
+      "kind": "TYPED",
+      "module": "regional_preparation.py",
+      "symbol": "region preparation",
+      "schema": null,
+      "tests": [
+        "test_regional_preparation.py"
+      ],
+      "description": "Regional source annotations only, separate review.",
+      "qualification": "SOURCE_ONLY_RUNTIME_HOLD",
+      "schemaStatus": "PARTIAL_HOLD"
+    },
+    {
+      "id": "ke.artifact.evidenceResolution",
+      "kind": "TYPED",
+      "module": "evidence_resolution.py",
+      "symbol": "native evidence resolution",
+      "schema": null,
+      "tests": [
+        "test_native_evidence_resolution.py",
+        "test_native_compact_evidence_resolution.py"
+      ],
+      "description": "Experimental/private evidence association; held, schema exact remaining review.",
+      "qualification": "SOURCE_ONLY_RUNTIME_HOLD",
+      "schemaStatus": "PARTIAL_HOLD"
+    },
+    {
+      "id": "ke.receipt.specialistBundle",
+      "kind": "ARTIFACT",
+      "module": "atomic_discovery.py",
+      "symbol": "read_receipts",
+      "schema": "SpecialistReceiptBundle",
+      "tests": [
+        "test_atomic_discovery.py",
+        "test_cli_output_custody.py"
+      ],
+      "description": "Owner-private exact digest and exact revision/snapshot binding; malformed rows may be rejected independently; 16MiB/100000 rows.",
+      "qualification": "SOURCE_ONLY_RUNTIME_HOLD",
+      "schemaStatus": "STRUCTURAL"
+    }
+  ],
+  "schemas": {
+    "HealthReadOnly": {
+      "type": "object",
+      "properties": {
+        "status": {
+          "const": "ok"
+        },
+        "mode": {
+          "const": "read-only"
+        }
+      },
+      "required": [
+        "status",
+        "mode"
+      ],
+      "additionalProperties": false
+    },
+    "HealthActive": {
+      "type": "object",
+      "properties": {
+        "status": {
+          "const": "ok"
+        },
+        "mode": {
+          "const": "active"
+        },
+        "scope": {
+          "const": "process-only"
+        }
+      },
+      "required": [
+        "status",
+        "mode",
+        "scope"
+      ],
+      "additionalProperties": false
+    },
+    "Error": {
+      "type": "object",
+      "properties": {
+        "error": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "error"
+      ],
+      "additionalProperties": false
+    },
+    "Principal": {
+      "type": "object",
+      "properties": {
+        "subject": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256
+        },
+        "role": {
+          "type": "string",
+          "enum": [
+            "USER",
+            "ADMINISTRATOR"
+          ]
+        }
+      },
+      "required": [
+        "subject",
+        "role"
+      ],
+      "additionalProperties": false
+    },
+    "IdentityEndpoint": {
+      "type": "object",
+      "properties": {
+        "candidate_id": {
+          "type": "string",
+          "pattern": "^cand-[a-f0-9]{16}$"
+        },
+        "candidate_version": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 2147483647
+        },
+        "field": {
+          "type": "string",
+          "enum": [
+            "subject",
+            "object"
+          ]
+        }
+      },
+      "required": [
+        "candidate_id",
+        "candidate_version",
+        "field"
+      ],
+      "additionalProperties": false
+    },
+    "IdentityLinkRequest": {
+      "type": "object",
+      "properties": {
+        "left": {
+          "$ref": "#/$defs/IdentityEndpoint"
+        },
+        "right": {
+          "$ref": "#/$defs/IdentityEndpoint"
+        },
+        "reason": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1000
+        }
+      },
+      "required": [
+        "left",
+        "right",
+        "reason"
+      ],
+      "additionalProperties": false
+    },
+    "ReviewRequest": {
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "action": {
+              "type": "string",
+              "enum": [
+                "approve",
+                "reject"
+              ]
+            },
+            "version": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 2147483647
+            },
+            "reason": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 1000
+            }
+          },
+          "required": [
+            "action",
+            "version",
+            "reason"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "action": {
+              "const": "edit"
+            },
+            "version": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 2147483647
+            },
+            "reason": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 1000
+            },
+            "edits": {
+              "type": "object",
+              "properties": {
+                "display_title": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 2048
+                },
+                "review_note": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 2048
+                }
+              },
+              "required": [],
+              "additionalProperties": false,
+              "minProperties": 1
+            }
+          },
+          "required": [
+            "action",
+            "version",
+            "reason",
+            "edits"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "action": {
+              "const": "merge"
+            },
+            "version": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 2147483647
+            },
+            "reason": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 1000
+            },
+            "target": {
+              "type": "string",
+              "pattern": "^cand-[a-f0-9]{16}$"
+            },
+            "target_version": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 2147483647
+            }
+          },
+          "required": [
+            "action",
+            "version",
+            "reason",
+            "target",
+            "target_version"
+          ],
+          "additionalProperties": false
+        }
+      ]
+    },
+    "LifecycleRequest": {
+      "type": "object",
+      "properties": {
+        "receipt_sha256": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "original_id": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "document_id": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "revision_id": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "source_sha256": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "snapshot_sha256": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "activation_lineage": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "candidate_id": {
+          "type": "string",
+          "pattern": "^cand-[a-f0-9]{16}$"
+        },
+        "version": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 2147483647
+        }
+      },
+      "required": [
+        "receipt_sha256",
+        "original_id",
+        "document_id",
+        "revision_id",
+        "source_sha256",
+        "snapshot_sha256",
+        "activation_lineage",
+        "candidate_id",
+        "version"
+      ],
+      "additionalProperties": false
+    },
+    "LifecycleResponse": {
+      "type": "object",
+      "properties": {
+        "schema": {
+          "const": 1
+        },
+        "decision": {
+          "type": "string",
+          "enum": [
+            "current",
+            "retired",
+            "revoked",
+            "unknown"
+          ]
+        },
+        "binding_sha256": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        }
+      },
+      "required": [
+        "schema",
+        "decision",
+        "binding_sha256"
+      ],
+      "additionalProperties": false
+    },
+    "ExactWitness": {
+      "type": "object",
+      "properties": {
+        "page_number": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 10000
+        },
+        "text_sha256": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "char_start": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 262143
+        },
+        "char_end": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 262144
+        },
+        "exact_quote": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 8192
+        },
+        "anchor_status": {
+          "const": "exact_unique_text"
+        },
+        "page_extraction_status": {
+          "const": "extracted_unverified"
+        }
+      },
+      "required": [
+        "page_number",
+        "text_sha256",
+        "char_start",
+        "char_end",
+        "exact_quote",
+        "anchor_status",
+        "page_extraction_status"
+      ],
+      "additionalProperties": false
+    },
+    "ReceiptV1": {
+      "type": "object",
+      "properties": {
+        "schema": {
+          "const": 1
+        },
+        "document_id": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "revision_id": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "source_sha256": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "snapshot_sha256": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "candidate_id": {
+          "type": "string",
+          "pattern": "^cand-[a-f0-9]{16}$"
+        },
+        "version": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 2147483647
+        },
+        "status": {
+          "const": "approved"
+        },
+        "evidence": {
+          "$ref": "#/$defs/ExactWitness"
+        },
+        "approval": {
+          "type": "object",
+          "properties": {
+            "audit_sequence": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            },
+            "reviewed_at": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 253402300799
+            },
+            "reviewer_subject_sha256": {
+              "type": "string",
+              "pattern": "^[a-f0-9]{64}$"
+            }
+          },
+          "required": [
+            "audit_sequence",
+            "reviewed_at",
+            "reviewer_subject_sha256"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "schema",
+        "document_id",
+        "revision_id",
+        "source_sha256",
+        "snapshot_sha256",
+        "candidate_id",
+        "version",
+        "status",
+        "evidence",
+        "approval"
+      ],
+      "additionalProperties": false
+    },
+    "ReceiptV2": {
+      "type": "object",
+      "properties": {
+        "schema": {
+          "const": 2
+        },
+        "document_id": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "revision_id": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "source_sha256": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "snapshot_sha256": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "candidate_id": {
+          "type": "string",
+          "pattern": "^cand-[a-f0-9]{16}$"
+        },
+        "version": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 2147483647
+        },
+        "status": {
+          "const": "approved"
+        },
+        "evidence": {
+          "$ref": "#/$defs/ExactWitness"
+        },
+        "approval": {
+          "type": "object",
+          "properties": {
+            "audit_sequence": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            },
+            "reviewed_at_unix_ms": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 253402300799000
+            },
+            "reviewer_issuer": {
+              "type": "string"
+            },
+            "reviewer_subject_sha256": {
+              "type": "string",
+              "pattern": "^[a-f0-9]{64}$"
+            }
+          },
+          "required": [
+            "audit_sequence",
+            "reviewed_at_unix_ms",
+            "reviewer_issuer",
+            "reviewer_subject_sha256"
+          ],
+          "additionalProperties": false
+        },
+        "receipt_binding_schema": {
+          "const": 1
+        },
+        "purpose": {
+          "const": "independent_investigation_import"
+        },
+        "activation_lineage": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "original_id": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "semantic": {
+          "type": "object",
+          "properties": {
+            "knowledge_type": {
+              "const": "relationship"
+            },
+            "extracted_statement": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 2048
+            },
+            "subject": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 2048
+            },
+            "predicate": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 2048
+            },
+            "object": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 2048
+            },
+            "attribution": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 2048
+            },
+            "evidence_class": {
+              "type": "string",
+              "enum": [
+                "documentary_evidence",
+                "explicit_statement",
+                "reported_statement",
+                "witness_statement",
+                "prosecution_allegation",
+                "defence_submission",
+                "judicial_observation",
+                "judicial_finding",
+                "court_direction"
+              ]
+            }
+          },
+          "required": [
+            "knowledge_type",
+            "extracted_statement",
+            "subject",
+            "predicate",
+            "object",
+            "attribution",
+            "evidence_class"
+          ],
+          "additionalProperties": false
+        },
+        "receipt_sha256": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        }
+      },
+      "required": [
+        "schema",
+        "document_id",
+        "revision_id",
+        "source_sha256",
+        "snapshot_sha256",
+        "candidate_id",
+        "version",
+        "status",
+        "evidence",
+        "approval",
+        "receipt_binding_schema",
+        "purpose",
+        "activation_lineage",
+        "original_id",
+        "semantic",
+        "receipt_sha256"
+      ],
+      "additionalProperties": false
+    },
+    "ReceiptResponse": {
+      "type": "object",
+      "properties": {
+        "receipt": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/ReceiptV1"
+            },
+            {
+              "$ref": "#/$defs/ReceiptV2"
+            }
+          ]
+        }
+      },
+      "required": [
+        "receipt"
+      ],
+      "additionalProperties": false
+    },
+    "RevisionList": {
+      "type": "object",
+      "properties": {
+        "revisions": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "x-swi-schema-status": "PARTIAL_DYNAMIC_HOLD"
+          },
+          "minItems": 0
+        }
+      },
+      "required": [
+        "revisions"
+      ],
+      "additionalProperties": false
+    },
+    "CandidateList": {
+      "type": "object",
+      "properties": {
+        "candidates": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "x-swi-schema-status": "PARTIAL_DYNAMIC_HOLD"
+          },
+          "minItems": 0
+        }
+      },
+      "required": [
+        "candidates"
+      ],
+      "additionalProperties": false
+    },
+    "AuditList": {
+      "type": "object",
+      "properties": {
+        "audit": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "x-swi-schema-status": "PARTIAL_DYNAMIC_HOLD"
+          },
+          "minItems": 0,
+          "maxItems": 500
+        }
+      },
+      "required": [
+        "audit"
+      ],
+      "additionalProperties": false
+    },
+    "IdentityList": {
+      "type": "object",
+      "properties": {
+        "identity_links": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "x-swi-schema-status": "PARTIAL_DYNAMIC_HOLD"
+          },
+          "minItems": 0
+        }
+      },
+      "required": [
+        "identity_links"
+      ],
+      "additionalProperties": false
+    },
+    "IdentityResponse": {
+      "type": "object",
+      "properties": {
+        "identity_link": {
+          "type": "object",
+          "x-swi-schema-status": "PARTIAL_DYNAMIC_HOLD"
+        }
+      },
+      "required": [
+        "identity_link"
+      ],
+      "additionalProperties": false
+    },
+    "ReviewResponse": {
+      "type": "object",
+      "properties": {
+        "candidate": {
+          "type": "object",
+          "x-swi-schema-status": "PARTIAL_DYNAMIC_HOLD"
+        }
+      },
+      "required": [
+        "candidate"
+      ],
+      "additionalProperties": false
+    },
+    "WorkspaceRevisions": {
+      "type": "object",
+      "properties": {
+        "revisions": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "x-swi-schema-status": "PARTIAL_DYNAMIC_HOLD"
+          },
+          "minItems": 0,
+          "maxItems": 40
+        },
+        "total": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "next_offset": {
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": 0
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "withheld": {
+          "type": "boolean"
+        },
+        "generation": {
+          "anyOf": [
+            {
+              "type": "string",
+              "pattern": "^[a-f0-9]{64}$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "state": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "revisions",
+        "total",
+        "next_offset",
+        "withheld",
+        "generation"
+      ],
+      "additionalProperties": false
+    },
+    "WorkspaceCandidates": {
+      "type": "object",
+      "properties": {
+        "candidates": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "x-swi-schema-status": "PARTIAL_DYNAMIC_HOLD"
+          },
+          "minItems": 0,
+          "maxItems": 40
+        },
+        "total": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "next_offset": {
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": 0
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "withheld": {
+          "type": "boolean"
+        },
+        "generation": {
+          "anyOf": [
+            {
+              "type": "string",
+              "pattern": "^[a-f0-9]{64}$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "source_sha256": {
+          "anyOf": [
+            {
+              "type": "string",
+              "pattern": "^[a-f0-9]{64}$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "snapshot_sha256": {
+          "anyOf": [
+            {
+              "type": "string",
+              "pattern": "^[a-f0-9]{64}$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "candidates",
+        "total",
+        "next_offset",
+        "withheld",
+        "generation",
+        "source_sha256",
+        "snapshot_sha256"
+      ],
+      "additionalProperties": false
+    },
+    "CanonicalPublication": {
+      "type": "object",
+      "properties": {
+        "caseId": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$",
+          "not": {
+            "const": "00000000-0000-0000-0000-000000000000"
+          }
+        },
+        "documentId": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$",
+          "not": {
+            "const": "00000000-0000-0000-0000-000000000000"
+          }
+        },
+        "indexJobId": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "sourceSha256": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "nativePacketSha256": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "snapshotSha256": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "routeGeneration": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$",
+          "not": {
+            "const": "00000000-0000-0000-0000-000000000000"
+          }
+        },
+        "pointCount": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 512
+        },
+        "pointSetSha256": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "selectionSha256": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "receiptSha256": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        }
+      },
+      "required": [
+        "caseId",
+        "documentId",
+        "indexJobId",
+        "sourceSha256",
+        "nativePacketSha256",
+        "snapshotSha256",
+        "routeGeneration",
+        "pointCount",
+        "pointSetSha256",
+        "selectionSha256",
+        "receiptSha256"
+      ],
+      "additionalProperties": false
+    },
+    "CanonicalPage": {
+      "type": "object",
+      "properties": {
+        "physicalPage": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 32
+        },
+        "revisionId": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$",
+          "not": {
+            "const": "00000000-0000-0000-0000-000000000000"
+          }
+        },
+        "text": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 65536
+        },
+        "textSha256": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        }
+      },
+      "required": [
+        "physicalPage",
+        "revisionId",
+        "text",
+        "textSha256"
+      ],
+      "additionalProperties": false
+    },
+    "CanonicalPacket": {
+      "type": "object",
+      "properties": {
+        "caseId": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$",
+          "not": {
+            "const": "00000000-0000-0000-0000-000000000000"
+          }
+        },
+        "documentId": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$",
+          "not": {
+            "const": "00000000-0000-0000-0000-000000000000"
+          }
+        },
+        "indexJobId": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "sourceSha256": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "nativePacketSha256": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "snapshotSha256": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "pages": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/CanonicalPage"
+          },
+          "minItems": 1,
+          "maxItems": 32
+        }
+      },
+      "required": [
+        "caseId",
+        "documentId",
+        "indexJobId",
+        "sourceSha256",
+        "nativePacketSha256",
+        "snapshotSha256",
+        "pages"
+      ],
+      "additionalProperties": false
+    },
+    "CanonicalCandidateSource": {
+      "type": "object",
+      "properties": {
+        "candidate_id": {
+          "type": "string",
+          "pattern": "^cand-[a-f0-9]{16}$"
+        },
+        "candidate_pass": {
+          "type": "string",
+          "enum": [
+            "A",
+            "B"
+          ]
+        },
+        "case_id": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$",
+          "not": {
+            "const": "00000000-0000-0000-0000-000000000000"
+          }
+        },
+        "document_id": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$",
+          "not": {
+            "const": "00000000-0000-0000-0000-000000000000"
+          }
+        },
+        "index_job_id": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "route_generation": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$",
+          "not": {
+            "const": "00000000-0000-0000-0000-000000000000"
+          }
+        },
+        "source_sha256": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "native_packet_sha256": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "snapshot_sha256": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "receipt_sha256": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "selection_sha256": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "point_set_sha256": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "point_count": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 512
+        },
+        "physical_page": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 32
+        },
+        "revision_id": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$",
+          "not": {
+            "const": "00000000-0000-0000-0000-000000000000"
+          }
+        },
+        "page_sha256": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "cp_start": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 65535
+        },
+        "cp_end": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 65536
+        },
+        "utf8_start": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 65535
+        },
+        "utf8_end": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 65536
+        },
+        "span_sha256": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        }
+      },
+      "required": [
+        "candidate_id",
+        "candidate_pass",
+        "case_id",
+        "document_id",
+        "index_job_id",
+        "route_generation",
+        "source_sha256",
+        "native_packet_sha256",
+        "snapshot_sha256",
+        "receipt_sha256",
+        "selection_sha256",
+        "point_set_sha256",
+        "point_count",
+        "physical_page",
+        "revision_id",
+        "page_sha256",
+        "cp_start",
+        "cp_end",
+        "utf8_start",
+        "utf8_end",
+        "span_sha256"
+      ],
+      "additionalProperties": false
+    },
+    "CanonicalAssociation": {
+      "type": "object",
+      "properties": {
+        "schema": {
+          "const": "KE_CANONICAL_CANDIDATE_SOURCE_V2"
+        },
+        "source": {
+          "$ref": "#/$defs/CanonicalCandidateSource"
+        }
+      },
+      "required": [
+        "schema",
+        "source"
+      ],
+      "additionalProperties": false
+    },
+    "LegacySearchRequest": {
+      "type": "object",
+      "properties": {
+        "document_id": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "revision_id": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "query": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 10000
+        },
+        "top_k": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 20,
+          "default": 5
+        }
+      },
+      "required": [
+        "document_id",
+        "revision_id",
+        "query"
+      ],
+      "additionalProperties": false
+    },
+    "StandaloneTimeout": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 600
+    },
+    "CollaborativeTimeout": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 120
+    },
+    "CredentialFreeDiscoverySettings": {
+      "type": "object",
+      "properties": {
+        "timeoutSeconds": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 120,
+          "default": 120
+        },
+        "pollSeconds": {
+          "type": "integer",
+          "minimum": 30,
+          "maximum": 3600,
+          "default": 60
+        }
+      },
+      "required": [
+        "timeoutSeconds",
+        "pollSeconds"
+      ],
+      "additionalProperties": false
+    },
+    "RegionalAdmissionPin": {
+      "type": "object",
+      "properties": {
+        "case_id": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "document_id": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "source_sha256": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "snapshot_sha256": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "policy_sha256": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "materiality_policy_sha256": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "region_map_sha256": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "revision_id": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "activation_id": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "original_id": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "review_sha256": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "scope_sha256": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        }
+      },
+      "required": [
+        "case_id",
+        "document_id",
+        "source_sha256",
+        "snapshot_sha256",
+        "policy_sha256",
+        "materiality_policy_sha256",
+        "region_map_sha256",
+        "revision_id",
+        "activation_id",
+        "original_id",
+        "review_sha256",
+        "scope_sha256"
+      ],
+      "additionalProperties": false
+    },
+    "BenchmarkReport": {
+      "type": "object",
+      "properties": {
+        "document": {
+          "type": "object",
+          "x-swi-schema-status": "PARTIAL_DYNAMIC_HOLD"
+        },
+        "smoke_test": {
+          "type": "boolean"
+        },
+        "pages_total": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 10000
+        },
+        "pages_processed": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 10000
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "incomplete",
+            "complete"
+          ]
+        },
+        "fact_validation_status": {
+          "const": "not_verified"
+        },
+        "raw_candidate_count": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "consolidated_candidate_count": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "unique_entity_count": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "relationship_count": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "exact_evidence_grounding_success_rate": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "verified_candidate_count": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "quarantined_candidate_count": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "knowledge_type_counts": {
+          "type": "object",
+          "x-swi-schema-status": "PARTIAL_DYNAMIC_HOLD"
+        },
+        "primary_bottleneck": {
+          "type": "string"
+        },
+        "page_outcomes": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "x-swi-schema-status": "PARTIAL_DYNAMIC_HOLD"
+          },
+          "minItems": 0
+        },
+        "pass_counts": {
+          "type": "object",
+          "x-swi-schema-status": "PARTIAL_DYNAMIC_HOLD"
+        },
+        "pass_a_completeness": {
+          "type": "object",
+          "x-swi-schema-status": "PARTIAL_DYNAMIC_HOLD"
+        },
+        "pass_b_completeness_unclassified": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "document",
+        "smoke_test",
+        "pages_total",
+        "pages_processed",
+        "status",
+        "fact_validation_status",
+        "raw_candidate_count",
+        "consolidated_candidate_count",
+        "unique_entity_count",
+        "relationship_count",
+        "exact_evidence_grounding_success_rate",
+        "verified_candidate_count",
+        "quarantined_candidate_count",
+        "knowledge_type_counts",
+        "primary_bottleneck",
+        "page_outcomes",
+        "pass_counts"
+      ],
+      "additionalProperties": false
+    },
+    "BenchmarkRawReceipt": {
+      "type": "object",
+      "properties": {
+        "schema": {
+          "const": "KE_RAW_PRECONSOLIDATION_V2"
+        },
+        "status": {
+          "const": "COMPLETED"
+        },
+        "capture_stage": {
+          "const": "before_any_dedup_or_eligibility_filter"
+        },
+        "arm": {
+          "enum": [
+            "semantic-only",
+            "deterministic-only",
+            "combined"
+          ]
+        },
+        "source": {
+          "type": "object",
+          "properties": {
+            "case_id": {
+              "type": "string",
+              "pattern": "^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$",
+              "not": {
+                "const": "00000000-0000-0000-0000-000000000000"
+              }
+            },
+            "document_id": {
+              "type": "string",
+              "pattern": "^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$",
+              "not": {
+                "const": "00000000-0000-0000-0000-000000000000"
+              }
+            },
+            "index_job_id": {
+              "type": "string",
+              "pattern": "^[a-f0-9]{64}$"
+            },
+            "source_sha256": {
+              "type": "string",
+              "pattern": "^[a-f0-9]{64}$"
+            },
+            "native_packet_sha256": {
+              "type": "string",
+              "pattern": "^[a-f0-9]{64}$"
+            },
+            "snapshot_sha256": {
+              "type": "string",
+              "pattern": "^[a-f0-9]{64}$"
+            },
+            "route_generation": {
+              "type": "string",
+              "pattern": "^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$",
+              "not": {
+                "const": "00000000-0000-0000-0000-000000000000"
+              }
+            },
+            "receipt_sha256": {
+              "type": "string",
+              "pattern": "^[a-f0-9]{64}$"
+            },
+            "selection_sha256": {
+              "type": "string",
+              "pattern": "^[a-f0-9]{64}$"
+            },
+            "point_set_sha256": {
+              "type": "string",
+              "pattern": "^[a-f0-9]{64}$"
+            },
+            "point_count": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 512
+            }
+          },
+          "required": [
+            "case_id",
+            "document_id",
+            "index_job_id",
+            "source_sha256",
+            "native_packet_sha256",
+            "snapshot_sha256",
+            "route_generation",
+            "receipt_sha256",
+            "selection_sha256",
+            "point_set_sha256",
+            "point_count"
+          ],
+          "additionalProperties": false
+        },
+        "candidate_artifact_sha256": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "raw_candidate_count": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 512
+        },
+        "measurements": {
+          "type": "object",
+          "properties": {
+            "wall_seconds": {
+              "type": "number",
+              "exclusiveMinimum": 0,
+              "maximum": 31536000
+            },
+            "peak_rss_bytes": {
+              "type": "integer",
+              "minimum": 1,
+              "description": "Runtime strict Python integer <=2**63-1"
+            }
+          },
+          "required": [
+            "wall_seconds",
+            "peak_rss_bytes"
+          ],
+          "additionalProperties": false
+        },
+        "abstentions": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      },
+      "required": [
+        "schema",
+        "status",
+        "capture_stage",
+        "arm",
+        "source",
+        "candidate_artifact_sha256",
+        "raw_candidate_count",
+        "measurements",
+        "abstentions"
+      ],
+      "additionalProperties": false
+    },
+    "SpecialistReceiptBundle": {
+      "type": "object",
+      "properties": {
+        "version": {
+          "const": "swi.atomic.span-receipts.v1"
+        },
+        "binding": {
+          "type": "object",
+          "properties": {
+            "document_id": {
+              "type": "string",
+              "pattern": "^[a-f0-9]{64}$"
+            },
+            "revision_id": {
+              "type": "string",
+              "pattern": "^[a-f0-9]{64}$"
+            },
+            "source_sha256": {
+              "type": "string",
+              "pattern": "^[a-f0-9]{64}$"
+            },
+            "snapshot_sha256": {
+              "type": "string",
+              "pattern": "^[a-f0-9]{64}$"
+            }
+          },
+          "required": [
+            "document_id",
+            "revision_id",
+            "source_sha256",
+            "snapshot_sha256"
+          ],
+          "additionalProperties": false
+        },
+        "receipts": {
+          "type": "array",
+          "maxItems": 100000,
+          "items": {
+            "description": "Individual malformed rows can be retained for rejection; structural bundle never means admitted spans."
+          }
+        }
+      },
+      "required": [
+        "version",
+        "binding",
+        "receipts"
+      ],
+      "additionalProperties": false
+    }
+  },
+  "excluded": [
+    {
+      "classification": "FRAMEWORK_MANAGED",
+      "reason": "BaseHTTPRequestHandler unsupported methods (501) and parser errors are not business operations; exact active GET/POST catch-all404 after authority checks; read-only GET health only."
+    },
+    {
+      "classification": "ABSENT",
+      "reason": "No served OpenAPI, Swagger UI, ReDoc, OAuth redirect, static asset, generic /docs endpoint. No server expansion."
+    }
+  ],
+  "dependencies": [
+    {
+      "commit": "1b7171eaa6fc2df9e039c5d7839761d87f822386",
+      "status": "UNMERGED",
+      "impact": "search final manifest and page bounds"
+    },
+    {
+      "commit": "3943f22a08d34fae4d3aac6fcf138f9e225b1fcc",
+      "status": "UNMERGED",
+      "impact": "specialist receipt preflight"
+    },
+    {
+      "commit": "770f1973dc224452bcb18aeb803a17d2f854a02e",
+      "status": "UNMERGED",
+      "impact": "truthful report roster"
+    },
+    {
+      "commit": "1425f1379be4268ddfd4feda490e0258b56d2c1b",
+      "status": "UNMERGED",
+      "impact": "private case timeout digest V2; all old bindings must stay held"
+    }
+  ]
+}

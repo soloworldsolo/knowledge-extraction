@@ -3,6 +3,11 @@ on:
   pull_request:
     paths:
       - '.github/workflows/evidence-origin-validation.yml'
+      - 'soloworld-knowledge-engine/src/knowledge_engine/**/*.py'
+      - 'soloworld-knowledge-engine/pyproject.toml'
+      - 'soloworld-knowledge-engine/tools/export_ke_contracts.py'
+      - 'soloworld-knowledge-engine/docs/contracts/**'
+      - 'soloworld-knowledge-engine/tests/test_ke_contract_export.py'
       - 'soloworld-knowledge-engine/src/knowledge_engine/evidence_client.py'
       - 'soloworld-knowledge-engine/tests/test_evidence_origin_validation.py'
       - 'soloworld-knowledge-engine/src/knowledge_engine/collaborative_http.py'
@@ -68,12 +73,26 @@ jobs:
               "test_report_attribution.py",
               "test_canonical_benchmark_adapter.py",
               "test_benchmark_occurrence_capture.py",
+              "test_ke_contract_export.py",
           ):
               part = unittest.defaultTestLoader.discover("tests", pattern=name)
               count = part.countTestCases()
               assert count > 0, f"No tests discovered for {name}"
+              if name == "test_ke_contract_export.py":
+                  expected = {
+                      "test_deterministic_exact_golden_and_source_pins",
+                      "test_duplicate_json_key_denied",
+                      "test_duplicate_route_and_external_or_unresolved_ref_rejected",
+                      "test_exact_active_and_read_only_http_roster",
+                      "test_manifest_exact_digests_and_separate_held_artifacts",
+                      "test_non_http_schema_and_authority_limitation",
+                      "test_source_pin_and_route_omission_fail",
+                  }
+                  names = {test.id().rsplit(".", 1)[-1] for module in part for cls in module for test in cls}
+                  assert count == 7 and names == expected, "Incomplete KE contract regression roster"
               print(f"Discovered {count} tests for {name}", flush=True)
               suite.addTests(part)
           result = unittest.TextTestRunner(verbosity=2).run(suite)
-          raise SystemExit(0 if result.wasSuccessful() else 1)
+          contract_skipped = any(test.id().startswith("test_ke_contract_export.") for test, _ in result.skipped)
+          raise SystemExit(0 if result.wasSuccessful() and not contract_skipped else 1)
           PY
