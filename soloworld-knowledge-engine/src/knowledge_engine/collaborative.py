@@ -114,14 +114,29 @@ def _safe_string(value, limit, *, blank=False):
 
 class Workspace:
     def __init__(self, directory, evidence, discover, *, clock=time, activation_reconciliation=False,
-                 guarded_admission=False, reviewer_issuer=None, occurrence_compatibility=False, case_gate=None, evidence_resolution=None, regional_admission=None, regional_preparation=False):
+                 guarded_admission=False, reviewer_issuer=None, occurrence_compatibility=False, case_gate=None, evidence_resolution=None, regional_admission=None, regional_preparation=False, native_fixture=None):
         if type(activation_reconciliation) is not bool:
             raise ValueError("Activation reconciliation must be explicitly enabled")
         if type(guarded_admission) is not bool or (guarded_admission and not activation_reconciliation):
             raise ValueError("Guarded admission requires activation reconciliation")
         if type(occurrence_compatibility) is not bool or (occurrence_compatibility and not guarded_admission):
             raise ValueError("Occurrence compatibility requires guarded admission")
-        self._occurrence_compatibility = occurrence_compatibility
+        self._native_fixture = native_fixture
+        self._native_key = None
+        if native_fixture is not None:
+            from knowledge_engine.occurrence_compatibility import NativeWorkspaceFixture
+            if (type(native_fixture) is not NativeWorkspaceFixture or evidence is not None or discover is not None
+                    or activation_reconciliation or guarded_admission or occurrence_compatibility
+                    or case_gate is not None or evidence_resolution is not None or regional_admission is not None
+                    or regional_preparation or reviewer_issuer is not None
+                    or Path(directory).resolve() != Path(directory)
+                    or native_fixture.checkpoint.directory.parent != Path(directory)):
+                raise ValueError("Native fixture cannot use legacy Workspace authority or discovery")
+            native_fixture.current("inspect")
+            self._native_key = native_fixture.key
+            self._native_digest = canonical_sha256(native_fixture.binding)
+            reviewer_issuer = native_fixture.binding["job_binding"]["issuer"]
+        self._occurrence_compatibility = occurrence_compatibility or native_fixture is not None
         self._activation_reconciliation = activation_reconciliation
         if guarded_admission and (not _safe_string(reviewer_issuer, 512) or reviewer_issuer != reviewer_issuer.strip()
                                   or not reviewer_issuer.startswith("https://")):
@@ -199,6 +214,8 @@ class Workspace:
             initial = {"schema": 2, "revisions": {}, "audit": []}
             if self._case_gate is not None:
                 initial["case_scope_sha256"] = self._case_digest
+            if self._native_fixture is not None:
+                initial["native_scope_sha256"] = self._native_digest
             state = _private_state(self._state, initial)
             if (type(state) is not dict or state.get("schema") != 2
                     or "roles" in state or type(state.get("revisions")) is not dict
@@ -208,6 +225,17 @@ class Workspace:
             state.setdefault("retired_guarded", {})
             if type(state["identity_links"]) is not dict or type(state["retired_guarded"]) is not dict:
                 raise WorkspaceError(503, "Workspace state unavailable")
+            if self._native_fixture is None:
+                if ("native_scope_sha256" in state
+                        or any(k.startswith("native-v2:") for k in state["revisions"])
+                        or any(type(row) is dict and "native_binding" in row
+                               for row in (*state["revisions"].values(),*state["retired_guarded"].values()))):
+                    raise WorkspaceError(503, "Native Workspace scope unavailable")
+            elif (state.get("native_scope_sha256") != self._native_digest
+                  or "case_scope_sha256" in state or state["identity_links"] or state["retired_guarded"]
+                  or not state["revisions"].keys() <= {self._native_key}
+                  or any(not self._native_item_matches(item) for item in state["revisions"].values())):
+                raise WorkspaceError(503, "Native Workspace scope unavailable")
             if self._case_gate is None:
                 if "case_scope_sha256" in state:
                     raise WorkspaceError(503, "Workspace scope unavailable")
@@ -218,6 +246,19 @@ class Workspace:
                          (*state["revisions"].values(), *state["retired_guarded"].values()))):
                 raise WorkspaceError(503, "Workspace scope unavailable")
             yield state
+
+    def _native_item_matches(self, row):
+        if self._native_fixture is None:
+            return False
+        binding = self._native_fixture.binding
+        p = binding["job_binding"]["publication"]
+        return (type(row) is dict and row.get("native_binding") == binding
+                and canonical_sha256(row.get("native_binding")) == self._native_digest
+                and canonical_sha256(binding) == self._native_digest
+                and row.get("document_id") == p["documentId"]
+                and row.get("source_sha256") == p["sourceSha256"]
+                and row.get("snapshot_sha256") == p["snapshotSha256"]
+                and not ({"revision_id","guarded_original_id","guarded_activation_lineage"} & row.keys()))
 
     def _case_item_matches(self, row):
         return type(row) is dict and all(row.get(k) == self._case_source[k] for k in _CASE_SOURCE)
@@ -231,6 +272,14 @@ class Workspace:
             raise WorkspaceError(403, "Case workspace authority unavailable") from None
 
     def _require_case_item(self, item):
+        if self._native_fixture is not None:
+            from knowledge_engine.durable_extraction import DurableHold
+            try:
+                if not self._native_item_matches(item):
+                    raise ValueError("Native fixture changed")
+                self._native_fixture.current("inspect")
+            except (ValueError, DurableHold, OSError):
+                raise WorkspaceError(409, "Native Workspace scope withheld") from None
         if self._case_gate is not None:
             if not self._case_item_matches(item):
                 raise WorkspaceError(409, "Current evidence is withheld")
@@ -241,6 +290,8 @@ class Workspace:
             raise WorkspaceError(404, "Current revision not discovered")
 
     def _authorize(self, principal, admin=False):
+        if self._native_fixture is not None:
+            raise WorkspaceError(403, "Native fixture not a legacy Workspace authority")
         if (type(principal) is not Principal or not _safe_string(principal.subject, 256)
                 or principal.role not in ((ADMINISTRATOR,) if admin else (USER, ADMINISTRATOR))):
             raise WorkspaceError(403, "Workspace permission denied")
@@ -253,6 +304,8 @@ class Workspace:
         return {"subject": principal.subject, "role": role}
 
     def _scoped_roster(self):
+        if self._native_fixture is not None:
+            raise WorkspaceError(409, "Native fixture not a legacy roster")
         if self._regional_admission is not None:
             raise WorkspaceError(409, "Regional evidence is not a legacy roster")
         if self._case_gate is not None:
@@ -268,6 +321,14 @@ class Workspace:
         return rows
 
     def _active(self):
+        if self._native_fixture is not None:
+            from knowledge_engine.durable_extraction import DurableHold
+            try:
+                self._native_fixture.current("inspect")
+            except (ValueError, DurableHold, OSError):
+                raise WorkspaceError(409, "Native Workspace scope withheld") from None
+            p = self._native_fixture.binding["job_binding"]["publication"]
+            return {self._native_key: (p["sourceSha256"],p["snapshotSha256"])}
         try:
             rows = self._scoped_roster()
         except (EvidenceError, KeyError, OSError):
@@ -401,6 +462,9 @@ class Workspace:
             raise WorkspaceError(503, "Current evidence unavailable") from None
 
     def _require_admission(self, item, candidates=(), *, exact_spans=False):
+        if self._native_fixture is not None:
+            self._require_case_item(item)
+            return
         if self._regional_admission is not None:
             raise WorkspaceError(409, "Regional evidence is withheld from legacy admission")
         if self._guarded_admission:
@@ -1029,7 +1093,7 @@ class Workspace:
             raise WorkspaceError(503, "Workspace audit capacity reached")
         event = {"sequence":sequence, "at":self._clock(), "subject":subject, "action":action,
                  "revision":key, "target":target, "reason":reason}
-        if self._guarded_admission:
+        if self._guarded_admission or self._native_fixture is not None:
             event.update(reviewer_issuer=self._reviewer_issuer, reviewer_role=ADMINISTRATOR)
         state["audit"].append(event)
 
@@ -1081,6 +1145,19 @@ class Workspace:
             raise
         except (EvidenceError, AttributeError, OSError, TypeError, ValueError, KeyError, IndexError):
             raise WorkspaceError(409, "Candidate evidence withheld") from None
+
+    @staticmethod
+    def _apply_review_edit_or_reject(c, action, edits):
+        if action == "edit":
+            if (type(edits) is not dict or not edits or not edits.keys() <= _EDIT
+                    or not all(_safe_string(x, 2048) for x in edits.values())):
+                raise WorkspaceError(422, "Edit only the display title or editorial note; factual evidence is immutable")
+            c["display"].update(edits)
+            c["status"] = "provisional" if c["eligible"] else "unresolved"
+        elif action == "reject":
+            c["status"] = "rejected"
+        else:
+            raise WorkspaceError(422, "Invalid review action")
 
     def review(self, subject, document, revision, candidate_id, action, version, reason, *, edits=None,
                target=None, target_version=None, reauthorize=None):
@@ -1188,17 +1265,13 @@ class Workspace:
                     if exc.code != 409:
                         raise
             if action == "edit":
-                if (type(edits) is not dict or not edits or not edits.keys() <= _EDIT
-                        or not all(_safe_string(x, 2048) for x in edits.values())):
-                    raise WorkspaceError(422, "Edit only the display title or editorial note; factual evidence is immutable")
-                c["display"].update(edits)
-                c["status"] = "provisional" if c["eligible"] else "unresolved"
+                self._apply_review_edit_or_reject(c,action,edits)
             elif action == "approve":
                 if not (c["eligible"] and c["status"] == "provisional"):
                     raise WorkspaceError(409, "Approval requires a complete, uniquely anchored provisional candidate")
                 c["status"] = "approved"
             elif action == "reject":
-                c["status"] = "rejected"
+                self._apply_review_edit_or_reject(c,action,edits)
             elif action == "merge":
                 other = item["candidates"].get(target)
                 if (not other or target == candidate_id or other["version"] != target_version
@@ -1231,6 +1304,8 @@ class Workspace:
             return c
 
     def poll_once(self):
+        if self._native_fixture is not None:
+            return "withheld"
         if self._regional_admission is not None:
             return "withheld"
         """Advance no more than one unseen ready revision. No automatic failure retry."""
@@ -1413,8 +1488,28 @@ class Workspace:
                             expected_package_sha256=wrapper["package_sha256"])
 
     def _validated_occurrence(self, bundle, candidate_input, item):
-        from knowledge_engine.occurrence_compatibility import project
+        from knowledge_engine.occurrence_compatibility import project, project_native_fixture
         self._require_case_item(item)
+        if self._native_fixture is not None:
+            from knowledge_engine.durable_extraction import DurableHold
+            try:
+                pin = self._native_fixture.checkpoint.require_stage("NATIVE_FINAL_PREPARED")
+                if pin != item["occurrence_final"]["sha256"]:
+                    raise ValueError("Native checkpoint pin changed")
+                result = project_native_fixture(bundle,candidate_input,self._native_fixture.binding,
+                                                self._native_fixture.pages)
+                if item["occurrence_final"]["stage"] == "WORKSPACE_COMMITTED":
+                    private,selected = result
+                    run = self._guarded_run_identity(self._native_key,item)
+                    projected = dict(self._occurrence_candidate_record(r,run) for r in selected)
+                    original = {"private":private,"candidates":projected,"status":item["status"],
+                                "durations":item["engine_durations_ms"]}
+                    if len(projected)!=len(selected) or canonical_sha256(original)!=pin:
+                        raise ValueError("Committed native checkpoint frame changed")
+                self._require_case_item(item)
+                return result
+            except DurableHold:
+                raise ValueError("Native checkpoint unavailable") from None
         binding = bundle["binding"]
         if self._case_gate is not None:
             if ("private_case" not in binding
@@ -1515,6 +1610,8 @@ class Workspace:
         return view
 
     def _guarded_run_identity(self, key, item):
+        if self._native_fixture is not None:
+            return canonical_sha256([key,item["native_binding"]])
         fields = [key, item.get("guarded_activation_lineage")]
         if self._case_gate is not None:
             fields.append(self._case_digest)
@@ -1527,6 +1624,178 @@ class Workspace:
         record.update(candidate_id=cid,fact_validation_status="not_verified")
         return cid,{"candidate_id":cid,"version":1,"status":"provisional","eligible":True,
                     "evidence":record,"display":{}}
+
+    def stage_native_fixture(self, capture):
+        """Commit one synthetic native job into the existing schema2 ledger.
+
+        No automatic discovery, real provider, approval or runtime admission.
+        A complete fake parser capture may stage only provisional/incomplete
+        results; the exact existing checkpoint pins the final frame.
+        """
+        from knowledge_engine.benchmark_occurrence_capture import BenchmarkOccurrenceCapture
+        from knowledge_engine.durable_extraction import DurableHold
+        from knowledge_engine.occurrence_compatibility import build_native_fixture_bundle, project_native_fixture
+        native = self._native_fixture
+        if native is None or type(capture) is not BenchmarkOccurrenceCapture:
+            return "withheld"
+        key = self._native_key
+        try:
+            native.current("inspect")
+            with self._transaction() as state:
+                if state["revisions"]:
+                    return "withheld"
+            rows = json.loads(capture.artifact())
+            cp = native.checkpoint
+            # Both exact ordered stock outputs must already be committed;
+            # eligibility/report consolidation cannot replace the raw rows.
+            if (cp.require_stage("ORDERED_A_COMMITTED") != canonical_sha256([r for r in rows if r["pass"]=="A"])
+                    or cp.require_stage("B_OUTPUTS") != canonical_sha256([r for r in rows if r["pass"]=="B"])):
+                return "withheld"
+            groups = [dict(g,raw=g["raw"].decode("utf-8")) for g in cp.raw_groups()]
+            a_groups = [{"group":g["group"],"page":g["page"],"sha256":g["sha256"]}
+                        for g in groups if g["stage"]=="A"]
+            if cp.require_stage("PARSED_GROUPED") != canonical_sha256(a_groups):
+                return "withheld"
+            bundle = build_native_fixture_bundle(native.binding,groups,rows,native.pages)
+            private, selected = project_native_fixture(bundle,rows,native.binding,native.pages)
+            binding = native.binding
+            p = binding["job_binding"]["publication"]
+            observed = self._clock()
+            item = {"native_binding":binding,"document_id":p["documentId"],
+                    "source_sha256":p["sourceSha256"],"snapshot_sha256":p["snapshotSha256"],
+                    "status":"running","candidates":{},"discovered_at":observed,
+                    "started_at":observed,"completed_at":None,"engine_durations_ms":None}
+            run = self._guarded_run_identity(key,item)
+            projected = dict(self._occurrence_candidate_record(r,run) for r in selected)
+            if len(projected)!=len(selected):
+                return "withheld"
+            data = {"private":private,"candidates":projected,"status":"incomplete","durations":{}}
+            cp.stage("NATIVE_FINAL_PREPARED",data)
+            if cp.require_stage("NATIVE_FINAL_PREPARED") != canonical_sha256(data):
+                return "withheld"
+            item["occurrence_final"] = {"stage":"FINAL_PREPARED","sha256":canonical_sha256(data),"data":data}
+            with self._transaction() as state:
+                if state["revisions"]:
+                    return "withheld"
+                native.current("commit")
+                state["revisions"][key] = item
+                _save(self._state,state)
+            return self._commit_occurrence_final(key,item)
+        except (WorkspaceError,DurableHold,ValueError,EvidenceError,OSError,TypeError,KeyError):
+            return "withheld"
+
+    def resume_native_fixture(self):
+        """Resume only an exact sealed Workspace final, never replay a parser."""
+        from knowledge_engine.durable_extraction import DurableHold
+        if self._native_fixture is None:
+            return "withheld"
+        key = self._native_key
+        try:
+            self._native_fixture.current("recovery")
+            with self._transaction() as state:
+                expected = state["revisions"].get(key)
+                if expected is None:
+                    return "withheld"
+                final = expected.get("occurrence_final",{})
+            if final.get("stage") == "FINAL_PREPARED":
+                return self._commit_occurrence_final(key,expected)
+            if final.get("stage") == "WORKSPACE_COMMITTED" and final.get("ack_pending") is True:
+                return self._ack_occurrence_final(key,expected)
+            # Already acknowledged is not another commit/ACK.
+            return "withheld"
+        except (WorkspaceError,DurableHold,ValueError,OSError):
+            return "withheld"
+
+    def _native_fixture_reviewer(self, subject):
+        """Synthetic OWNER identity only; does not authorize real review."""
+        from knowledge_engine.canonical_case_read import canonical_subject_sha256
+        native = self._native_fixture
+        if (native is None or type(subject) is not Principal or subject.role != ADMINISTRATOR
+                or not _safe_string(subject.subject,256)
+                or canonical_subject_sha256(self._reviewer_issuer,subject.subject)
+                   != native.binding["job_binding"]["subjectSha256"]):
+            raise WorkspaceError(403,"Native fixture reviewer withheld")
+        native.current("inspect")
+
+    def _native_review_projection(self, state, item):
+        """Reconstruct immutable original review rows and exact audit sequence."""
+        final = item.get("occurrence_final",{}) if item is not None else {}
+        if final.get("stage") != "WORKSPACE_COMMITTED" or final.get("ack_pending") is not False:
+            raise WorkspaceError(409,"Native provisional frame is withheld")
+        bundle = final["private"]["bundle"]
+        private, selected = self._validated_occurrence(bundle,[r["engine"] for r in bundle["rows"]],item)
+        run = self._guarded_run_identity(self._native_key,item)
+        projected = dict(self._occurrence_candidate_record(r,run) for r in selected)
+        if (len(projected)!=len(selected) or private != final["private"]
+                or canonical_sha256(projected) != final["candidate_sha256"]):
+            raise WorkspaceError(409,"Native provisional frame changed")
+        from knowledge_engine.canonical_case_read import canonical_subject_sha256
+        expected_subject = self._native_fixture.binding["job_binding"]["subjectSha256"]
+        for index,event in enumerate(state["audit"],1):
+            if (type(event) is not dict or set(event) != {"sequence","at","subject","action","revision","target",
+                    "reason","reviewer_issuer","reviewer_role"}
+                    or type(event["sequence"]) is not int or event["sequence"] != index
+                    or type(event["at"]) not in (int,float) or not math.isfinite(event["at"])
+                    or event["revision"] != self._native_key or event["action"] not in ("edit","reject")
+                    or event["reviewer_issuer"] != self._reviewer_issuer or event["reviewer_role"] != ADMINISTRATOR
+                    or not _safe_string(event["subject"],256) or not _safe_string(event["reason"],1000)
+                    or canonical_subject_sha256(self._reviewer_issuer,event["subject"]) != expected_subject):
+                raise WorkspaceError(409,"Native fixture audit changed")
+            target = event["target"]
+            if type(target) is not dict or set(target) != {"candidate","version","target","display"} or target["target"] is not None:
+                raise WorkspaceError(409,"Native fixture audit changed")
+            candidate = projected.get(target["candidate"])
+            if (candidate is None or candidate["status"] != "provisional"
+                    or type(target["version"]) is not int or target["version"] != candidate["version"]+1
+                    or target["version"] > _MAX_CANDIDATE_VERSION):
+                raise WorkspaceError(409,"Native fixture audit changed")
+            self._apply_review_edit_or_reject(candidate,event["action"],target["display"])
+            candidate["version"] += 1
+            if candidate["display"] != target["display"]:
+                raise WorkspaceError(409,"Native fixture audit changed")
+        if projected != item["candidates"]:
+            raise WorkspaceError(409,"Native fixture review state changed")
+        return projected
+
+    def native_fixture_candidates(self, subject):
+        """Private fixture-only current provisional/rejected review rows."""
+        from knowledge_engine.durable_extraction import DurableHold
+        try:
+            self._native_fixture_reviewer(subject)
+            with self._transaction() as state:
+                item = state["revisions"].get(self._native_key)
+                projected = self._native_review_projection(state,item)
+                self._native_fixture_reviewer(subject)
+                return list(projected.values())
+        except (DurableHold,EvidenceError,OSError,ValueError,TypeError,KeyError):
+            raise WorkspaceError(409,"Native fixture review withheld") from None
+
+    def review_native_fixture(self, subject, candidate_id, action, version, reason, *, edits=None):
+        """Existing versioned edit/reject and audit, never real approval/release."""
+        from knowledge_engine.durable_extraction import DurableHold
+        if action not in ("edit","reject"):
+            raise WorkspaceError(409,"Native approval is not qualified")
+        if not _safe_string(reason,1000) or type(version) is not int or not 1 <= version < _MAX_CANDIDATE_VERSION:
+            raise WorkspaceError(422,"Invalid fixture review")
+        try:
+            self._native_fixture_reviewer(subject)
+            with self._transaction() as state:
+                item = state["revisions"].get(self._native_key)
+                projected = self._native_review_projection(state,item)
+                candidate = projected.get(candidate_id)
+                if candidate is None or candidate["version"] != version or candidate["status"] != "provisional":
+                    raise WorkspaceError(409,"Native fixture candidate changed")
+                self._apply_review_edit_or_reject(candidate,action,edits)
+                candidate["version"] += 1
+                self._native_fixture.current("commit")
+                item["candidates"] = projected
+                self._record(state, subject.subject,action,self._native_key,
+                    {"candidate":candidate_id,"version":candidate["version"],"target":None,"display":candidate["display"]},reason)
+                _save(self._state,state)
+                self._native_fixture.current("release")
+                return candidate
+        except (DurableHold,EvidenceError,OSError,ValueError,TypeError,KeyError):
+            raise WorkspaceError(409,"Native fixture review withheld") from None
 
     def _commit_occurrence_final(self, key, expected):
         if not self._resolution_pending_matches(expected):
@@ -1544,6 +1813,7 @@ class Workspace:
             run_identity = self._guarded_run_identity(key, expected)
             projected = dict(self._occurrence_candidate_record(raw,run_identity) for raw in selected)
             if (private != data["private"] or projected != data["candidates"]
+                    or (self._native_fixture is not None and len(projected) != len(selected))
                     or (expected.get("evidence_resolution_expected") == 2
                         and canonical_sha256(private) != canonical_sha256(data["private"]))):
                 return "withheld"
@@ -1553,9 +1823,15 @@ class Workspace:
         with self._transaction() as state:
             if state["revisions"].get(key) != expected:
                 return "withheld"
-            if self._case_gate is not None:
+            if self._case_gate is not None or self._native_fixture is not None:
                 try:
                     self._require_case_item(expected)
+                    if self._native_fixture is not None:
+                        from knowledge_engine.durable_extraction import DurableHold
+                        try:
+                            self._native_fixture.current("commit")
+                        except DurableHold:
+                            raise WorkspaceError(409,"Native Workspace scope withheld") from None
                 except WorkspaceError:
                     return "withheld"
             current = state["revisions"][key]
@@ -1588,6 +1864,7 @@ class Workspace:
                         or block.get("evidence_resolution_sha256") != canonical_sha256(metadata)):
                     return "withheld"
             if (private != block["private"] or candidates != expected["candidates"]
+                    or (self._native_fixture is not None and len(candidates) != len(selected))
                     or (expected.get("evidence_resolution_expected") == 2
                         and canonical_sha256(private) != canonical_sha256(block["private"]))):
                 return "withheld"
@@ -1597,13 +1874,25 @@ class Workspace:
         with self._transaction() as state:
             if state["revisions"].get(key) != expected:
                 return "withheld"
-            if self._case_gate is not None:
+            if self._case_gate is not None or self._native_fixture is not None:
                 try:
                     self._require_case_item(expected)
+                    if self._native_fixture is not None:
+                        from knowledge_engine.durable_extraction import DurableHold
+                        try:
+                            self._native_fixture.current("commit")
+                        except DurableHold:
+                            raise WorkspaceError(409,"Native Workspace scope withheld") from None
                 except WorkspaceError:
                     return "withheld"
             state["revisions"][key]["occurrence_final"]["ack_pending"] = False
             _save(self._state,state)
+        if self._native_fixture is not None:
+            from knowledge_engine.durable_extraction import DurableHold
+            try:
+                self._native_fixture.current("release")
+            except (DurableHold,ValueError,OSError):
+                return "withheld"
         return expected["status"]
 
     def _poll(self):

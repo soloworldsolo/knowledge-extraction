@@ -867,3 +867,210 @@ class CanonicalMachineJwtTests(TestCase):
                     self.assertEqual(len(calls),3)
                 finally:
                     server.shutdown();thread.join(2);self.assertFalse(thread.is_alive())
+
+
+class NativeWorkspaceLedgerTests(TestCase):
+    """Real checkpoint/state CAS and stock parser path with fictional transport only."""
+
+    def open_fixture(self, root, *, mutate=None, attempt=None):
+        from contextlib import contextmanager
+        from knowledge_engine.canonical_dispatch import CanonicalDispatchFixture,DISPATCH_SCHEMA
+        from knowledge_engine.durable_extraction import DurableExtraction
+        from knowledge_engine.occurrence_compatibility import NativeWorkspaceFixture
+        from knowledge_engine.collaborative import Workspace
+        before,after,args=CanonicalJobPacketTests().setup_wire()
+        packet,pub=fixture(("தமிழ் evidence","தமிழ் தமிழ்"))
+        for value in (before,after):
+            value["binding"]["publication"]=deepcopy(pub)
+        args["expected_binding"]["publication"]=deepcopy(pub)
+        before["packet"]=packet
+        if attempt is not None:
+            before["attemptId"]=after["attemptId"]=args["attempt_id"]=attempt
+        dispatch=dict(schema=DISPATCH_SCHEMA,binding=args["expected_binding"],attemptId=args["attempt_id"],
+                      leaseExpiresAt=args["lease_expires_at"])
+        def fake(operation,body,headers):
+            value=deepcopy(before if operation=="packet" else after)
+            value["nonce"]=json.loads(body)["nonce"]
+            if mutate is not None:mutate(value)
+            return CanonicalJobPacketTests.wire(value)
+        @contextmanager
+        def context():
+            with CanonicalDispatchFixture(dispatch=CanonicalJobPacketTests.wire(dispatch),
+                expected_binding=args["expected_binding"],attempt_id=args["attempt_id"],
+                lease_expires_at=args["lease_expires_at"],bearer="fixture.payload.signature",
+                capability="7"*64,transport=fake,clock=lambda:args["now"]) as session:
+                capture,pages=session.prepare()
+                binding={**session.checkpoint_binding(),"model":"fixture-only",
+                         "model_manifest_sha256":"3"*64,"parser_sha256":"4"*64}
+                with DurableExtraction(root/"checkpoint",binding,session.reconcile_checkpoint) as cp:
+                    native=NativeWorkspaceFixture(session,cp,pages)
+                    workspace=Workspace(root,None,None,native_fixture=native)
+                    yield workspace,cp,capture,pages
+        return context()
+
+    def stock_fixture(self, root, cp, capture, pages):
+        from knowledge_engine import pipeline
+        from hashlib import sha256
+        from types import SimpleNamespace
+        from unittest.mock import patch
+        import sys
+        outputs=root/"stock";outputs.mkdir(mode=0o700)
+        cp.stage("EVIDENCE_BOUND",{"page_sha256s":[p["text_sha256"] for p in pages]})
+        calls=[]
+        def fake_extract(lx,scope,**kwargs):
+            stage,page=scope
+            label="statement" if stage=="A" else "speaks_at"
+            attrs={"subject":"synthetic","predicate":"states","object":"fixture",
+                   "attribution":"court","evidence_class":"explicit_statement"}
+            number=2 if page==2 else 1
+            objects=[{label:"தமிழ்",label+"_attributes":attrs} for i in range(number)]
+            raw=json.dumps({"model":"fixture-only","done":True,
+                            "response":json.dumps({"extractions":objects},ensure_ascii=False)},
+                           ensure_ascii=False).encode()
+            cp._groups.append({"group":len(cp._groups)+1,"stage":stage,"page":page,
+                               "sha256":sha256(raw).hexdigest(),"raw":raw})
+            calls.append(tuple(scope))
+            return SimpleNamespace(extractions=[SimpleNamespace(extraction_text="தமிழ்",
+                extraction_class=label,attributes=attrs,char_interval=None) for _ in range(number)])
+        with patch.dict(sys.modules,{"langextract":SimpleNamespace()}),patch.object(pipeline,"synthetic_examples",list), \
+             patch.object(cp,"extract",side_effect=fake_extract):
+            a=pipeline.run_pass_a(pages,outputs,"fixture-only",model_url="http://127.0.0.1:9",
+                                  checkpoint=cp,benchmark_capture=capture)
+            b=pipeline.run_pass_b(pages,a,outputs,"fixture-only",model_url="http://127.0.0.1:9",
+                                  checkpoint=cp,benchmark_capture=capture)
+        self.assertEqual(calls,[("A",1),("A",2),("B",1)])
+        self.assertEqual(json.loads(capture.artifact()),a+b)
+        return a+b
+
+    def test_native_same_ledger_final_commit_ack_and_review_resume(self):
+        from pathlib import Path
+        from tempfile import TemporaryDirectory
+        from unittest.mock import patch
+        from knowledge_engine.collaborative import Workspace,WorkspaceError,Principal
+        who=Principal("பயனர்","ADMINISTRATOR")
+        with TemporaryDirectory() as scratch:
+            root=Path(scratch).resolve()
+            with self.open_fixture(root) as (w,cp,capture,pages):
+                rows=self.stock_fixture(root,cp,capture,pages)
+                self.assertEqual(rows[1]["candidate_id"],rows[2]["candidate_id"])
+                with patch.object(w,"_commit_occurrence_final",return_value="withheld"):
+                    self.assertEqual(w.stage_native_fixture(capture),"withheld")
+                original=json.loads((root/"workspace.json").read_bytes())
+                key=next(iter(original["revisions"]))
+                item=original["revisions"][key]
+                self.assertEqual(key,w._native_key)
+                self.assertTrue(key.startswith("native-v2:"))
+                self.assertNotIn("revision_id",item)
+                self.assertEqual(item["occurrence_final"]["stage"],"FINAL_PREPARED")
+                self.assertEqual(item["candidates"],{})
+                self.assertEqual(cp.require_stage("NATIVE_FINAL_PREPARED"),item["occurrence_final"]["sha256"])
+                with self.assertRaises(WorkspaceError):w.native_fixture_candidates(who)
+            with self.open_fixture(root) as (w,cp,capture,pages):
+                # Fresh fixture process scope; no synthetic parser replay.
+                with patch.object(w,"_ack_occurrence_final",return_value="withheld"):
+                    self.assertEqual(w.resume_native_fixture(),"withheld")
+                item=json.loads((root/"workspace.json").read_bytes())["revisions"][key]
+                self.assertEqual(item["occurrence_final"]["stage"],"WORKSPACE_COMMITTED")
+                self.assertTrue(item["occurrence_final"]["ack_pending"])
+                with self.assertRaises(WorkspaceError):w.native_fixture_candidates(who)
+            with self.open_fixture(root) as (w,cp,capture,pages):
+                self.assertEqual(w.resume_native_fixture(),"incomplete")
+                body=json.loads((root/"workspace.json").read_bytes());item=body["revisions"][key]
+                private=item["occurrence_final"]["private"]
+                self.assertEqual([r["engine"] for r in private["bundle"]["rows"]],rows)
+                self.assertEqual([r["stock_id"] for r in private["bundle"]["rows"]],[r["candidate_id"] for r in rows])
+                self.assertEqual(len(private["bundle"]["raw_provider_groups"]),3)
+                self.assertEqual(len(private["quarantined_occurrence_ids"]),2)
+                self.assertEqual(len(private["provisional_occurrence_ids"]),2)
+                self.assertEqual([r["revision"] for r in private["bundle"]["rows"]],
+                                 [pages[0]["revision_id"],pages[1]["revision_id"],pages[1]["revision_id"],pages[0]["revision_id"]])
+                self.assertEqual(private["bundle"]["rows"][0]["utf8"][:2],[0,len("தமிழ்".encode())])
+                self.assertIsNone(private["bundle"]["rows"][1]["utf8"])
+                self.assertEqual(w.poll_once(),"withheld")
+                from knowledge_engine.collaborative_http import create_server
+                with self.assertRaises(ValueError):create_server(("127.0.0.1",0),w,None)
+                with self.assertRaises(WorkspaceError):w.revisions(who)
+                entries=w.native_fixture_candidates(who)
+                self.assertEqual(len(entries),2)
+                first,second=[c["candidate_id"] for c in entries]
+                for c in entries:
+                    self.assertEqual(c["evidence"]["revision_id"],pages[0]["revision_id"])
+                    self.assertEqual(c["evidence"]["fact_validation_status"],"not_verified")
+                with self.assertRaises(WorkspaceError):w.review_native_fixture(who,first,"approve",1,"not permitted")
+                with self.assertRaises(WorkspaceError):w.native_fixture_candidates(Principal("other","ADMINISTRATOR"))
+                edited=w.review_native_fixture(who,first,"edit",1,"fixture display",edits={"display_title":"Synthetic title"})
+                self.assertEqual((edited["version"],edited["status"]),(2,"provisional"))
+                with self.assertRaises(WorkspaceError):w.review_native_fixture(who,first,"reject",1,"stale")
+                rejected=w.review_native_fixture(who,second,"reject",1,"fixture reject")
+                self.assertEqual((rejected["version"],rejected["status"]),(2,"rejected"))
+                saved=(root/"workspace.json").read_bytes()
+                self.assertNotIn(b"fixture.payload.signature",saved)
+                self.assertNotIn(b"7"*64,saved)
+            with self.open_fixture(root) as (w,_,_,_):
+                self.assertEqual((root/"workspace.json").read_bytes(),saved)
+                self.assertEqual(w.resume_native_fixture(),"withheld")
+                recovered={c["candidate_id"]:c for c in w.native_fixture_candidates(who)}
+                self.assertEqual(recovered[first],edited);self.assertEqual(recovered[second],rejected)
+                audit=json.loads(saved)["audit"]
+                self.assertEqual([e["action"] for e in audit],["edit","reject"])
+                self.assertTrue(all(e["revision"]==key for e in audit))
+            with self.assertRaises(WorkspaceError):Workspace(root,None,None)
+            from knowledge_engine.durable_extraction import DurableHold
+            with self.assertRaises(DurableHold):
+                with self.open_fixture(root,attempt="11111111-1111-4111-8111-111111111119"):
+                    self.fail("foreign attempt reopened checkpoint")
+            self.assertEqual((root/"workspace.json").read_bytes(),saved)
+            from knowledge_engine.collaborative import _save
+            stripped=json.loads(saved);stripped.pop("native_scope_sha256")
+            _save(root/"workspace.json",stripped)
+            with self.assertRaises(WorkspaceError):Workspace(root,None,None)
+            (root/"workspace.json").write_bytes(saved)
+
+            # A coherently rehashed raw group in the committed Workspace still
+            # cannot change the independently sealed original checkpoint.
+            from knowledge_engine.collaborative import _save
+            changed=json.loads(saved)
+            group=changed["revisions"][key]["occurrence_final"]["private"]["bundle"]["raw_provider_groups"][0]
+            payload=json.loads(group["raw"]);payload["extra"]="tampered"
+            group["raw"]=json.dumps(payload,ensure_ascii=False)
+            group["sha256"]=sha256(group["raw"].encode()).hexdigest()
+            _save(root/"workspace.json",changed)
+            with self.open_fixture(root) as (w,_,_,_):
+                with self.assertRaises(WorkspaceError):w.native_fixture_candidates(who)
+
+    def test_native_tampered_projection_and_revocation_withheld_without_replay(self):
+        from pathlib import Path
+        from tempfile import TemporaryDirectory
+        from unittest.mock import patch
+        from knowledge_engine.collaborative import _save,canonical_sha256
+        from knowledge_engine.occurrence_compatibility import project_native_fixture
+        with TemporaryDirectory() as scratch:
+            root=Path(scratch).resolve()
+            with self.open_fixture(root) as (w,cp,capture,pages):
+                self.stock_fixture(root,cp,capture,pages)
+                with patch.object(w,"_commit_occurrence_final",return_value="withheld"):
+                    self.assertEqual(w.stage_native_fixture(capture),"withheld")
+                pristine=(root/"workspace.json").read_bytes()
+                body=json.loads(pristine);key=w._native_key
+                bundle=body["revisions"][key]["occurrence_final"]["data"]["private"]["bundle"]
+                bad=deepcopy(bundle);bad["rows"][0]["revision"]=pages[1]["revision_id"]
+                with self.assertRaises(ValueError):
+                    project_native_fixture(bad,[r["engine"] for r in bundle["rows"]],bundle["binding"],pages)
+                frame=body["revisions"][key]["occurrence_final"]
+                next(iter(frame["data"]["candidates"].values()))["evidence"]["attribution"]="changed"
+                frame["sha256"]=canonical_sha256(frame["data"])
+                _save(root/"workspace.json",body)
+            with self.open_fixture(root) as (w,_,_,_):
+                self.assertEqual(w.resume_native_fixture(),"withheld")
+                self.assertEqual(json.loads((root/"workspace.json").read_bytes())["revisions"][key]["candidates"],{})
+            # Restore exact prior *synthetic* bytes for independent revocation control.
+            (root/"workspace.json").write_bytes(pristine)
+            denied=False
+            def mutate(value):
+                if denied:value["binding"]["enrollmentRevision"]+=1
+            with self.open_fixture(root,mutate=mutate) as (w,_,_,_):
+                denied=True
+                self.assertEqual(w.resume_native_fixture(),"withheld")
+                self.assertEqual((root/"workspace.json").read_bytes(),pristine)
+            with self.open_fixture(root) as (w,_,_,_):
+                self.assertEqual(w.resume_native_fixture(),"incomplete")

@@ -66,6 +66,8 @@ def _receipt_version(query):
 def create_server(address, workspace, verify_token, *, poll_interval=None, review_catalogue=False,
                   approved_receipts=False, lifecycle_key=None, read_only=False):
     """Bind loopback; poll_interval=None leaves scheduling to explicit poll_once."""
+    if isinstance(workspace, Workspace) and workspace._native_fixture is not None:
+        raise ValueError("Native fixture cannot be exposed by HTTP")
     if address[0] != "127.0.0.1":
         raise ValueError("Bind collaborative API only to 127.0.0.1")
     if type(read_only) is not bool or (read_only and (workspace is not None or verify_token is not None or poll_interval is not None
