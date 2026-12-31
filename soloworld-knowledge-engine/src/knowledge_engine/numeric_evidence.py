@@ -3,7 +3,7 @@ from decimal import Decimal
 import re
 import unicodedata
 
-from knowledge_engine.pipeline import exact_match
+from knowledge_engine.extraction_anchors import exact_match
 
 _FINANCIAL_CLASSES = frozenset({
     "amount", "monetary_amount", "currency_amount", "financial_amount", "money",
