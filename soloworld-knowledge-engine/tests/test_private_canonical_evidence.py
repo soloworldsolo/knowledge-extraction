@@ -507,3 +507,156 @@ class CanonicalJobPacketTests(TestCase):
             b["leaseExpiresAt"]=a["leaseExpiresAt"]=x["lease_expires_at"]=expiry
             with self.assertRaises(EvidenceError):
                 verify_job_packet(packet_response=self.wire(b),observe_response=self.wire(a),**x)
+
+
+class CanonicalDispatchFixtureTests(TestCase):
+    bearer = "fixture.payload.signature"
+    capability = "7"*64
+
+    def fixture(self, mutate=None):
+        from knowledge_engine.canonical_dispatch import CanonicalDispatchFixture, DISPATCH_SCHEMA
+        before,after,args = CanonicalJobPacketTests().setup_wire()
+        dispatch = dict(schema=DISPATCH_SCHEMA,binding=args["expected_binding"],
+                        attemptId=args["attempt_id"],leaseExpiresAt=args["lease_expires_at"])
+        observed=[]
+        def fake(operation, request_bytes, headers):
+            request=json.loads(request_bytes)
+            self.assertEqual(set(request),{"jobId","attemptId","nonce"})
+            self.assertEqual(request["jobId"],args["expected_binding"]["jobId"])
+            self.assertEqual(request["attemptId"],args["attempt_id"])
+            self.assertEqual(headers,{"Authorization":"Bearer "+self.bearer,
+                                      "X-KE-Job-Capability":self.capability})
+            self.assertNotIn(request["nonce"],[n for _,n in observed])
+            observed.append((operation,request["nonce"]))
+            response=deepcopy(before if operation=="packet" else after)
+            response["nonce"]=request["nonce"]
+            if mutate is not None:
+                mutate(operation,response,args)
+            return CanonicalJobPacketTests.wire(response)
+        kwargs=dict(dispatch=CanonicalJobPacketTests.wire(dispatch),expected_binding=args["expected_binding"],
+                    attempt_id=args["attempt_id"],lease_expires_at=args["lease_expires_at"],
+                    bearer=self.bearer,capability=self.capability,transport=fake,clock=lambda:args["now"])
+        return CanonicalDispatchFixture, kwargs, observed, args
+
+    def test_fixture_native_packet_then_fresh_existing_checkpoint_observations_no_credentials(self):
+        from pathlib import Path
+        from tempfile import TemporaryDirectory
+        import pickle
+        from knowledge_engine.canonical_dispatch import require_enrolled_dispatch
+        from knowledge_engine.canonical_job_packet import EXECUTION_UNQUALIFIED
+        from knowledge_engine.durable_extraction import DurableExtraction, DurableHold
+        revoked=False
+        def mutate(operation,response,args):
+            if revoked:
+                response["binding"]["enrollmentRevision"]+=1
+        cls,kwargs,observed,_=self.fixture(mutate)
+        with self.assertRaises(EvidenceError):
+            require_enrolled_dispatch()
+        with cls(**kwargs) as session:
+            self.assertEqual(session.execution,EXECUTION_UNQUALIFIED)
+            self.assertNotIn(self.bearer,repr(session)); self.assertNotIn(self.capability,repr(session))
+            with self.assertRaises(TypeError):
+                pickle.dumps(session)
+            sink,pages=session.prepare()
+            self.assertEqual([op for op,_ in observed],["packet","observe"])
+            self.assertEqual(pages[0]["revision_id"],"44444444-4444-4444-8444-444444444444")
+            self.assertEqual(pages[0]["text"],"தமிழ் evidence")
+            with self.assertRaises(EvidenceError):
+                session.prepare()
+            self.assertEqual(len(observed),2)
+            # Actual existing checkpoint stage protocol, no provider call.
+            with TemporaryDirectory() as root:
+                path=Path(root)/"checkpoint"
+                with DurableExtraction(path,session.checkpoint_binding(),session.reconcile_checkpoint) as cp:
+                    cp.stage("EVIDENCE_BOUND",{"page_sha256s":[pages[0]["text_sha256"]]})
+                    self.assertEqual(cp.binding_data["job_binding"],kwargs["expected_binding"])
+                    files={p.name:p.read_bytes() for p in path.iterdir()}
+                    self.assertGreater(len(files),1)
+                    for raw in files.values():
+                        self.assertNotIn(self.bearer.encode(),raw)
+                        self.assertNotIn(self.capability.encode(),raw)
+                    self.assertTrue(all(op=="observe" for op,_ in observed[2:]))
+                    revoked=True
+                    with self.assertRaises(DurableHold) as exc:
+                        cp.stage("INPUT_BOUND",{"synthetic":"withheld"})
+                    self.assertIsNone(exc.exception.__context__)
+                    self.assertIsNone(exc.exception.__cause__)
+                    self.assertEqual(files,{p.name:p.read_bytes() for p in path.iterdir()})
+                    count=len(observed)
+                    with self.assertRaises(DurableHold):
+                        session.reconcile_checkpoint("commit")
+                    self.assertEqual(len(observed),count)
+            self.assertIsNone(session._capability); self.assertIsNone(session._bearer)
+        with self.assertRaises(EvidenceError):
+            session.prepare()
+
+    def test_dispatch_wrong_expected_scope_expiry_or_header_denied_before_transport(self):
+        cls,base,observed,args=self.fixture()
+        value=json.loads(base["dispatch"])
+        for name,changes in (
+            ("wrong attempt",{"dispatch":CanonicalJobPacketTests.wire({**value,"attemptId":value["binding"]["jobId"]})}),
+            ("wrong binding",{"dispatch":CanonicalJobPacketTests.wire({**value,"binding":{**value["binding"],"actorId":value["attemptId"]}})}),
+            ("caller authorization",{"dispatch":CanonicalJobPacketTests.wire({**value,"authorized":True})}),
+            ("legacy",{"dispatch":CanonicalJobPacketTests.wire({**value,"schema":"KE_PRIVATE_CANONICAL_READ_V2"})}),
+            ("wrong expiry",{"lease_expires_at":"2030-01-01T00:00:31.000001Z"}),
+            ("no transport",{"transport":None}),("bad bearer",{"bearer":"Bearer x"}),
+            ("bad capability",{"capability":"7"*63}),("missing capability",{"capability":None}),
+        ):
+            with self.subTest(name=name),self.assertRaises(EvidenceError):
+                cls(**{**base,**changes})
+        self.assertEqual(observed,[])
+
+    def test_stale_or_replayed_observation_and_secret_exception_fail_closed_no_retry(self):
+        from datetime import datetime, timezone
+        from unittest.mock import patch
+        for name,mutate in (
+            ("wrong packet",lambda op,r,a:r["packet"].update(sourceSha256="9"*64) if op=="packet" else None),
+            ("wrong observe",lambda op,r,a:r.update(nonce="0"*64) if op=="observe" else None),
+            ("expired after call",lambda op,r,a:a.update(now=datetime(2030,1,1,0,0,31,tzinfo=timezone.utc))),
+            ("secret transport exception",lambda op,r,a:(_ for _ in ()).throw(RuntimeError(self.capability))),
+        ):
+            cls,kwargs,observed,_=self.fixture(mutate)
+            with self.subTest(name=name),cls(**kwargs) as session:
+                with self.assertRaisesRegex(EvidenceError,"Canonical dispatch withheld") as exc:
+                    session.prepare()
+                self.assertNotIn(self.capability,str(exc.exception))
+                self.assertIsNone(exc.exception.__context__)
+                self.assertIsNone(exc.exception.__cause__)
+                self.assertIsNone(session._capability);self.assertIsNone(session._bearer)
+                count=len(observed)
+                self.assertLessEqual(count,2)
+                with self.assertRaises(EvidenceError):
+                    session.prepare()
+                self.assertEqual(len(observed),count)
+        cls,kwargs,observed,_=self.fixture()
+        with cls(**kwargs) as session,patch("knowledge_engine.canonical_dispatch.secrets.token_hex",return_value="1"*64):
+            with self.assertRaises(EvidenceError):
+                session.prepare()
+        self.assertEqual([op for op,_ in observed],["packet"])
+
+
+    def test_transport_and_clock_exception_chain_cannot_carry_secret(self):
+        from knowledge_engine.durable_extraction import DurableHold
+        cls,kwargs,observed,_=self.fixture()
+        def secret_failure():
+            raise RuntimeError(self.bearer + self.capability)
+        with self.assertRaises(EvidenceError) as exc:
+            cls(**{**kwargs,"clock":secret_failure})
+        self.assertIsNone(exc.exception.__context__)
+        self.assertIsNone(exc.exception.__cause__)
+        self.assertEqual(observed,[])
+        fail=False
+        def mutate(operation,response,args):
+            if fail:
+                secret_failure()
+        cls,kwargs,observed,_=self.fixture(mutate)
+        with cls(**kwargs) as session:
+            session.prepare()
+            fail=True
+            with self.assertRaises(DurableHold) as exc:
+                session.reconcile_checkpoint("commit")
+            self.assertIsNone(exc.exception.__context__)
+            self.assertIsNone(exc.exception.__cause__)
+            self.assertNotIn(self.capability,str(exc.exception))
+            self.assertIsNone(session._capability)
+        self.assertEqual([operation for operation,_ in observed],["packet","observe","observe"])

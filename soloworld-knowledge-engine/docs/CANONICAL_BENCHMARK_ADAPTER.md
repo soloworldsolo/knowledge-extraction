@@ -159,3 +159,39 @@ legacy revision hash and must not accept this packet by fabricated digest.
 The future durable handoff must support native page UUID scope and current
 authority directly in the existing checkpoint/review lifecycle. Existing
 read compatibility, stock A/B behavior and benchmark semantics are unchanged.
+
+
+## Dispatch and transient capability characterization (#240)
+
+The agreed separate dispatch metadata has exactly four keys: schema
+`KE_PRIVATE_CANONICAL_DISPATCH_V2`, the existing V2 job binding, attemptId,
+and leaseExpiresAt. The source-only `CanonicalDispatchFixture` checks this
+against independently expected committed metadata; it accepts only an
+explicit injected fictional transport and never opens an HTTP connection.
+The future packet/observe request body has exact jobId, attemptId and a
+separate fresh nonce for every operation. Its future protected transport must
+authenticate the dedicated signed machine bearer and the exact scoped
+capability header; a syntactically plausible bearer is not authentication,
+and matching bytes are not a job grant.
+
+The synthetic fixture keeps the bearer and lowercase-hex capability in
+transient memory only, exposes no serialization, sanitizes external transport/clock errors outside the exception handlers
+(without retaining their original exception chain), and drops its references on close (Python does not guarantee memory
+erasure). No raw header, bearer or capability enters the checkpoint binding,
+file receipt, exception message or log. No packet replay or retry is
+performed: packet preparation occurs once, fresh metadata observation
+must match the independently expected binding/attempt/expiry, and any
+failed preparation or subsequent checkpoint observation closes the fixture.
+The existing DurableExtraction checkpoint reconcile phases use only fresh
+metadata observations; its actual stage file/commit/deny behavior is tested
+with fictional values and no provider invocation. These fixture-only binding
+and callback are not an enrolled runtime checkpoint, and intentionally do
+not supply active model/config pins.
+
+`require_enrolled_dispatch()` explicitly refuses real execution. There is
+still no reviewed actual BFF protected machine endpoint or issuer/connector
+enrollment. The future current independently committed claim readback,
+dedicated signed machine identity, capability custody, exact native job
+checkpoint and review persistence must be established separately before
+any real model/provider stage. No human JWT reuse, shared fallback, legacy
+digest or active Workspace registration is introduced.
