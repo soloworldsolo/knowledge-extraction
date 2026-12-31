@@ -109,3 +109,65 @@ class TestBenchmark(unittest.TestCase):
             p.write_bytes(b"1234")
             with self.assertRaisesRegex(ValueError,"input size"):
                 bounded_read(p,3)
+
+
+    def test_roster_aliases_roles_citations_and_raw_denominator(self):
+        # Fictional sample, no real people or judgments.
+        pages = ["தமிழ் Zora, FIR 7, Judge N".encode(), b"Z. Example, Case 2"]
+        revisions = {str(i): dict(id=str(UUID(int=100+i)), text_sha256=sha(p))
+                     for i,p in enumerate(pages, 1)}
+        def fact(key, identity, category, n, quote, claim, actor, aliases=()):
+            text=pages[n-1].decode()
+            start=text.index(quote)
+            return (dict(id=key,physical_page=n,page_text_sha256=sha(pages[n-1]),
+                         expected_claim=claim,attribution=actor,evidence=[
+                             dict(start=start,end=start+len(quote),quote=quote,
+                                  quote_sha256=sha(quote.encode()))]),
+                    dict(gold_id=key,roster_id=identity,category=category,aliases=list(aliases)))
+        specifications=[
+            fact("a","p1","advocate",1,"Zora","Advocate Zora","advocate",["Zora"]),
+            fact("a2","p1","advocate",2,"Z. Example","Advocate Z. Example","advocate",["Z. Example"]),
+            fact("f","fir1","fir",1,"FIR 7","FIR 7","record"),
+            fact("j","j1","judge",1,"Judge N","Judge N","judge",["N"]),
+            fact("c","c1","case",2,"Case 2","Case 2","record"),
+            fact("amb1","x1","other",1,"Zora","Person X","other",["Zora"]),
+            fact("amb2","x2","other",1,"Zora","Person Y","other",["Zora"]),
+        ]
+        gold=verify_gold(dict(source=dict(physical_pages=2),facts=[g for g,_ in specifications]),pages)
+        roster=[r for _,r in specifications]
+        def claim(key,line,actor,ordinal,**changes):
+            n,_,_,anchors=gold[key]
+            start,end,digest=next(iter(anchors))
+            row=dict(id=str(UUID(int=ordinal)),page=n,revision_id=revisions[str(n)]["id"],
+                     claim=line,attribution=actor,
+                     evidence=[dict(start_utf8=start,end_utf8=end,quote_sha256=digest)])
+            return {**row,**changes}
+        FIR=claim("f","FIR 7","record",3)
+        rows=[claim("a","Zora","advocate",1),claim("a2","Z. Example","advocate",2),
+              FIR,claim("j","N","judge",4),claim("c","Case 2","record",5),
+              claim("amb1","Zora","other",6),
+              claim("a","Zora","witness",7),
+              claim("a","Zora","advocate",8,evidence=[]),  # raw ambiguous/quarantined
+              claim("a","Zora","advocate",9,revision_id=revisions["2"]["id"]),
+              claim("a","Zora","advocate",10,
+                    evidence=[dict(start_utf8=1,end_utf8=4,quote_sha256=sha(pages[0][1:4]))])]
+        result=dict(document_sha256="fixture",arm="combined",claims=rows,abstentions=[],
+                    measurements=dict(wall_seconds=1,peak_rss_bytes=100))
+        baseline=score(gold,pages,result,"fixture",revisions)
+        extra=score(gold,pages,result,"fixture",revisions,roster=roster)
+        rpt=extra.pop("roster")
+        self.assertEqual(extra,baseline)
+        self.assertEqual(baseline["strict"]["matches"],2)
+        self.assertEqual((rpt["raw_predictions"],rpt["reference_identities"],rpt["covered_identities"],
+                          rpt["fully_witnessed_identities"],rpt["duplicate_identity"],
+                          rpt["invalid_or_quarantined"],rpt["ambiguous_identity"],rpt["unmatched"]),
+                         (10,6,4,4,1,3,1,1))
+        self.assertEqual(rpt["raw_prediction_precision"],0.4)
+        self.assertEqual(rpt["categories"]["advocate"]["covered_identities"],1)
+        self.assertEqual(rpt["categories"]["other"]["coverage"],0)
+        for bad in (roster[:-1], [*roster,roster[0]], [{**roster[0],"aliases":["A","A"]},*roster[1:]],
+                    [roster[0],{**roster[1],"category":"judge"},*roster[2:]]):
+            with self.assertRaises(ValueError):
+                score(gold,pages,result,"fixture",revisions,roster=bad)
+        with self.assertRaisesRegex(ValueError,"contradictory roster"):
+            score(gold,pages,{**result,"abstentions":["a"]},"fixture",revisions,roster=roster)

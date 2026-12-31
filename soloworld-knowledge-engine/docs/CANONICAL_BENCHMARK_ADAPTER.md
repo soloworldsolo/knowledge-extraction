@@ -86,3 +86,44 @@ and actual benchmark runner remain unavailable. Raw bytes may be handed to
 the existing protected evidence writer and independently measured-run receipt
 only after that runner rechecks authority; the sink itself does not create a
 receipt, write a file, authorize or invoke a provider.
+
+## Optional exact identity-roster coverage (#240)
+
+The existing `tools/score_grounded_extraction.py` consumes the pinned reference
+and the unchanged raw adapter result. To separately measure identity coverage,
+the private reference may include an opt-in `roster` list. Each verified gold
+fact must have exactly one roster row, with exactly four fields:
+
+```json
+{"gold_id":"fictional-fact-1","roster_id":"fictional-person-1","category":"advocate","aliases":["Zora","Z. Example"]}
+```
+
+Multiple gold facts may refer to the same explicitly curated identity on
+different canonical pages; their category must agree. Aliases are whole
+expected claim strings, not fuzzy matches, substrings or inferred names.
+The existing gold attribution remains exact; the gold category is not a
+predicted role classifier. Curate distinct role-qualified gold attribution
+and exact expected statements for role evaluation. Every credited prediction
+must still have a valid exact canonical page revision and UTF-8 witness that
+belongs to that gold fact. Shared aliases that fit multiple distinct identities
+on the same evidence/attribution are withheld. Multiple predictions for one
+identity give at most one coverage credit; invalid/quarantined or ambiguous
+rows stay in the raw prediction denominator. Fully witnessed means every
+anchor of at least one matched gold fact, not every separately recorded
+occurrence of that identity. Categories report reference coverage, not
+predicted-category precision. Strict, whitespace and reviewed semantic
+scores are unchanged and use the existing fact-level denominator.
+
+No prediction, authority, or gold truth is inferred by this scorer. A roster
+with only page numbers/names/roles is **not** exact-span gold. Before real
+scoring, privately curate and independently pin the exact physical page
+text hashes, literal quotes and character offsets, expected claims and
+attributions, identity grouping and aliases; don't alter canonical bytes to
+fit the gold labels. Keep private roster and model results outside Git.
+The existing scorer CLI arguments and artifact pins are unchanged. Fictional
+unit controls run with:
+
+```sh
+cd tools
+python3 -B -m unittest -v test_score_grounded_extraction
+```
