@@ -577,8 +577,10 @@ class CanonicalDispatchFixtureTests(TestCase):
                         self.assertNotIn(self.capability.encode(),raw)
                     self.assertTrue(all(op=="observe" for op,_ in observed[2:]))
                     revoked=True
-                    with self.assertRaises(DurableHold):
+                    with self.assertRaises(DurableHold) as exc:
                         cp.stage("INPUT_BOUND",{"synthetic":"withheld"})
+                    self.assertIsNone(exc.exception.__context__)
+                    self.assertIsNone(exc.exception.__cause__)
                     self.assertEqual(files,{p.name:p.read_bytes() for p in path.iterdir()})
                     count=len(observed)
                     with self.assertRaises(DurableHold):
@@ -618,6 +620,8 @@ class CanonicalDispatchFixtureTests(TestCase):
                 with self.assertRaisesRegex(EvidenceError,"Canonical dispatch withheld") as exc:
                     session.prepare()
                 self.assertNotIn(self.capability,str(exc.exception))
+                self.assertIsNone(exc.exception.__context__)
+                self.assertIsNone(exc.exception.__cause__)
                 self.assertIsNone(session._capability);self.assertIsNone(session._bearer)
                 count=len(observed)
                 self.assertLessEqual(count,2)
@@ -629,3 +633,30 @@ class CanonicalDispatchFixtureTests(TestCase):
             with self.assertRaises(EvidenceError):
                 session.prepare()
         self.assertEqual([op for op,_ in observed],["packet"])
+
+
+    def test_transport_and_clock_exception_chain_cannot_carry_secret(self):
+        from knowledge_engine.durable_extraction import DurableHold
+        cls,kwargs,observed,_=self.fixture()
+        def secret_failure():
+            raise RuntimeError(self.bearer + self.capability)
+        with self.assertRaises(EvidenceError) as exc:
+            cls(**{**kwargs,"clock":secret_failure})
+        self.assertIsNone(exc.exception.__context__)
+        self.assertIsNone(exc.exception.__cause__)
+        self.assertEqual(observed,[])
+        fail=False
+        def mutate(operation,response,args):
+            if fail:
+                secret_failure()
+        cls,kwargs,observed,_=self.fixture(mutate)
+        with cls(**kwargs) as session:
+            session.prepare()
+            fail=True
+            with self.assertRaises(DurableHold) as exc:
+                session.reconcile_checkpoint("commit")
+            self.assertIsNone(exc.exception.__context__)
+            self.assertIsNone(exc.exception.__cause__)
+            self.assertNotIn(self.capability,str(exc.exception))
+            self.assertIsNone(session._capability)
+        self.assertEqual([operation for operation,_ in observed],["packet","observe","observe"])

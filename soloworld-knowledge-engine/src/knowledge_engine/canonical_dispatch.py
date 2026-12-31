@@ -51,16 +51,20 @@ class CanonicalDispatchFixture:
 
     def __init__(self, *, dispatch, expected_binding, attempt_id, lease_expires_at,
                  bearer, capability, transport, clock):
-        expected = _binding(expected_binding)
-        value = _decode(dispatch, _MAX_METADATA)
-        _need(type(value) is dict and set(value) == _FIELDS and value["schema"] == DISPATCH_SCHEMA
-              and _uuid(attempt_id) and value["attemptId"] == attempt_id
-              and value["leaseExpiresAt"] == lease_expires_at
-              and _binding(value["binding"]) == expected
-              and callable(clock) and callable(transport)
-              and type(bearer) is str and 0 < len(bearer) <= 16384 and _BEARER.fullmatch(bearer) is not None
-              and _digest(capability))
-        _expiry(lease_expires_at)
+        try:
+            expected = _binding(expected_binding)
+            value = _decode(dispatch, _MAX_METADATA)
+            _need(type(value) is dict and set(value) == _FIELDS and value["schema"] == DISPATCH_SCHEMA
+                  and _uuid(attempt_id) and value["attemptId"] == attempt_id
+                  and value["leaseExpiresAt"] == lease_expires_at
+                  and _binding(value["binding"]) == expected
+                  and callable(clock) and callable(transport)
+                  and type(bearer) is str and 0 < len(bearer) <= 16384 and _BEARER.fullmatch(bearer) is not None
+                  and _digest(capability))
+            _expiry(lease_expires_at)
+        except Exception:
+            expected = None
+        _need(expected is not None)
         self._binding_json = expected
         self._attempt_id, self._lease_expires_at = attempt_id, lease_expires_at
         self._clock, self._transport = clock, transport
@@ -96,7 +100,8 @@ class CanonicalDispatchFixture:
                   and now < _expiry(self._lease_expires_at))
             return now
         except Exception:
-            raise EvidenceError("Canonical dispatch withheld") from None
+            pass
+        raise EvidenceError("Canonical dispatch withheld") from None
 
     def _call(self, operation):
         self._now()
@@ -112,8 +117,10 @@ class CanonicalDispatchFixture:
                 "X-KE-Job-Capability": self._capability,
             })
         except Exception:
-            # A transport exception might contain request headers. Suppress it.
-            raise EvidenceError("Canonical dispatch withheld") from None
+            # A transport exception might contain raw credential headers.
+            # Raise outside the handler to drop its exception context.
+            raw = None
+        _need(type(raw) is bytes)
         now = self._now()
         _response(raw, operation=operation, nonce=nonce, expected=self._binding_json,
                   attempt_id=self._attempt_id, expiry=self._lease_expires_at)
@@ -135,7 +142,7 @@ class CanonicalDispatchFixture:
             return capture, pages
         except Exception:
             self.close()
-            raise EvidenceError("Canonical dispatch withheld") from None
+        raise EvidenceError("Canonical dispatch withheld") from None
 
     def checkpoint_binding(self):
         """Nonsecret synthetic scope for existing DurableExtraction stage tests.
@@ -154,6 +161,7 @@ class CanonicalDispatchFixture:
         try:
             _need(self._prepared and not self._closed and phase in _PHASES)
             self._call("observe")
+            return
         except Exception:
             self.close()
-            raise DurableHold("Canonical dispatch checkpoint withheld") from None
+        raise DurableHold("Canonical dispatch checkpoint withheld") from None

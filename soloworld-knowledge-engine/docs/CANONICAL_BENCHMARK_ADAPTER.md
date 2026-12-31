@@ -175,8 +175,8 @@ capability header; a syntactically plausible bearer is not authentication,
 and matching bytes are not a job grant.
 
 The synthetic fixture keeps the bearer and lowercase-hex capability in
-transient memory only, exposes no serialization, sanitizes transport errors
-and drops its references on close (Python does not guarantee memory
+transient memory only, exposes no serialization, sanitizes external transport/clock errors outside the exception handlers
+(without retaining their original exception chain), and drops its references on close (Python does not guarantee memory
 erasure). No raw header, bearer or capability enters the checkpoint binding,
 file receipt, exception message or log. No packet replay or retry is
 performed: packet preparation occurs once, fresh metadata observation
