@@ -385,3 +385,125 @@ class CanonicalCaseReadCompatibilityTests(TestCase):
             with self.assertRaises(EvidenceError):
                 verify_canonical_case_read(observation_before=invalid, packet=self._wire(packet),
                     observation_after=self._wire(after), **params)
+
+
+class CanonicalJobPacketTests(TestCase):
+    """Shared synthetic producer/consumer fixture, never an authority receipt."""
+    def setup_wire(self):
+        from datetime import datetime, timezone
+        from knowledge_engine.canonical_case_read import canonical_subject_sha256
+
+        pub = {"caseId":"11111111-1111-4111-8111-111111111111",
+               "documentId":"22222222-2222-4222-8222-222222222222",
+               "routeGeneration":"33333333-3333-4333-8333-333333333333",
+               "indexJobId":"a"*64,"sourceSha256":"b"*64,"nativePacketSha256":"c"*64,
+               "pointCount":1,"pointSetSha256":"d"*64,"selectionSha256":"e"*64,
+               "receiptSha256":"f"*64,"snapshotSha256":"f004f7fe8e26b075e9507b0cc400c52660c1b8491e364eac3772704ee8aead16"}
+        issuer = "https://issuer.example/realms/synthetic"
+        binding = {"schema":"KE_PRIVATE_CASE_CANONICAL_JOB_V2","publication":pub,
+            "actorId":"55555555-5555-4555-8555-555555555555","issuer":issuer,
+            "subjectSha256":canonical_subject_sha256(issuer,"பயனர்"),
+            "identityEpoch":"66666666-6666-4666-8666-666666666666",
+            "recoveryGeneration":"77777777-7777-4777-8777-777777777777",
+            "jobId":"88888888-8888-4888-8888-888888888888","enrollmentRevision":42,
+            "rosterGenerationSha256":"1"*64,"extractionConfigSha256":"2"*64}
+        packet={k:pub[k] for k in ("caseId","documentId","indexJobId","sourceSha256","nativePacketSha256","snapshotSha256")}
+        packet["pages"]=[{"physicalPage":1,"revisionId":"44444444-4444-4444-8444-444444444444",
+            "text":"தமிழ் evidence","textSha256":"8bae5d5953dc729acf466b510aa670e6285f75bd5b8f8c1ec4532887f3b03c5a"}]
+        observe={"schema":"KE_PRIVATE_CANONICAL_JOB_PACKET_V2","binding":binding,
+            "attemptId":"99999999-9999-4999-8999-999999999999",
+            "leaseExpiresAt":"2030-01-01T00:00:30.000001Z","nonce":"9"*64,"operation":"observe"}
+        before={**observe,"operation":"packet","nonce":"0"*64,"packet":packet}
+        expected=dict(expected_binding=deepcopy(binding),attempt_id=observe["attemptId"],
+            lease_expires_at=observe["leaseExpiresAt"],packet_nonce=before["nonce"],observe_nonce=observe["nonce"],
+            now=datetime(2030,1,1,tzinfo=timezone.utc))
+        return before, observe, expected
+
+    @staticmethod
+    def wire(value):
+        return json.dumps(value,sort_keys=True,separators=(",",":"),ensure_ascii=False).encode("utf-8")
+
+    def test_exact_cross_language_packet_and_native_preparation(self):
+        from knowledge_engine.canonical_job_packet import verify_job_packet, EXECUTION_UNQUALIFIED
+        from knowledge_engine.benchmark_occurrence_capture import BenchmarkOccurrenceCapture
+        from dataclasses import replace
+
+        before,after,args=self.setup_wire()
+        self.assertEqual(sha256(self.wire(before)).hexdigest(),
+                         "5c2c4e43a3f98469f42131123cee5df1c51ff8c7678dc2f4f722d026aa0b1c95")
+        self.assertEqual(sha256(self.wire(after)).hexdigest(),
+                         "0b44d66f5d716bee8f5527c61ebc113a0cad98c0a893affe1902b733b01e8284")
+        observed=verify_job_packet(packet_response=self.wire(before),observe_response=self.wire(after),**args)
+        self.assertEqual(observed.binding,args["expected_binding"])
+        self.assertEqual(observed.execution,EXECUTION_UNQUALIFIED)
+        self.assertNotIn("தமிழ்",repr(observed))
+        sink,pages=BenchmarkOccurrenceCapture.prepare_canonical_job_packet(observed)
+        self.assertEqual(pages[0]["revision_id"],before["packet"]["pages"][0]["revisionId"])
+        self.assertEqual(pages[0]["document_id"],before["packet"]["documentId"])
+        self.assertEqual(pages[0]["text"],"தமிழ் evidence")
+        self.assertEqual(pages[0]["text_sha256"],before["packet"]["pages"][0]["textSha256"])
+        self.assertEqual(pages[0]["extraction_status"],"extracted_unverified")
+        sink.begin("A",pages)
+        with self.assertRaises(ValueError):
+            sink.artifact()
+        # Typed objects are not a grant; reject an independently changed
+        # publication even if a forged projection remains internally integral.
+        binding=observed.binding
+        binding["publication"]["receiptSha256"]="0"*64
+        forged=replace(observed,binding_json=json.dumps(binding,sort_keys=True,separators=(",",":")).encode("ascii"))
+        with self.assertRaises(ValueError):
+            BenchmarkOccurrenceCapture.prepare_canonical_job_packet(forged)
+
+    def test_job_packet_stale_lease_nonce_binding_and_source_withheld(self):
+        from datetime import datetime, timezone
+        from knowledge_engine.canonical_job_packet import verify_job_packet
+        before,after,args=self.setup_wire()
+        mutations=[
+            ("legacy",lambda b,a,x:b.update(schema="KE_PRIVATE_CANONICAL_READ_V2")),
+            ("caller bool",lambda b,a,x:b.update(authorized=True)),
+            ("missing observe",lambda b,a,x:a.clear()),
+            ("wrong op",lambda b,a,x:a.update(operation="packet")),
+            ("observe has packet",lambda b,a,x:a.update(packet=b["packet"])),
+            ("replayed nonce",lambda b,a,x:a.update(nonce=b["nonce"])),
+            ("same expected nonce",lambda b,a,x:x.update(observe_nonce=x["packet_nonce"])),
+            ("wrong attempt",lambda b,a,x:a.update(attemptId=b["binding"]["jobId"])),
+            ("changed job",lambda b,a,x:a["binding"].update(jobId=b["attemptId"])),
+            ("stale identity",lambda b,a,x:a["binding"].update(identityEpoch=b["attemptId"])),
+            ("wrong config",lambda b,a,x:a["binding"].update(extractionConfigSha256="9"*64)),
+            ("different actor",lambda b,a,x:a["binding"].update(actorId=b["attemptId"])),
+            ("wrong source",lambda b,a,x:b["packet"].update(sourceSha256="9"*64)),
+            ("legacy revision",lambda b,a,x:b["packet"]["pages"][0].update(revisionId="a"*64)),
+            ("text drift",lambda b,a,x:b["packet"]["pages"][0].update(text="changed")),
+            ("bool rev",lambda b,a,x:a["binding"].update(enrollmentRevision=True)),
+            ("expired",lambda b,a,x:x.update(now=datetime(2030,1,1,0,0,30,1,tzinfo=timezone.utc))),
+            ("naive clock",lambda b,a,x:x.update(now=datetime(2030,1,1))),
+            ("shifted lease",lambda b,a,x:a.update(leaseExpiresAt="2030-01-01T00:00:31.000001Z")),
+            ("wrong expected expiry",lambda b,a,x:x.update(lease_expires_at="2030-01-01T00:00:30.000000Z")),
+        ]
+        for name,mutate in mutations:
+            with self.subTest(name=name),self.assertRaises(EvidenceError):
+                b,a,x=deepcopy(before),deepcopy(after),deepcopy(args)
+                mutate(b,a,x)
+                verify_job_packet(packet_response=self.wire(b),observe_response=self.wire(a),**x)
+        for raw in (b'{"schema":0,"schema":0}',b'{"x":NaN}',b'{"x":1.0}',b'{"x":99999999999999999999999999}',b'{"x":"\xff"}'):
+            with self.assertRaises(EvidenceError):
+                verify_job_packet(packet_response=raw,observe_response=self.wire(after),**args)
+
+    def test_job_packet_bigint_bound_and_microsecond_expiry_format(self):
+        from knowledge_engine.canonical_job_packet import verify_job_packet
+        before,after,args=self.setup_wire()
+        for revision in (2**63-1,2**63,0,False):
+            b,a,x=deepcopy(before),deepcopy(after),deepcopy(args)
+            for binding in (b["binding"],a["binding"],x["expected_binding"]):
+                binding["enrollmentRevision"]=revision
+            if revision==2**63-1:
+                self.assertEqual(verify_job_packet(packet_response=self.wire(b),observe_response=self.wire(a),**x).binding["enrollmentRevision"],revision)
+            else:
+                with self.assertRaises(EvidenceError):
+                    verify_job_packet(packet_response=self.wire(b),observe_response=self.wire(a),**x)
+        for expiry in ("2030-01-01T00:00:30Z","2030-01-01T00:00:30.000001+00:00",
+                       "2030-02-30T00:00:30.000001Z"):
+            b,a,x=deepcopy(before),deepcopy(after),deepcopy(args)
+            b["leaseExpiresAt"]=a["leaseExpiresAt"]=x["lease_expires_at"]=expiry
+            with self.assertRaises(EvidenceError):
+                verify_job_packet(packet_response=self.wire(b),observe_response=self.wire(a),**x)
