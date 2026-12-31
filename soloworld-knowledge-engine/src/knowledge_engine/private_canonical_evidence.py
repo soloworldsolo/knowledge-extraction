@@ -214,7 +214,7 @@ def bind_candidate_source(projection, candidate):
     or its anchor status. Do not pass the result into legacy workspace import,
     mark it accepted, or persist/release it without independent job authority.
     """
-    from knowledge_engine.pipeline import exact_match, raw_candidate_id
+    from knowledge_engine.extraction_anchors import exact_match, raw_candidate_id
 
     _need(type(projection) is VerifiedCanonicalProjection and type(candidate) is dict)
     candidate_id = candidate.get("candidate_id")
