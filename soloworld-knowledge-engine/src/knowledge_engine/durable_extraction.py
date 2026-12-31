@@ -20,6 +20,8 @@ class DurableHold(RuntimeError):
 class DurableExtraction:
     """Requires private directory custody and authoritative reconcile on each operation."""
     def __init__(self, directory: Path, binding: dict, reconcile):
+        from knowledge_engine.native_extraction_configuration import checkpoint_native_config
+        self._native_config = checkpoint_native_config(binding)
         self.directory = Path(directory)
         self._binding_bytes = _encode(binding)
         self.binding = _digest(self._binding_bytes)
@@ -155,6 +157,9 @@ class DurableExtraction:
         if version("langextract") != "1.7.2":
             raise DurableHold("unsupported provider contract")
         from knowledge_engine.ollama_transport import create_scoped_ollama
+        if self._native_config is not None:
+            from knowledge_engine.native_extraction_configuration import apply_native_stock_options
+            apply_native_stock_options(self._native_config, scope, kwargs)
         params = dict(kwargs.pop("language_model_params"))
         params["temperature"] = kwargs.pop("temperature")
         params["max_workers"] = kwargs["max_workers"]
@@ -200,6 +205,8 @@ class _Transport:
                                  parse_constant=invalid_constant)
             if not isinstance(decoded, dict) or decoded.get("done") is not True:
                 raise ValueError("not terminal")
+            if self.owner._native_config is not None and decoded.get("done_reason") != "stop":
+                raise ValueError("native terminal reason withheld")
             if expected_model is not None and decoded.get("model") != expected_model:
                 raise ValueError("model mismatch")
             message = decoded.get("message")
@@ -215,6 +222,9 @@ class _Transport:
         self.ordinal += 1
         owner = self.owner
         expected_model = owner.binding_data.get("model")
+        if owner._native_config is not None:
+            from knowledge_engine.native_extraction_configuration import require_native_provider_request
+            require_native_provider_request(owner._native_config, self.scope, url, json, timeout)
         if expected_model is not None and (not isinstance(expected_model, str) or not expected_model or json.get("model") != expected_model):
             raise DurableHold("provider request model mismatch")
         # The pinned provider uses max_workers=1. Do not persist headers/tokens.

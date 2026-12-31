@@ -113,6 +113,71 @@ def synthetic_examples():
     ]
 
 
+# Native managed extraction only. Legacy CLI/collaborative prompts and examples
+# above remain unchanged. This module's exact parser SHA also pins these bytes.
+_NATIVE_EVIDENCE_PROMPT = """\
+Return provisional evidence candidates, never established facts.
+For extraction_text, copy one exact case-sensitive contiguous substring from the
+original source text, preserving words, spelling and punctuation. Never output a
+class label, normalized identifier, paraphrase or invented quotation as evidence.
+Include attribution, evidence_class, subject, predicate and object only where
+the exact quotation or its explicit source context supports them. Attribution
+must name an explicitly identified speaker, reporting party or document voice;
+do not guess a name, role or speaker. Preserve a person's literal name and
+explicitly stated role, and each literal case, crime, exhibit or other identifier.
+Distinguish allegations, submissions, testimony, documentary evidence, judicial
+observations, findings and directions. An allegation is not a finding. If the
+source does not support an interpretation, omit it; uncertainty is not a fact.
+Do not infer identity aliases or merge distinct people. Emit compact candidates.
+"""
+
+NATIVE_DISCOVERY_PROMPT = _NATIVE_EVIDENCE_PROMPT + """\
+Discover meaningful entities, relationships, events, dates and identifiers using
+precise extraction classes. Keep the supporting words in each quotation.
+"""
+
+NATIVE_RELATION_PROMPT = _NATIVE_EVIDENCE_PROMPT + """\
+Discover relationships from the original source text only. The appended
+Discovered statements are hints, not a separate source, and cannot support an
+extraction unless the quotation actually occurs in the original source text.
+"""
+
+
+def native_examples():
+    reject_key_logging()
+    import langextract as lx
+    return [
+        lx.data.ExampleData(
+            text=("Fictional registry note: Clerk Iona filed Register Q-17. "
+                  "Witness Pavel said the seal was broken. "
+                  "The court stated that the allegation remained unproved."),
+            extractions=[
+                lx.data.Extraction(
+                    extraction_class="documentary_record",
+                    extraction_text="Fictional registry note: Clerk Iona filed Register Q-17",
+                    attributes={"attribution": "Fictional registry note",
+                                "evidence_class": "documentary_evidence",
+                                "subject": "Clerk Iona", "predicate": "filed", "object": "Register Q-17"},
+                ),
+                lx.data.Extraction(
+                    extraction_class="witness_claim",
+                    extraction_text="Witness Pavel said the seal was broken",
+                    attributes={"attribution": "Witness Pavel",
+                                "evidence_class": "witness_statement",
+                                "subject": "seal", "predicate": "was broken"},
+                ),
+                lx.data.Extraction(
+                    extraction_class="judicial_observation",
+                    extraction_text="The court stated that the allegation remained unproved",
+                    attributes={"attribution": "court",
+                                "evidence_class": "judicial_observation",
+                                "subject": "allegation", "predicate": "remained unproved"},
+                ),
+            ],
+        ),
+    ]
+
+
 def _write_atomic(path: Path, value: str) -> None:
     temporary = None
     try:
