@@ -660,3 +660,192 @@ class CanonicalDispatchFixtureTests(TestCase):
             self.assertNotIn(self.capability,str(exc.exception))
             self.assertIsNone(session._capability)
         self.assertEqual([operation for operation,_ in observed],["packet","observe","observe"])
+
+
+class CanonicalMachineJwtTests(TestCase):
+    """Actual optional JOSE dependency, locally pinned synthetic keys only."""
+    @classmethod
+    def setUpClass(cls):
+        try:
+            import jwt
+            from cryptography.hazmat.primitives.asymmetric import rsa
+        except ImportError:
+            from unittest import SkipTest
+            raise SkipTest("Optional machine-auth dependency not installed")
+        from knowledge_engine.canonical_machine_auth import MachineJwtProfile
+        import time
+        cls.jwt=jwt
+        cls.private=rsa.generate_private_key(public_exponent=65537,key_size=2048)
+        cls.other=rsa.generate_private_key(public_exponent=65537,key_size=2048)
+        cls.profile=MachineJwtProfile("https://127.0.0.1:19448/realms/synthetic",
+                                      "synthetic-bff-subject","synthetic-bff-client","synthetic-ke-audience")
+        cls.key=json.loads(jwt.algorithms.RSAAlgorithm.to_jwk(cls.private.public_key()))
+        cls.key.update(alg="RS256",use="sig",kid="fixture-key")
+        cls.jwks=json.dumps({"keys":[cls.key]}).encode()
+        now=int(time.time())
+        cls.claims=dict(iss=cls.profile.issuer,sub=cls.profile.subject,azp=cls.profile.client,
+                        aud=[cls.profile.audience],typ="Bearer",iat=now-1,exp=now+120,nbf=now-1)
+
+    def signed(self, claims=None, *, key=None, headers=None):
+        return self.jwt.encode(self.claims if claims is None else claims,key or self.private,
+                               algorithm="RS256",headers=headers or {"kid":"fixture-key"})
+
+    def test_signed_machine_identity_exact_current_and_singleton_audience(self):
+        from knowledge_engine.canonical_machine_auth import _verify_signed, MachineIdentity
+        identity=_verify_signed(self.signed(),self.jwks,self.profile)
+        self.assertEqual(identity,MachineIdentity(self.profile.issuer,self.profile.subject,
+                                                   self.profile.client,self.profile.audience,self.claims["exp"]))
+        self.assertEqual(_verify_signed(self.signed({**self.claims,"aud":self.profile.audience}),
+                                         self.jwks,self.profile),identity)
+        self.assertNotIn(self.profile.subject,repr(identity))
+
+    def test_signed_identity_time_and_signature_negatives(self):
+        from knowledge_engine.canonical_machine_auth import _verify_signed
+        import time
+        now=int(time.time())
+        for field,value in (("iss",self.profile.issuer+"-other"),("sub","other-machine"),
+                            ("azp","other-client"),("aud","wrong-audience"),
+                            ("aud",[self.profile.audience,"extra"]),("aud",[self.profile.audience]*2),
+                            ("typ","ID"),("soloworld_role","ADMINISTRATOR"),
+                            ("client_id","wrong-client"),("grant_type","password"),
+                            ("exp",now),("exp",str(now+100)),("exp",True),
+                            ("iat",now+31),("iat",True),("nbf",now+10),("nbf",False)):
+            with self.subTest(field=field),self.assertRaises(EvidenceError) as exc:
+                _verify_signed(self.signed({**self.claims,field:value}),self.jwks,self.profile)
+            self.assertIsNone(exc.exception.__context__)
+            self.assertIsNone(exc.exception.__cause__)
+        cases=[self.signed(key=self.other),
+               self.signed(headers={"kid":"wrong"}),self.signed(headers={"kid":"fixture-key","jku":"https://wrong.invalid/jwks"}),
+               self.jwt.encode(self.claims,"x"*32,algorithm="HS256",headers={"kid":"fixture-key"})]
+        good=self.signed()
+        a,b,c=good.split(".")
+        cases.append(a+"."+b+"."+("A" if c[0]!="A" else "B")+c[1:])
+        # Cryptographically sign duplicate claim bytes using the vetted JWS library.
+        duplicate=json.dumps(self.claims,separators=(",",":")).encode()[:-1]+b',"iss":"wrong"}'
+        cases.append(self.jwt.api_jws.encode(duplicate,self.private,algorithm="RS256",headers={"kid":"fixture-key"}))
+        for token in cases:
+            with self.assertRaises(EvidenceError):
+                _verify_signed(token,self.jwks,self.profile)
+        for keys in ([self.key,self.key],[{**self.key,"use":"enc"}],[{**self.key,"alg":"HS256"}],
+                     [{**self.key,"d":"private-not-allowed"}],[{**self.key,"key_ops":["sign"]}]):
+            with self.assertRaises(EvidenceError):
+                _verify_signed(good,json.dumps({"keys":keys}).encode(),self.profile)
+
+    def test_machine_profile_and_pinned_ca_are_explicit_without_fetch(self):
+        from knowledge_engine.canonical_machine_auth import MachineJwtProfile, MachineJwtVerifier
+        from cryptography import x509
+        from cryptography.hazmat.primitives import hashes,serialization
+        from cryptography.x509.oid import NameOID
+        from datetime import datetime,timedelta,timezone
+        identity=self.profile
+        for issuer,client,aud in (("http://127.0.0.1:19448/realms/synthetic",identity.client,identity.audience),
+                                  ("https://external.invalid:19448/realm",identity.client,identity.audience),
+                                  (identity.issuer+"/",identity.client,identity.audience),
+                                  (identity.issuer,identity.client,identity.client)):
+            with self.assertRaises(EvidenceError):
+                MachineJwtProfile(issuer,identity.subject,client,aud)
+        now=datetime.now(timezone.utc)
+        name=x509.Name([x509.NameAttribute(NameOID.COMMON_NAME,"Synthetic test CA")])
+        ca=(x509.CertificateBuilder().subject_name(name).issuer_name(name).public_key(self.private.public_key())
+            .serial_number(x509.random_serial_number()).not_valid_before(now-timedelta(minutes=1))
+            .not_valid_after(now+timedelta(minutes=5))
+            .add_extension(x509.BasicConstraints(ca=True,path_length=0),critical=True)
+            .sign(self.private,hashes.SHA256()).public_bytes(serialization.Encoding.PEM))
+        with self.assertRaises(EvidenceError):
+            MachineJwtVerifier(identity,ca_pem=ca,ca_sha256="0"*64)
+        verifier=MachineJwtVerifier(identity,ca_pem=ca,ca_sha256=sha256(ca).hexdigest())
+        self.assertEqual(verifier._profile.jwks_url,identity.issuer+"/protocol/openid-connect/certs")
+        # Synthetic key-set bytes only, no actual Keycloak or network.
+        from unittest.mock import patch
+        with patch("knowledge_engine.canonical_machine_auth.version",return_value="wrong"), \
+             patch("knowledge_engine.canonical_machine_auth.build_opener",side_effect=AssertionError("must not open client")) as opener:
+            with self.assertRaises(EvidenceError):
+                MachineJwtVerifier(identity,ca_pem=ca,ca_sha256=sha256(ca).hexdigest())
+            opener.assert_not_called()
+        with patch.object(verifier,"_fetch_jwks",return_value=self.jwks):
+            self.assertEqual(verifier.verify(self.signed()).subject,identity.subject)
+
+
+    def test_actual_loopback_tls_pinned_jwks_and_redirect_refusal(self):
+        from knowledge_engine.canonical_machine_auth import MachineJwtProfile, MachineJwtVerifier
+        from cryptography import x509
+        from cryptography.hazmat.primitives import hashes,serialization
+        from cryptography.x509.oid import NameOID,ExtendedKeyUsageOID
+        from datetime import datetime,timedelta,timezone
+        from pathlib import Path
+        from tempfile import TemporaryDirectory
+        from http.server import BaseHTTPRequestHandler,HTTPServer
+        from ipaddress import ip_address
+        import os,ssl,threading
+
+        now=datetime.now(timezone.utc)
+        def name(value):return x509.Name([x509.NameAttribute(NameOID.COMMON_NAME,value)])
+        def common(subject,issuer,key):
+            return (x509.CertificateBuilder().subject_name(subject).issuer_name(issuer)
+                    .public_key(key.public_key()).serial_number(x509.random_serial_number())
+                    .not_valid_before(now-timedelta(minutes=1)).not_valid_after(now+timedelta(minutes=5)))
+        def ca(value,key):
+            n=name(value)
+            return (common(n,n,key)
+                .add_extension(x509.BasicConstraints(ca=True,path_length=0),critical=True)
+                .add_extension(x509.KeyUsage(digital_signature=False,content_commitment=False,key_encipherment=False,
+                    data_encipherment=False,key_agreement=False,key_cert_sign=True,crl_sign=True,
+                    encipher_only=False,decipher_only=False),critical=True)
+                .add_extension(x509.SubjectKeyIdentifier.from_public_key(key.public_key()),critical=False)
+                .sign(key,hashes.SHA256()))
+        root=ca("Synthetic JWKS CA",self.private)
+        wrong=ca("Other synthetic CA",self.other)
+        leaf=(common(name("127.0.0.1"),root.subject,self.other)
+            .add_extension(x509.BasicConstraints(ca=False,path_length=None),critical=True)
+            .add_extension(x509.KeyUsage(digital_signature=True,content_commitment=False,key_encipherment=True,
+                data_encipherment=False,key_agreement=False,key_cert_sign=False,crl_sign=False,
+                encipher_only=False,decipher_only=False),critical=True)
+            .add_extension(x509.SubjectAlternativeName([x509.IPAddress(ip_address("127.0.0.1"))]),critical=False)
+            .add_extension(x509.ExtendedKeyUsage([ExtendedKeyUsageOID.SERVER_AUTH]),critical=False)
+            .add_extension(x509.SubjectKeyIdentifier.from_public_key(self.other.public_key()),critical=False)
+            .add_extension(x509.AuthorityKeyIdentifier.from_issuer_public_key(self.private.public_key()),critical=False)
+            .sign(self.private,hashes.SHA256()))
+        calls=[]; mode=["ok"]; wire=self.jwks
+        class Handler(BaseHTTPRequestHandler):
+            def log_message(self,*_):pass
+            def do_GET(self):
+                calls.append((self.path,self.headers.get("Authorization"),self.headers.get("X-KE-Job-Capability")))
+                if mode[0]=="redirect":
+                    self.send_response(302);self.send_header("Location","/never-follow");self.end_headers();return
+                self.send_response(200)
+                self.send_header("Content-Type","text/plain" if mode[0]=="wrong-type" else "application/json")
+                self.send_header("Content-Length",str(len(wire)))
+                self.end_headers();self.wfile.write(wire)
+        with TemporaryDirectory() as scratch:
+            cert=Path(scratch)/"cert.pem";key=Path(scratch)/"key.pem"
+            cert.write_bytes(leaf.public_bytes(serialization.Encoding.PEM))
+            fd=os.open(key,os.O_WRONLY|os.O_CREAT|os.O_EXCL,0o600)
+            with os.fdopen(fd,"wb") as f:
+                f.write(self.other.private_bytes(serialization.Encoding.PEM,serialization.PrivateFormat.PKCS8,
+                                                serialization.NoEncryption()))
+            ctx=ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER);ctx.minimum_version=ssl.TLSVersion.TLSv1_3
+            ctx.load_cert_chain(cert,key)
+            with HTTPServer(("127.0.0.1",0),Handler) as server:
+                server.socket=ctx.wrap_socket(server.socket,server_side=True)
+                thread=threading.Thread(target=server.serve_forever,kwargs={"poll_interval":.01})
+                thread.start()
+                try:
+                    profile=MachineJwtProfile(f"https://127.0.0.1:{server.server_port}/realms/fixture",
+                        self.profile.subject,self.profile.client,self.profile.audience)
+                    root_pem=root.public_bytes(serialization.Encoding.PEM)
+                    verifier=MachineJwtVerifier(profile,ca_pem=root_pem,ca_sha256=sha256(root_pem).hexdigest())
+                    token=self.signed({**self.claims,"iss":profile.issuer})
+                    self.assertEqual(verifier.verify(token).subject,profile.subject)
+                    self.assertEqual(calls,[("/realms/fixture/protocol/openid-connect/certs",None,None)])
+                    mode[0]="wrong-type"
+                    with self.assertRaises(EvidenceError):verifier.verify(token)
+                    mode[0]="redirect"
+                    with self.assertRaises(EvidenceError):verifier.verify(token)
+                    self.assertEqual(len(calls),3)
+                    self.assertTrue(all(path==calls[0][0] and auth is None and cap is None for path,auth,cap in calls))
+                    wrong_pem=wrong.public_bytes(serialization.Encoding.PEM)
+                    with self.assertRaises(EvidenceError):
+                        MachineJwtVerifier(profile,ca_pem=wrong_pem,ca_sha256=sha256(wrong_pem).hexdigest()).verify(token)
+                    self.assertEqual(len(calls),3)
+                finally:
+                    server.shutdown();thread.join(2);self.assertFalse(thread.is_alive())
