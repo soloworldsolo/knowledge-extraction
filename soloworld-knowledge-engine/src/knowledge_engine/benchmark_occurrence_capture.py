@@ -23,6 +23,51 @@ class BenchmarkOccurrenceCapture:
         self._bytes = 2  # JSON array brackets.
         self._completeness = False
 
+    @classmethod
+    def prepare_canonical_read(cls, observation):
+        """Build native page rows and one raw capture for an offline fixture.
+
+        The V2 read descriptor explicitly denies delegated execution. Keep
+        that status: this is only the benchmark preparation seam, not a
+        model invocation, admission, persistent Workspace or release path.
+        Future real dispatch still requires independently current delegated
+        job/config/packet authority. Never synthesize a legacy revision hash.
+        """
+        from knowledge_engine.canonical_case_read import CanonicalReadCompatibility, EXECUTION_DENIED
+        from knowledge_engine.private_canonical_evidence import CanonicalPrivatePage, verify_projection
+
+        if (type(observation) is not CanonicalReadCompatibility
+                or observation.execution != EXECUTION_DENIED
+                or type(observation.projection) is not VerifiedCanonicalProjection):
+            raise ValueError("Benchmark canonical preparation withheld")
+        source = observation.projection
+        if (type(source.pages) is not tuple or not 1 <= len(source.pages) <= 32
+                or any(type(page) is not CanonicalPrivatePage for page in source.pages)
+                or type(source.point_count) is not int or not 1 <= source.point_count <= 487):
+            raise ValueError("Benchmark canonical preparation withheld")
+        # Recheck internally constructed typed values as integrity only, not
+        # independent publication observations or proof of current authority.
+        publication = {"caseId": source.case_id, "documentId": source.document_id,
+                       "indexJobId": source.index_job_id, "sourceSha256": source.source_sha256,
+                       "nativePacketSha256": source.native_packet_sha256,
+                       "snapshotSha256": source.snapshot_sha256, "routeGeneration": source.route_generation,
+                       "pointCount": source.point_count, "pointSetSha256": source.point_set_sha256,
+                       "selectionSha256": source.selection_sha256, "receiptSha256": source.receipt_sha256}
+        packet = {k: publication[k] for k in ("caseId", "documentId", "indexJobId", "sourceSha256",
+                  "nativePacketSha256", "snapshotSha256")}
+        packet["pages"] = [{"physicalPage": p.physical_page, "revisionId": p.revision_id,
+                            "text": p.text, "textSha256": p.text_sha256} for p in source.pages]
+        checked = verify_projection(packet, publication_before=publication, publication_after=publication)
+        # Stock pipeline input convention: extracted_unverified describes
+        # nonempty text, not fact validity or admission. Raw per-page UUID is
+        # retained verbatim; no shared document-level revision key is made.
+        pages = [{"document_id": checked.document_id, "revision_id": p.revision_id,
+                  "physical_page": p.physical_page, "page_number": p.physical_page,
+                  "text": p.text, "text_sha256": p.text_sha256,
+                  "char_length": len(p.text), "extraction_status": "extracted_unverified"}
+                 for p in checked.pages]
+        return cls(checked), pages
+
     @property
     def observed_count(self):
         """Content-free diagnostic count, including duplicates before filtering."""
