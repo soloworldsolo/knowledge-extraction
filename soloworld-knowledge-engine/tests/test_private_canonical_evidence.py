@@ -281,3 +281,107 @@ class CanonicalProjectionTests(TestCase):
                 verify_canonical_wire(publication_before=self.wire(pub), packet=self.wire(packet),
                     publication_after=self.wire({**pub, "receiptSha256": "9"*64}))
             self.assertEqual(decode.call_count, 2)
+
+
+class CanonicalCaseReadCompatibilityTests(TestCase):
+    """Cross-language synthetic read descriptor; no delegated job or live source."""
+
+    @staticmethod
+    def _fixture():
+        from knowledge_engine.canonical_case_read import canonical_subject_sha256
+        from hashlib import sha256
+
+        actor = "55555555-5555-4555-8555-555555555555"
+        issuer = "https://issuer.example/realms/synthetic"
+        subject = "பயனர்"
+        subject_sha = canonical_subject_sha256(issuer, subject)
+        publication = {
+            "caseId": "11111111-1111-4111-8111-111111111111",
+            "documentId": "22222222-2222-4222-8222-222222222222",
+            "indexJobId": "a" * 64, "sourceSha256": "b" * 64,
+            "nativePacketSha256": "c" * 64,
+            "snapshotSha256": "f004f7fe8e26b075e9507b0cc400c52660c1b8491e364eac3772704ee8aead16",
+            "routeGeneration": "33333333-3333-4333-8333-333333333333", "pointCount": 1,
+            "pointSetSha256": "d" * 64, "selectionSha256": "e" * 64, "receiptSha256": "f" * 64,
+        }
+        page = {"physicalPage": 1, "revisionId": "44444444-4444-4444-8444-444444444444",
+                "text": "தமிழ் evidence",
+                "textSha256": "8bae5d5953dc729acf466b510aa670e6285f75bd5b8f8c1ec4532887f3b03c5a"}
+        packet = {k: publication[k] for k in ("caseId", "documentId", "indexJobId",
+                  "sourceSha256", "nativePacketSha256", "snapshotSha256")}
+        packet["pages"] = [page]
+        before = {"schema": "KE_PRIVATE_CANONICAL_READ_V2", "publication": publication,
+                  "actorId": actor, "issuer": issuer, "subjectSha256": subject_sha,
+                  "nonce": "0" * 64, "purpose": "canonical-read",
+                  "execution": "DENIED_NO_DELEGATED_JOB"}
+        after = {**before, "nonce": "1" * 64}
+        params = dict(case_id=publication["caseId"], document_id=publication["documentId"],
+                      actor_id=actor, issuer=issuer, subject_sha256=subject_sha,
+                      nonce_before="0" * 64, nonce_after="1" * 64)
+        assert sha256(page["text"].encode("utf-8")).hexdigest() == page["textSha256"]
+        return before, packet, after, params
+
+    @staticmethod
+    def _wire(value):
+        return json.dumps(value, sort_keys=True, ensure_ascii=True, separators=(",", ":")).encode("ascii")
+
+    def _verify(self, before, packet, after, params):
+        from knowledge_engine.canonical_case_read import verify_canonical_case_read
+        return verify_canonical_case_read(observation_before=self._wire(before),
+            packet=self._wire(packet), observation_after=self._wire(after), **params)
+
+    def test_v2_cross_language_descriptor_matches_canonical_source_but_denies_execution(self):
+        from hashlib import sha256
+        before, packet, after, params = self._fixture()
+        self.assertEqual(params["subject_sha256"],
+                         "0f5aa4e6156c59f4fe50160bdb1ea70e9ce8905056b1d3a903794fc5b156e6ac")
+        # Exact separately authored Java producer's sorted compact ASCII JSON.
+        self.assertEqual(sha256(self._wire(before)).hexdigest(),
+                         "0254c57e624be8863f8daa3a1394fa104af679e8199bafaecfc3a3436d5b07f7")
+        observed = self._verify(before, packet, after, params)
+        self.assertEqual(observed.execution, "DENIED_NO_DELEGATED_JOB")
+        self.assertFalse(hasattr(observed, "authorized"))
+        self.assertFalse(hasattr(observed, "job_id"))
+        page = observed.projection.pages[0]
+        self.assertEqual(page.revision_id, packet["pages"][0]["revisionId"])
+        self.assertEqual(page.text, "தமிழ் evidence")
+        self.assertEqual(observed.projection.exact_span(physical_page=1, revision_id=page.revision_id,
+            cp_start=0, cp_end=5, utf8_start=0, utf8_end=len("தமிழ்".encode("utf-8")),
+            span_sha256=sha256("தமிழ்".encode("utf-8")).hexdigest()), "தமிழ்")
+        self.assertNotIn(page.text, repr(observed))
+
+    def test_v2_observations_reject_wrong_identity_execution_and_replayed_nonce(self):
+        before, packet, after, params = self._fixture()
+        for key, value in (("schema", "KE_PRIVATE_CASE_CANONICAL_JOB_V2"), ("purpose", "extract"),
+                           ("execution", "AUTHORIZED"), ("execution", True), ("actorId", "a"*64),
+                           ("issuer", "https://other.example/realm"), ("subjectSha256", "d"*64),
+                           ("nonce", before["nonce"])):
+            with self.subTest(key=key, value=value), self.assertRaises(EvidenceError):
+                self._verify(before, packet, {**after, key: value}, params)
+        with self.assertRaises(EvidenceError):
+            self._verify(before, packet, {**after, "authorized": True}, params)
+        with self.assertRaises(EvidenceError):
+            self._verify(before, packet, before, {**params, "nonce_after": params["nonce_before"]})
+        for key, value in (("actor_id", "66666666-6666-4666-8666-666666666666"),
+                           ("document_id", "a"*64), ("issuer", "https://issuer.example/realms/other"),
+                           ("subject_sha256", "b"*64)):
+            with self.subTest(expected=key), self.assertRaises(EvidenceError):
+                self._verify(before, packet, after, {**params, key: value})
+
+    def test_v2_changed_publication_packet_and_strict_wire_withheld(self):
+        from knowledge_engine.canonical_case_read import verify_canonical_case_read
+        before, packet, after, params = self._fixture()
+        for key, value in (("receiptSha256", "a"*64), ("pointCount", True), ("pointCount", 2), ("pointCount", 488),
+                           ("documentId", "a"*64), ("routeGeneration", "a"*64),
+                           ("selectionSha256", "c"*64), ("snapshotSha256", "d"*64)):
+            with self.subTest(publication=key), self.assertRaises(EvidenceError):
+                self._verify(before, packet, {**after, "publication": {**after["publication"], key: value}}, params)
+        for key, value in (("revisionId", "a"*64), ("text", "different"), ("physicalPage", True)):
+            with self.subTest(page=key), self.assertRaises(EvidenceError):
+                self._verify(before, {**packet, "pages": [{**packet["pages"][0], key: value}]}, after, params)
+        raw = self._wire(before)
+        for invalid in (b'{"schema":"duplicate",'+raw[1:], raw.replace(b'"pointCount":1', b'"pointCount":1,"pointCount":1'),
+                        b" "*9000 + raw, b"\xff"):
+            with self.assertRaises(EvidenceError):
+                verify_canonical_case_read(observation_before=invalid, packet=self._wire(packet),
+                    observation_after=self._wire(after), **params)
