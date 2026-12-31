@@ -126,7 +126,7 @@ class DurableExtraction:
             return "B_INPUT_PLAN"
         return {"EVIDENCE_BOUND":"BINDING", "INPUT_BOUND":"BINDING", "PARSED_GROUPED":"INPUT_BOUND",
                 "ORDERED_A_COMMITTED":"PARSED_GROUPED", "B_INPUT_PLAN":"ORDERED_A_COMMITTED",
-                "B_OUTPUTS":"B_INPUT_PLAN"}.get(name)
+                "B_OUTPUTS":"B_INPUT_PLAN", "NATIVE_FINAL_PREPARED":"B_OUTPUTS"}.get(name)
 
     def require_stage(self, name):
         raw = self._read("stage-" + _digest(name.encode()))

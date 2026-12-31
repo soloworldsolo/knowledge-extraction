@@ -62,16 +62,35 @@ def raw_fields(groups, binding):
 
 def project(bundle, candidates, item, pages):
     """Return full private frame and eligible singleton raw stock candidates only."""
+    return _project(bundle, candidates, item, pages, native=False)
+
+
+def project_native_fixture(bundle, candidates, binding, pages):
+    """Exact native UUID projection, only for the closed synthetic scope."""
+    return _project(bundle, candidates, binding, pages, native=True)
+
+
+def _project(bundle, candidates, item, pages, *, native):
     require(type(bundle) is dict and set(bundle) >= {"binding", "rows", "raw_provider_groups"})
     require(len(encode(bundle)) <= MAX_FRAME)
     binding = bundle["binding"]
-    require(type(binding) is dict and all(binding.get(k) == item[k] for k in BINDING))
-    require(all(type(binding.get(k)) is str and _HEX.fullmatch(binding[k])
-                for k in (*BINDING, "model_manifest_sha256", "parser_sha256")))
+    if native:
+        require(binding == item and encode(binding) == encode(item))
+        publication = native_fixture_publication(binding, pages)
+        document, source, snapshot = (publication[k] for k in ("documentId", "sourceSha256", "snapshotSha256"))
+    else:
+        require(type(binding) is dict and all(binding.get(k) == item[k] for k in BINDING))
+        require(all(type(binding.get(k)) is str and _HEX.fullmatch(binding[k]) is not None
+                    for k in (*BINDING, "model_manifest_sha256", "parser_sha256")))
+        document, source, snapshot = (item[k] for k in ("document_id", "source_sha256", "snapshot_sha256"))
     require(type(binding.get("model")) is str and 0 < len(binding["model"]) <= 256)
     groups, rows = bundle["raw_provider_groups"], bundle["rows"]
     require(type(groups) is list and 1 <= len(groups) <= 256 and type(rows) is list
             and 1 <= len(rows) == len(candidates) <= 10000)
+    if native:
+        require(all(type(g) is dict and set(g) == {"group","stage","page","sha256","raw"}
+                    and type(g["group"]) is int and type(g["page"]) is int
+                    for g in groups))
     fields = raw_fields(groups, binding)
     require(len(fields) == len(rows))
     cohorts = Counter(x.get("candidate_id") for x in candidates)
@@ -85,6 +104,12 @@ def project(bundle, candidates, item, pages):
         sid = mapping.get("stock_id")
         require(type(oid) is str and _OCCURRENCE.fullmatch(oid) and oid not in seen)
         require(type(sid) is str and _STOCK.fullmatch(sid) and sid == raw.get("candidate_id"))
+        if native:
+            from knowledge_engine.extraction_anchors import raw_candidate_id
+            require(raw_candidate_id(raw) == sid
+                    and type(mapping.get("ordinal")) is int and type(mapping.get("page")) is int
+                    and encode(mapping.get("engine")) == encode(raw)
+                    and oid == "diagnostic-" + digest(encode([binding,ordinal,*field[:4]])))
         require(mapping.get("ordinal") == ordinal and mapping.get("engine") == raw
                 and mapping.get("row_sha256") == digest(encode(raw)))
         require(tuple(mapping.get(k) for k in ("group", "object_ordinal", "field_name_sha256", "value_sha256")) == field[:4])
@@ -97,19 +122,23 @@ def project(bundle, candidates, item, pages):
         attrs = attrs or {}
         require(all(raw.get(k) == attrs.get(k) for k in ("subject","predicate","object","attribution"))
                 and raw.get("evidence_class") == attrs.get("evidence_class","explicit_statement"))
+        if native:
+            require(encode([raw.get(k) for k in ("subject","predicate","object","attribution","evidence_class")])
+                    == encode([attrs.get(k) for k in ("subject","predicate","object","attribution")]
+                              + [attrs.get("evidence_class","explicit_statement")]))
         seen.add(oid)
         raw_bytes = encode(raw)
         require(stock_content.setdefault(sid, raw_bytes) == raw_bytes)
         n = raw["page_number"]
         require(type(n) is int and n in by_page)
         p = by_page[n]
-        require(raw["document_id"] == item["document_id"] and raw["revision_id"] == item["revision_id"]
+        revision = p["revision_id"] if native else item["revision_id"]
+        require(raw["document_id"] == document and raw["revision_id"] == revision
                 and raw["text_sha256"] == p["text_sha256"] == digest(p["text"].encode())
                 and raw["page_extraction_status"] == p["extraction_status"])
         require((mapping.get("document"), mapping.get("revision"), mapping.get("source"),
                  mapping.get("snapshot"), mapping.get("page"), mapping.get("page_digest"))
-                == (item["document_id"], item["revision_id"], item["source_sha256"],
-                    item["snapshot_sha256"], n, p["text_sha256"]))
+                == (document, revision, source, snapshot, n, p["text_sha256"]))
         qualified = eligible(raw)
         require(mapping.get("eligible") is qualified)
         if raw["anchor_status"] == "exact_unique_text":
@@ -118,8 +147,11 @@ def project(bundle, candidates, item, pages):
             quote = raw["exact_quote"]
             require(type(a) is int and type(b) is int and 0 <= a < b <= len(text) and quote == text[a:b]
                     and text.find(quote) == a and text.find(quote, a + 1) < 0)
-            require(mapping.get("codepoints") == [a, b] and mapping.get("utf8") ==
-                    [len(text[:a].encode()), len(text[:b].encode()), digest(quote.encode())])
+            coordinates = [len(text[:a].encode()), len(text[:b].encode()), digest(quote.encode())]
+            require(mapping.get("codepoints") == [a, b] and mapping.get("utf8") == coordinates)
+            if native:
+                require(encode(mapping["codepoints"]) == encode([a,b])
+                        and encode(mapping["utf8"]) == encode(coordinates))
         else:
             require(raw.get("char_start") is None and raw.get("char_end") is None
                     and mapping.get("codepoints") == [None, None] and mapping.get("utf8") is None)
@@ -135,6 +167,19 @@ def project(bundle, candidates, item, pages):
 
 def build_bundle(binding, groups, candidates, pages):
     """Build one-to-one provider association; if parser ordering diverges, hold."""
+    return _build_bundle(binding, groups, candidates, pages, native=False)
+
+
+def build_native_fixture_bundle(binding, groups, candidates, pages):
+    return _build_bundle(binding, groups, candidates, pages, native=True)
+
+
+def _build_bundle(binding, groups, candidates, pages, *, native):
+    if native:
+        publication = native_fixture_publication(binding, pages)
+        document, source, snapshot = (publication[k] for k in ("documentId", "sourceSha256", "snapshotSha256"))
+    else:
+        document, source, snapshot = (binding[k] for k in ("document_id", "source_sha256", "snapshot_sha256"))
     fields = raw_fields(groups, binding)
     require(len(fields) == len(candidates))
     coordinates = {page["physical_page"]:page for page in pages}
@@ -150,8 +195,89 @@ def build_bundle(binding, groups, candidates, pages):
         rows.append({"occurrence_id":oid,"stock_id":raw["candidate_id"],"ordinal":ordinal,
                      "unit":stage,"group":group,"object_ordinal":obj,"field_name_sha256":field_sha,
                      "value_sha256":value_sha,"engine":raw,"row_sha256":digest(encode(raw)),
-                     "document":binding["document_id"],"revision":binding["revision_id"],
-                     "source":binding["source_sha256"],"snapshot":binding["snapshot_sha256"],
+                     "document":document,"revision":p["revision_id"] if native else binding["revision_id"],
+                     "source":source,"snapshot":snapshot,
                      "page":page,"page_digest":p["text_sha256"],"codepoints":[a,b],"utf8":utf8,
                      "eligible":eligible(raw)})
     return {"binding":binding,"rows":rows,"raw_provider_groups":groups}
+
+
+_NATIVE_BINDING = {"schema", "job_binding", "attemptId", "leaseExpiresAt",
+                   "model", "model_manifest_sha256", "parser_sha256"}
+
+
+def native_fixture_publication(binding, pages):
+    """Verify the exact native page UUID roster against expected V2 publication."""
+    from knowledge_engine.canonical_job_packet import _binding, _expiry
+    from knowledge_engine.private_canonical_evidence import _uuid, verify_projection
+    require(type(binding) is dict and set(binding) == _NATIVE_BINDING
+            and binding["schema"] == "KE_CANONICAL_DISPATCH_FIXTURE_CHECKPOINT_V2"
+            and _uuid(binding["attemptId"])
+            and all(type(binding[k]) is str and _HEX.fullmatch(binding[k])
+                    for k in ("model_manifest_sha256", "parser_sha256"))
+            and type(binding["model"]) is str and 0 < len(binding["model"]) <= 256)
+    _binding(binding["job_binding"])
+    _expiry(binding["leaseExpiresAt"])
+    publication = binding["job_binding"]["publication"]
+    require(type(pages) is list and 1 <= len(pages) <= 32)
+    packet = {k: publication[k] for k in ("caseId", "documentId", "indexJobId",
+              "sourceSha256", "nativePacketSha256", "snapshotSha256")}
+    wire_pages = []
+    for p in pages:
+        require(type(p) is dict and set(p) == {"document_id", "revision_id", "physical_page",
+                "page_number", "text", "text_sha256", "char_length", "extraction_status"}
+                and p["document_id"] == publication["documentId"]
+                and type(p["page_number"]) is int and p["page_number"] == p["physical_page"]
+                and type(p["char_length"]) is int and type(p["text"]) is str
+                and p["char_length"] == len(p["text"])
+                and p["extraction_status"] == "extracted_unverified")
+        wire_pages.append({"physicalPage": p["physical_page"], "revisionId": p["revision_id"],
+                           "text": p["text"], "textSha256": p["text_sha256"]})
+    packet["pages"] = wire_pages
+    verify_projection(packet, publication_before=publication, publication_after=publication)
+    return publication
+
+
+class NativeWorkspaceFixture:
+    """Explicit prepared synthetic scope; not enrollment, not a runtime gate.
+
+    Reuses an open existing DurableExtraction checkpoint and the fixture's
+    exact fresh observe callback. No real provider or legacy fallback.
+    """
+    def __init__(self, session, checkpoint, pages):
+        from knowledge_engine.canonical_dispatch import CanonicalDispatchFixture
+        from knowledge_engine.durable_extraction import DurableExtraction
+        require(type(session) is CanonicalDispatchFixture and type(checkpoint) is DurableExtraction
+                and checkpoint.reconcile == session.reconcile_checkpoint and checkpoint.fd is not None)
+        binding = checkpoint.binding_data
+        expected = session.checkpoint_binding()
+        require({k: binding[k] for k in expected} == expected)
+        publication = native_fixture_publication(binding, pages)
+        self._session, self._checkpoint = session, checkpoint
+        self._binding = encode(binding)
+        self._pages = encode(pages)
+        self._key = "native-v2:" + ":".join([publication["caseId"], publication["documentId"],
+            publication["snapshotSha256"], binding["job_binding"]["jobId"], binding["attemptId"]])
+        self.current("inspect")
+
+    @property
+    def key(self):
+        return self._key
+
+    @property
+    def binding(self):
+        return json.loads(self._binding)
+
+    @property
+    def pages(self):
+        return json.loads(self._pages)
+
+    @property
+    def checkpoint(self):
+        return self._checkpoint
+
+    def current(self, phase):
+        require(self._checkpoint.fd is not None and encode(self._checkpoint.binding_data) == self._binding
+                and self._checkpoint.reconcile == self._session.reconcile_checkpoint)
+        self._checkpoint._assert_custody()
+        self._session.reconcile_checkpoint(phase)

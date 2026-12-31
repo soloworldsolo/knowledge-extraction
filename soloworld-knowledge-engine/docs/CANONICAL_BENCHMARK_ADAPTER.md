@@ -256,3 +256,63 @@ BFF sender and KE packet-machine profiles, exact committed scoped job
 and native page UUID checkpoint/Workspace/review custody, real dedicated
 protected HTTP transport and end-to-end verification. No legacy digest,
 human credential, mocked transport or synthetic identity qualifies.
+
+
+## Native UUID same-ledger synthetic Workspace (#240)
+
+An explicitly prepared `NativeWorkspaceFixture`, bound to an already open
+existing `DurableExtraction` checkpoint and the exact synthetic dispatch
+observation callback, exercises the existing schema2 Workspace state and
+audit. It cannot be constructed with legacy evidence, discovery, guard,
+case or regional authority; it cannot be exposed by HTTP or polled. Reopen
+without explicit exact native scope fails even if its native marker is
+stripped. Native scope key is
+`native-v2:<case UUID>:<document UUID>:<snapshot SHA>:<job UUID>:<attempt UUID>`
+with the complete typed job binding, exact synthetic config/model pins
+and canonical physical page UUID roster. It is not a synthetic legacy
+revision hash. The Workspace writes the same locked state/audit, never a
+second candidate or approval ledger.
+
+The shared stock occurrence projection uses each actual physical page
+revision UUID for native rows, explicitly revalidates raw stock IDs and
+raw group/field/ordinal/character/UTF8 identity, and preserves every
+occurrence and quarantined duplicate. The existing guarded run-scoped
+candidate record function supplies review-local IDs; the original stock
+ID remains unchanged in each private raw occurrence. The native fixture
+requires complete captured stock A/B ordered stage pins including A raw
+group digests and the checkpoint's B_OUTPUTS. A new NATIVE_FINAL_PREPARED
+stage pins the exact full private frame, review projection, status and
+durations under the existing checkpoint lineage, not an altered
+Workspace self-hash. The existing Workspace FINAL_PREPARED CAS /
+WORKSPACE_COMMITTED / ACK functions then commit, resume and rederive the
+initial exact projection against the checkpoint pin, with a fresh
+synthetic scope observation before commit/release. No parser or provider
+is replayed during this recovery. All synthetic results remain incomplete
+with provisional, fact-not-verified review rows and complete private
+quarantine; there is no claim of full extraction.
+
+The private fixture-only current review path uses existing candidate
+version, display-edit/reject rules and existing state audit, with exact
+synthetic reviewer identity and rederived initial evidence plus audit
+history. It rejects stale versions, foreign identity, approve/merge,
+legacy access and changed source/initial committed frame. It does not
+provide a real review grant, accepted assertion receipt or graph
+publication. A lease-bound machine capability is not sufficient for
+actual independent human review after extraction. That requires separate
+current real human/publication authorization and proper native receipt
+integration. Coherent rollback of all local checkpoints and Workspace
+storage is not independently detected by this fixture.
+
+The synthetic test executes actual stock A/B using only fictional parser
+responses, exact raw groups and existing DurableExtraction stage
+operations: two physical UUID pages, four raw rows, three raw groups,
+two provisional candidates, two repeated ambiguous unanchored rows
+retained privately; exact Tamil character/UTF8 provenance. Independent
+fresh fixture sessions reopen after FINAL_PREPARED and before ACK,
+without parser replay, then edit/reject and reopen the same audit.
+A changed persisted frame with a recomputed self-hash, and a changed
+committed raw group, are withheld by the exact checkpoint pin; foreign
+attempt, legacy reopen, HTTP and current revoked observation deny.
+The initial macOS temporary /var path alias failed exact custody and was
+corrected only by resolving the synthetic fixture path; guard unchanged.
+No authentic provider or actual human/job/DB/graph authority is exercised.
