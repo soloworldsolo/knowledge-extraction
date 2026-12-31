@@ -59,15 +59,25 @@ def _proposed_label(value) -> str:
     return value if type(value) is str and value.strip() else "Not specified"
 
 
-def write_outputs(output: Path, manifest: dict, pages: list[dict], candidates: list[dict],
-                  relationships: list[dict], smoke: bool = False, *, stats=()) -> dict:
-    output.mkdir(parents=True, exist_ok=True)
-    all_candidates = candidates + relationships
+def _partition_report_candidates(all_candidates: list[dict]):
+    # Native candidate dictionaries have value-based eligibility. Equal rows
+    # therefore have the same classification, including distinct equal copies.
+    # Keep the existing validation/eligibility evaluation order, then identify
+    # the eligible references without repeated full-dictionary comparisons.
     verified = [c for c in all_candidates if c["validation_status"] == "verified"]
     eligible = [c for c in verified if c.get("anchor_status") == "exact_unique_text"
                 and c.get("page_extraction_status") == "extracted_unverified"
                 and not currency_unresolved(c)]
-    quarantined = [c for c in all_candidates if c not in eligible]
+    eligible_references = {id(c) for c in eligible}
+    quarantined = [c for c in all_candidates if id(c) not in eligible_references]
+    return verified, eligible, quarantined
+
+
+def write_outputs(output: Path, manifest: dict, pages: list[dict], candidates: list[dict],
+                  relationships: list[dict], smoke: bool = False, *, stats=()) -> dict:
+    output.mkdir(parents=True, exist_ok=True)
+    all_candidates = candidates + relationships
+    verified, eligible, quarantined = _partition_report_candidates(all_candidates)
     consolidated = deduplicate(eligible)
     pass_counts = {
         stage: {status: sum(e["pass"] == stage and e["status"] == status for e in stats)
