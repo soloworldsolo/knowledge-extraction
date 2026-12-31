@@ -241,10 +241,25 @@ libraries, current/foreign identity/time, signature/algorithm and key
 negatives; one disposable TLS1.3 loopback JWKS server exercises the
 actual fixed pinned-CA TLS1.3 client, wrong CA, a sequential TLS1.2-only
 server refused before HTTP, wrong Content-Type and redirect refusal and
-clean shutdown. The four-second urllib timeout is socket inactivity, not a
-proven absolute network deadline; monotonic checks reject late reads but
-slow response headers or an in-progress socket operation can outlast that
-budget. The actual receiver remains held until total-deadline qualification. No actual Keycloak, private source,
+clean shutdown. The dedicated verifier now shares the actual optional
+`ProtectedHttps` client with the fixed packet/observe POST paths. The former
+urllib inactivity-only timeout was insufficient. Existing aiohttp 3.14.1
+(`protected-transport` extra, separate from the four-wheel JOSE lock) uses
+a single numeric loopback connection with the exact configured Host and TLS
+certificate identity, TLS1.3 pinned CA, no DNS, proxies, redirects, cookies,
+decompression or second connection attempt. A four-second monotonic
+absolute request cancellation covers TCP, TLS handshake, headers and streamed
+bounded body; connection abort is local cleanup, not an unbounded remote
+shutdown handshake. A late result after cleanup is withheld. This is a
+network deadline in an executing event loop, not a process scheduling
+real-time guarantee. Header parser field/line/count caps and a 32 KiB
+aggregate check, explicit length or chunk framing, per-operation byte caps,
+wrong status/type and partial/oversized data withhold. Synthetic slow-drip
+header/body and stalled TLS handshake controls shorten the same deadline,
+observe denial and peer close; GET/POST disconnect cannot retry. No live
+transport enrollment or provider admission follows from this test. Runtime
+dependency closure must be separately qualified before enrollment (the
+existing four-wheel JOSE lock does not claim to cover aiohttp). No actual Keycloak, private source,
 machine credentials or provider/DB access. The initial combined test
 run exposed two test-fixture failures because the old positive fixture
 enabled every listed flag; the old affirmative flag roster was retained,
@@ -253,8 +268,9 @@ denial controls. No production guard was relaxed.
 
 Remaining true activation requirements include independently enrolled
 BFF sender and KE packet-machine profiles, exact committed scoped job
-and native page UUID checkpoint/Workspace/review custody, real dedicated
-protected HTTP transport and end-to-end verification. No legacy digest,
+and native page UUID multi-job checkpoint/Workspace/review custody, shared
+exact issuer/native extraction configuration digest, and end-to-end
+verification using the dedicated protected transport. No legacy digest,
 human credential, mocked transport or synthetic identity qualifies.
 
 

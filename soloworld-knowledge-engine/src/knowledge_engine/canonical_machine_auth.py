@@ -11,16 +11,13 @@ import base64
 import json
 from importlib.metadata import version
 import re
-import ssl
 import time
-from urllib.error import HTTPError
 from urllib.parse import urlsplit
-from urllib.request import HTTPSHandler, ProxyHandler, Request, build_opener
 
 from knowledge_engine.canonical_case_read import _issuer
-from knowledge_engine.evidence_client import EvidenceError, _NoRedirect, _unique_keys, _reject_constant
+from knowledge_engine.evidence_client import EvidenceError, _unique_keys, _reject_constant
 from knowledge_engine.private_canonical_evidence import _digest
-from knowledge_engine.tls_trust import client_tls_context
+from knowledge_engine.protected_https import ProtectedHttps
 
 _MAX_JWKS = 65536
 _MAX_JWT = 16384
@@ -166,11 +163,9 @@ class MachineJwtVerifier:
               and sha256(ca_pem).hexdigest() == ca_sha256)
         try:
             _machine_dependencies()  # Missing/changed dependency denies before any client.
-            # No ambient CA/default trust, token-provided JWKS URL, redirects
-            # or proxies. No credentials are sent to the key endpoint.
-            context = client_tls_context(pinned_ca=ca_pem.decode("ascii"))
-            context.minimum_version = ssl.TLSVersion.TLSv1_3
-            self._opener = build_opener(ProxyHandler({}), _NoRedirect(), HTTPSHandler(context=context))
+            endpoint = urlsplit(profile.issuer)
+            self._transport = ProtectedHttps("https://" + endpoint.netloc, ca_pem=ca_pem,
+                ca_sha256=ca_sha256, jwks_path=endpoint.path + "/protocol/openid-connect/certs")
             self._profile = profile
         except Exception:
             pass
@@ -179,45 +174,12 @@ class MachineJwtVerifier:
         raise EvidenceError("Canonical machine authentication withheld") from None
 
     def _fetch_jwks(self):
-        url = self._profile.jwks_url
-        # urllib's timeout is socket inactivity, not an absolute cancellation
-        # deadline. These monotonic checks withhold late returns; they cannot
-        # bound slow-drip headers or an in-flight read to exactly four seconds.
-        # Actual receiver activation remains held until total deadline proof.
-        deadline = time.monotonic() + 4.0
-        request = Request(url, headers={"Accept": "application/json", "Accept-Encoding": "identity"}, method="GET")
-        with self._opener.open(request, timeout=4.0) as response:
-            types = response.headers.get_all("Content-Type", [])
-            encodings = response.headers.get_all("Content-Encoding", [])
-            lengths = response.headers.get_all("Content-Length", [])
-            _need(response.status == 200 and response.geturl() == url and len(types) == 1
-                  and response.headers.get_content_type() == "application/json"
-                  and (not encodings or len(encodings) == 1 and encodings[0].lower() == "identity")
-                  and len(lengths) <= 1)
-            length = None
-            if lengths:
-                _need(re.fullmatch(r"[0-9]{1,5}", lengths[0]) is not None)
-                length = int(lengths[0])
-                _need(0 < length <= _MAX_JWKS)
-            body = bytearray()
-            while True:
-                _need(time.monotonic() < deadline)
-                chunk = response.read1(min(8192, _MAX_JWKS + 1 - len(body)))
-                _need(time.monotonic() < deadline and type(chunk) is bytes
-                      and len(chunk) + len(body) <= _MAX_JWKS)
-                if not chunk:
-                    break
-                body.extend(chunk)
-            _need(bool(body) and (length is None or len(body) == length)
-                  and time.monotonic() < deadline)
-            return bytes(body)
+        return self._transport.jwks()
 
     def verify(self, token):
         try:
             _need(type(token) is str and 0 < len(token) <= _MAX_JWT)
             return _verify_signed(token, self._fetch_jwks(), self._profile)
-        except HTTPError as exc:
-            exc.close()
         except Exception:
             pass
         raise EvidenceError("Canonical machine authentication withheld") from None
