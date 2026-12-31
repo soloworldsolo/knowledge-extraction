@@ -34,13 +34,28 @@ class BenchmarkOccurrenceCapture:
         job/config/packet authority. Never synthesize a legacy revision hash.
         """
         from knowledge_engine.canonical_case_read import CanonicalReadCompatibility, EXECUTION_DENIED
-        from knowledge_engine.private_canonical_evidence import CanonicalPrivatePage, verify_projection
 
         if (type(observation) is not CanonicalReadCompatibility
                 or observation.execution != EXECUTION_DENIED
                 or type(observation.projection) is not VerifiedCanonicalProjection):
             raise ValueError("Benchmark canonical preparation withheld")
-        source = observation.projection
+        return cls._prepare_projection(observation.projection)
+
+    @classmethod
+    def prepare_canonical_job_packet(cls, observation):
+        """Reuse the exact native preparation seam, never dispatch or persist."""
+        from knowledge_engine.canonical_job_packet import CanonicalJobPacket, EXECUTION_UNQUALIFIED
+
+        if (type(observation) is not CanonicalJobPacket
+                or observation.execution != EXECUTION_UNQUALIFIED
+                or type(observation.projection) is not VerifiedCanonicalProjection):
+            raise ValueError("Benchmark canonical preparation withheld")
+        return cls._prepare_projection(observation.projection,
+                                       expected_publication=observation.binding["publication"])
+
+    @classmethod
+    def _prepare_projection(cls, source, *, expected_publication=None):
+        from knowledge_engine.private_canonical_evidence import CanonicalPrivatePage, verify_projection
         if (type(source.pages) is not tuple or not 1 <= len(source.pages) <= 32
                 or any(type(page) is not CanonicalPrivatePage for page in source.pages)
                 or type(source.point_count) is not int or not 1 <= source.point_count <= 487):
@@ -53,6 +68,8 @@ class BenchmarkOccurrenceCapture:
                        "snapshotSha256": source.snapshot_sha256, "routeGeneration": source.route_generation,
                        "pointCount": source.point_count, "pointSetSha256": source.point_set_sha256,
                        "selectionSha256": source.selection_sha256, "receiptSha256": source.receipt_sha256}
+        if expected_publication is not None and publication != expected_publication:
+            raise ValueError("Benchmark canonical preparation withheld")
         packet = {k: publication[k] for k in ("caseId", "documentId", "indexJobId", "sourceSha256",
                   "nativePacketSha256", "snapshotSha256")}
         packet["pages"] = [{"physicalPage": p.physical_page, "revisionId": p.revision_id,

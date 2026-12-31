@@ -127,3 +127,35 @@ unit controls run with:
 cd tools
 python3 -B -m unittest -v test_score_grounded_extraction
 ```
+
+## Closed canonical job packet wire (#240)
+
+The new `verify_job_packet` source seam in `canonical_job_packet.py`
+accepts the agreed V2 closed producer wire. Separate authenticated packet
+and observe operations each identify the exact job UUID, attempt UUID and
+fresh nonce; the packet response has the existing seven-field SQL45 source
+packet, and the observe response has only metadata. The consumer compares
+both to an independently expected immutable eleven-field V2 binding and
+committed attempt/expiry, rejects mismatched or reused expected nonces, and
+requires exact UTC six-digit fractional-second expiry and a supplied trusted
+UTC clock observation before expiry. It reuses the existing complete
+canonical page hash, order, UUID, snapshot and publication verifier. The
+metadata-only observation cannot substitute itself for the packet.
+
+The resulting object explicitly remains NOT_QUALIFIED_FOR_DISPATCH. The
+pure parser does not issue a permit, attest authentication or require IAM
+credentials. There is still no enrolled scoped runtime connector; a future
+protected caller must independently verify full current authority and
+commit/read responses before effects, not take binding, expiry, clock or
+nonce from a client assertion. Two matching snapshots are not a guarantee
+of wall-clock revocation order. No route, polling, workspace or provider
+activation, retry or legacy hexadecimal digest fallback is exposed.
+
+`BenchmarkOccurrenceCapture.prepare_canonical_job_packet` shares the already
+reviewed integrity-only canonical page preparation, preserves each actual
+native page revision UUID, and compares its publication back to the typed
+job binding. The legacy Workspace/occurrence bundle still expects a single
+legacy revision hash and must not accept this packet by fabricated digest.
+The future durable handoff must support native page UUID scope and current
+authority directly in the existing checkpoint/review lifecycle. Existing
+read compatibility, stock A/B behavior and benchmark semantics are unchanged.
