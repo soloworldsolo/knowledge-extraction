@@ -4,7 +4,7 @@ from decimal import Decimal
 from hashlib import sha256
 import re
 from uuid import UUID
-from knowledge_engine.evidence_client import EvidenceError, canonical_sha256
+from knowledge_engine.evidence_wire import EvidenceError, canonical_sha256
 
 WIRE = "poppler_ke_region_admission_v1"
 SCOPE = "poppler_ke_region_scope_v1"

@@ -4,6 +4,9 @@ on:
     paths:
       - '.github/workflows/evidence-origin-validation.yml'
       - 'soloworld-knowledge-engine/src/knowledge_engine/evidence_client.py'
+      - 'soloworld-knowledge-engine/src/knowledge_engine/evidence_wire.py'
+      - 'soloworld-knowledge-engine/src/knowledge_engine/regional_admission.py'
+      - 'soloworld-knowledge-engine/tests/test_evidence_wire.py'
       - 'soloworld-knowledge-engine/tests/test_evidence_origin_validation.py'
       - 'soloworld-knowledge-engine/src/knowledge_engine/collaborative_http.py'
       - 'soloworld-knowledge-engine/src/knowledge_engine/collaborative_auth.py'
@@ -77,6 +80,7 @@ jobs:
               "test_canonical_benchmark_adapter.py",
               "test_benchmark_occurrence_capture.py",
               "test_extraction_anchors.py",
+              "test_evidence_wire.py",
           ):
               part = unittest.defaultTestLoader.discover("tests", pattern=name)
               count = part.countTestCases()

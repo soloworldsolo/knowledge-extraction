@@ -11,15 +11,12 @@ from urllib.parse import urlencode, urlsplit
 from urllib.request import HTTPRedirectHandler, HTTPSHandler, ProxyHandler, Request, build_opener
 
 from knowledge_engine.tls_trust import client_tls_context
+from knowledge_engine.evidence_wire import EvidenceError, canonical_sha256
 
 _SHA = re.compile(r"[0-9a-f]{64}")
 _MAX_RESPONSE = 33 * 1024 * 1024
 _MAX_PAGES = 10_000
 _MAX_RECONCILIATION_RESPONSE = 32 * 1024
-
-
-class EvidenceError(ValueError):
-    """Unavailable or invalid upstream evidence; callers must not fall back."""
 
 
 class _NoRedirect(HTTPRedirectHandler):
@@ -30,12 +27,6 @@ class _NoRedirect(HTTPRedirectHandler):
 def _require(condition, message):
     if not condition:
         raise EvidenceError(message)
-
-
-def canonical_sha256(value):
-    """Hash the bounded, typed JSON wire subset (no floats in these protocols)."""
-    blob = json.dumps(value, ensure_ascii=False, allow_nan=False, sort_keys=True, separators=(",", ":"))
-    return hashlib.sha256(blob.encode("utf-8")).hexdigest()
 
 
 def _id(value):
