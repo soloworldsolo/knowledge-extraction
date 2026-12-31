@@ -753,12 +753,16 @@ class CanonicalMachineJwtTests(TestCase):
             .sign(self.private,hashes.SHA256()).public_bytes(serialization.Encoding.PEM))
         with self.assertRaises(EvidenceError):
             MachineJwtVerifier(identity,ca_pem=ca,ca_sha256="0"*64)
+        try:
+            import aiohttp
+        except ImportError:
+            self.skipTest("Optional protected-transport dependency not installed")
         verifier=MachineJwtVerifier(identity,ca_pem=ca,ca_sha256=sha256(ca).hexdigest())
         self.assertEqual(verifier._profile.jwks_url,identity.issuer+"/protocol/openid-connect/certs")
         # Synthetic key-set bytes only, no actual Keycloak or network.
         from unittest.mock import patch
         with patch("knowledge_engine.canonical_machine_auth.version",return_value="wrong"), \
-             patch("knowledge_engine.canonical_machine_auth.build_opener",side_effect=AssertionError("must not open client")) as opener:
+             patch("knowledge_engine.canonical_machine_auth.ProtectedHttps",side_effect=AssertionError("must not open client")) as opener:
             with self.assertRaises(EvidenceError):
                 MachineJwtVerifier(identity,ca_pem=ca,ca_sha256=sha256(ca).hexdigest())
             opener.assert_not_called()
@@ -776,8 +780,14 @@ class CanonicalMachineJwtTests(TestCase):
         from tempfile import TemporaryDirectory
         from http.server import BaseHTTPRequestHandler,HTTPServer
         from ipaddress import ip_address
-        import os,ssl,threading
+        import os,ssl,threading,time,socket
+        from unittest.mock import patch
+        from knowledge_engine.protected_https import ProtectedHttps
 
+        try:
+            import aiohttp
+        except ImportError:
+            self.skipTest("Optional protected-transport dependency not installed")
         now=datetime.now(timezone.utc)
         def name(value):return x509.Name([x509.NameAttribute(NameOID.COMMON_NAME,value)])
         def common(subject,issuer,key):
@@ -800,22 +810,56 @@ class CanonicalMachineJwtTests(TestCase):
             .add_extension(x509.KeyUsage(digital_signature=True,content_commitment=False,key_encipherment=True,
                 data_encipherment=False,key_agreement=False,key_cert_sign=False,crl_sign=False,
                 encipher_only=False,decipher_only=False),critical=True)
-            .add_extension(x509.SubjectAlternativeName([x509.IPAddress(ip_address("127.0.0.1"))]),critical=False)
+            .add_extension(x509.SubjectAlternativeName([x509.IPAddress(ip_address("127.0.0.1")),x509.DNSName("localhost")]),critical=False)
             .add_extension(x509.ExtendedKeyUsage([ExtendedKeyUsageOID.SERVER_AUTH]),critical=False)
             .add_extension(x509.SubjectKeyIdentifier.from_public_key(self.other.public_key()),critical=False)
             .add_extension(x509.AuthorityKeyIdentifier.from_issuer_public_key(self.private.public_key()),critical=False)
             .sign(self.private,hashes.SHA256()))
-        calls=[]; mode=["ok"]; wire=self.jwks
+        calls=[]; accepts=[]; mode=["ok"]; wire=self.jwks
+        class CountedHTTPServer(HTTPServer):
+            def get_request(self):
+                request=super().get_request();accepts.append(1);return request
         class Handler(BaseHTTPRequestHandler):
             def log_message(self,*_):pass
             def do_GET(self):
                 calls.append((self.path,self.headers.get("Authorization"),self.headers.get("X-KE-Job-Capability")))
                 if mode[0]=="redirect":
                     self.send_response(302);self.send_header("Location","/never-follow");self.end_headers();return
-                self.send_response(200)
-                self.send_header("Content-Type","text/plain" if mode[0]=="wrong-type" else "application/json")
-                self.send_header("Content-Length",str(len(wire)))
-                self.end_headers();self.wfile.write(wire)
+                behavior=mode[0]
+                if behavior=="disconnect":
+                    self.connection.shutdown(socket.SHUT_RDWR);self.connection.close();return
+                try:
+                    if behavior=="slow-header":
+                        for piece in (b"HTTP/1.1 200 OK\r\n",b"Content-Type: application/json\r\n",
+                                      b"Content-Length: "+str(len(wire)).encode()+b"\r\n",b"\r\n",wire):
+                            self.wfile.write(piece);self.wfile.flush();time.sleep(.07)
+                        return
+                    self.send_response(200)
+                    self.send_header("Content-Type","text/plain" if behavior=="wrong-type" else "application/json")
+                    self.send_header("Content-Length",str(65537 if behavior=="oversize" else len(wire)))
+                    if behavior=="duplicate":self.send_header("Content-Type","application/json")
+                    if behavior=="large-headers":
+                        for index in range(10):self.send_header("X-Synthetic-"+str(index),"a"*5000)
+                    self.end_headers()
+                    if behavior=="slow-body":
+                        for i in range(0,len(wire),max(1,len(wire)//6)):
+                            self.wfile.write(wire[i:i+max(1,len(wire)//6)]);self.wfile.flush();time.sleep(.07)
+                    elif behavior=="truncated":
+                        self.wfile.write(wire[:3]);self.close_connection=True
+                    elif behavior!="oversize":
+                        self.wfile.write(wire)
+                except (BrokenPipeError,ConnectionResetError,ssl.SSLError,OSError):
+                    pass
+            def do_POST(self):
+                content=self.rfile.read(int(self.headers["Content-Length"]))
+                calls.append((self.path,self.headers.get("Authorization"),self.headers.get("X-KE-Job-Capability"),content))
+                if mode[0]=="disconnect":
+                    self.connection.shutdown(socket.SHUT_RDWR);self.connection.close();return
+                self.send_response(200);self.send_header("Content-Type","application/json")
+                self.send_header("Transfer-Encoding","chunked");self.end_headers()
+                if mode[0]=="chunk-overflow":
+                    self.wfile.write(b"4400\r\n"+b"x"*0x4400+b"\r\n0\r\n\r\n")
+                else:self.wfile.write(b"2\r\n{}\r\n0\r\n\r\n")
         with TemporaryDirectory() as scratch:
             cert=Path(scratch)/"cert.pem";key=Path(scratch)/"key.pem"
             cert.write_bytes(leaf.public_bytes(serialization.Encoding.PEM))
@@ -825,7 +869,7 @@ class CanonicalMachineJwtTests(TestCase):
                                                 serialization.NoEncryption()))
             ctx=ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER);ctx.minimum_version=ssl.TLSVersion.TLSv1_3
             ctx.load_cert_chain(cert,key)
-            with HTTPServer(("127.0.0.1",0),Handler) as server:
+            with CountedHTTPServer(("127.0.0.1",0),Handler) as server:
                 server.socket=ctx.wrap_socket(server.socket,server_side=True)
                 thread=threading.Thread(target=server.serve_forever,kwargs={"poll_interval":.01})
                 thread.start()
@@ -847,6 +891,54 @@ class CanonicalMachineJwtTests(TestCase):
                     with self.assertRaises(EvidenceError):
                         MachineJwtVerifier(profile,ca_pem=wrong_pem,ca_sha256=sha256(wrong_pem).hexdigest()).verify(token)
                     self.assertEqual(len(calls),3)
+                    for behavior in ("slow-header","slow-body"):
+                        with self.subTest(behavior=behavior):
+                            mode[0]=behavior;before=len(calls)
+                            with patch("knowledge_engine.protected_https._DEADLINE",.18):
+                                started=time.monotonic()
+                                with self.assertRaises(EvidenceError) as caught:verifier.verify(token)
+                                elapsed=time.monotonic()-started
+                                self.assertGreaterEqual(elapsed,.10);self.assertLess(elapsed,.65)
+                                self.assertIsNone(caught.exception.__context__)
+                                self.assertIsNone(caught.exception.__cause__)
+                            self.assertEqual(len(calls),before+1)
+                            # Owned fixture handler has a finite artificial schedule.
+                            time.sleep(.45)
+                    for behavior in ("truncated","oversize","duplicate","large-headers","disconnect"):
+                        with self.subTest(behavior=behavior):
+                            mode[0]=behavior;before=len(calls);connections=len(accepts)
+                            with self.assertRaises(EvidenceError):verifier.verify(token)
+                            self.assertEqual(len(calls),before+1)
+                            self.assertEqual(len(accepts),connections+1)
+                    # Hostname certificate identity remains exact, while
+                    # the socket connects to numeric loopback without DNS.
+                    mode[0]="ok"
+                    local=MachineJwtProfile(f"https://localhost:{server.server_port}/realms/fixture",
+                        self.profile.subject,self.profile.client,self.profile.audience)
+                    local_verifier=MachineJwtVerifier(local,ca_pem=root_pem,ca_sha256=sha256(root_pem).hexdigest())
+                    with patch("socket.getaddrinfo",side_effect=AssertionError("DNS forbidden")):
+                        self.assertEqual(local_verifier.verify(self.signed({**self.claims,"iss":local.issuer})).subject,local.subject)
+                    # Protected POST path uses separate fixed BFF origin and
+                    # accepts bounded HTTP-library chunk framing without replay.
+                    origin=f"https://127.0.0.1:{server.server_port}"
+                    transport=ProtectedHttps(origin,ca_pem=root_pem,ca_sha256=sha256(root_pem).hexdigest())
+                    payload=b'{"jobId":"11111111-1111-4111-8111-111111111111","attemptId":"22222222-2222-4222-8222-222222222222","nonce":"' + b"0"*64 + b'"}'
+                    mode[0]="ok"
+                    for operation in ("packet","observe"):
+                        self.assertEqual(transport.job(operation,payload,bearer="a.b.c",capability="1"*64),b"{}")
+                        self.assertEqual(calls[-1],("/internal/private-ke/v2/"+operation,"Bearer a.b.c","1"*64,payload))
+                    mode[0]="chunk-overflow";before=len(calls)
+                    with self.assertRaises(EvidenceError):transport.job("observe",payload,bearer="a.b.c",capability="1"*64)
+                    self.assertEqual(len(calls),before+1)
+                    mode[0]="disconnect";before=len(calls);connections=len(accepts)
+                    with self.assertRaises(EvidenceError) as caught:
+                        transport.job("observe",payload,bearer="a.b.c",capability="1"*64)
+                    self.assertEqual(len(calls),before+1)
+                    self.assertEqual(len(accepts),connections+1)
+                    self.assertIsNone(caught.exception.__context__);self.assertIsNone(caught.exception.__cause__)
+                    with self.assertRaises(EvidenceError):transport.job("other",payload,bearer="a.b.c",capability="1"*64)
+                    self.assertEqual(len(calls),before+1)
+                    final_count=len(calls)
                 finally:
                     server.shutdown();thread.join(2);self.assertFalse(thread.is_alive())
             # Same exact synthetic certificate, but the server permits only
@@ -864,9 +956,36 @@ class CanonicalMachineJwtTests(TestCase):
                     verifier=MachineJwtVerifier(profile,ca_pem=root_pem,ca_sha256=sha256(root_pem).hexdigest())
                     token=self.signed({**self.claims,"iss":profile.issuer})
                     with self.assertRaises(EvidenceError):verifier.verify(token)
-                    self.assertEqual(len(calls),3)
+                    self.assertEqual(len(calls),final_count)
                 finally:
                     server.shutdown();thread.join(2);self.assertFalse(thread.is_alive())
+            # TLS handshake peer accepts TCP and receives ClientHello but never
+            # responds. Client must close the exact owned connection on deadline.
+            peer_closed=threading.Event()
+            with socket.socket() as listener:
+                listener.bind(("127.0.0.1",0));listener.listen(1);listener.settimeout(1.5)
+                def stall():
+                    conn,_=listener.accept()
+                    with conn:
+                        conn.settimeout(1.5)
+                        try:
+                            while conn.recv(8192):pass
+                        except ConnectionResetError:
+                            peer_closed.set()
+                        else:
+                            peer_closed.set()
+                thread=threading.Thread(target=stall);thread.start()
+                try:
+                    port=listener.getsockname()[1]
+                    held=ProtectedHttps(f"https://127.0.0.1:{port}",ca_pem=root_pem,
+                                       ca_sha256=sha256(root_pem).hexdigest(),jwks_path="/realms/fixture/protocol/openid-connect/certs")
+                    with patch("knowledge_engine.protected_https._DEADLINE",.18):
+                        started=time.monotonic()
+                        with self.assertRaises(EvidenceError):held.jwks()
+                        self.assertLess(time.monotonic()-started,.65)
+                    self.assertTrue(peer_closed.wait(.6))
+                finally:
+                    thread.join(2);self.assertFalse(thread.is_alive())
 
 
 class NativeWorkspaceLedgerTests(TestCase):
