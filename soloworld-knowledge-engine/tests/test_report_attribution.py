@@ -8,6 +8,16 @@ from unittest import TestCase
 from knowledge_engine.outputs import deduplicate, write_outputs
 
 
+def _incumbent_partition(rows):
+    # Exact previous implementation: membership compared entire dictionaries.
+    from knowledge_engine.numeric_evidence import currency_unresolved
+    verified = [c for c in rows if c["validation_status"] == "verified"]
+    eligible = [c for c in verified if c.get("anchor_status") == "exact_unique_text"
+                and c.get("page_extraction_status") == "extracted_unverified"
+                and not currency_unresolved(c)]
+    return verified, eligible, [c for c in rows if c not in eligible]
+
+
 class AttributionReportTests(TestCase):
     def row(self, ordinal, **fields):
         return {"candidate_id": f"cand-{ordinal:016x}", "document_id": "a" * 64,
@@ -20,6 +30,65 @@ class AttributionReportTests(TestCase):
                 "anchor_status": "exact_unique_text", "fact_validation_status": "not_verified",
                 "page_extraction_status": "extracted_unverified", "supporting_candidate_references": [],
                 **fields}
+
+    def test_report_partition_preserves_native_equal_rows_and_all_report_bytes(self):
+        from unittest.mock import patch
+        from knowledge_engine.outputs import _partition_report_candidates
+
+        first = self.row(1, numeric_observation=None, synthetic_value=True)
+        equal_copy = deepcopy(first)
+        equal_copy["synthetic_value"] = 1  # native JSON numeric/bool Python equality
+        self.assertEqual(first, equal_copy)
+        denied = self.row(2, numeric_observation={"currency_support": "unresolved"},
+                          synthetic_value=False)
+        denied_copy = deepcopy(denied)
+        denied_copy["synthetic_value"] = 0
+        self.assertEqual(denied, denied_copy)
+        rows = [first, denied, first, equal_copy,
+                self.row(3, numeric_observation={"currency_support": "explicit_canonical_text"}),
+                denied_copy, self.row(4, validation_status="quarantined", numeric_observation={}),
+                self.row(5, page_extraction_status=None), self.row(6, anchor_status=None),
+                self.row(7, evidence_class=None, attribution={"fixture": [None, True, 1.5]}),
+                denied, self.row(8, **{"pass": "B"}, knowledge_type="relationship")]
+        before = deepcopy(rows)
+        for order in (rows, list(reversed(rows)), []):
+            old = _incumbent_partition(order)
+            new = _partition_report_candidates(order)
+            # Compare reference order, not merely equal dict values.
+            self.assertEqual([[id(c) for c in partition] for partition in new],
+                             [[id(c) for c in partition] for partition in old])
+        manifest = {"source_name": "Unicode fixture தமிழ் <&>", "sha256": "a" * 64}
+        pages = [{"page_number": 1, "extraction_status": "extracted_unverified"}]
+        stats = [{"pass": "A", "status": "succeeded", "physical_page": 1}]
+        with TemporaryDirectory() as previous, TemporaryDirectory() as current:
+            old_dir, new_dir = Path(previous), Path(current)
+            with patch("knowledge_engine.outputs._partition_report_candidates", side_effect=_incumbent_partition):
+                old_report = write_outputs(old_dir, manifest, pages, rows[:-1], rows[-1:], stats=stats)
+            new_report = write_outputs(new_dir, manifest, pages, rows[:-1], rows[-1:], stats=stats)
+            self.assertEqual(old_report, new_report)
+            self.assertEqual({p.name: p.read_bytes() for p in old_dir.iterdir()},
+                             {p.name: p.read_bytes() for p in new_dir.iterdir()})
+            self.assertEqual(len(list(new_dir.iterdir())), 10)
+        self.assertEqual(rows, before)
+
+    def test_report_partition_retains_malformed_failure_order(self):
+        from knowledge_engine.outputs import _partition_report_candidates
+
+        malformed_currency = self.row(1, numeric_observation={})
+        missing_status = self.row(2)
+        del missing_status["validation_status"]
+        for rows in ([malformed_currency, missing_status], [malformed_currency],
+                     [self.row(3, numeric_observation="malformed")], [None]):
+            outcomes = []
+            for partition in (_incumbent_partition, _partition_report_candidates):
+                try:
+                    partition(rows)
+                except (KeyError, TypeError) as error:
+                    outcomes.append((type(error), error.args))
+                else:
+                    self.fail("malformed native row unexpectedly accepted")
+            self.assertEqual(outcomes[0], outcomes[1])
+        self.assertEqual(outcomes[-1][0], TypeError)
 
     def test_exact_class_actor_and_source_scope_never_collapsed(self):
         original = self.row(1)
