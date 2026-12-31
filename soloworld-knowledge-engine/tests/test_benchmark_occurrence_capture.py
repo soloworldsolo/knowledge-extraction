@@ -75,6 +75,75 @@ class RawOccurrenceCaptureTests(TestCase):
                     self.assertEqual(bind_candidate_source(p, row).candidate_id, legacy_id)
             self.assertEqual({f.name for f in captured.iterdir()},{f.name for f in normal.iterdir()})
 
+    def test_native_uuid_preparation_feeds_stock_capture_without_job_authority(self):
+        from knowledge_engine.canonical_case_read import (EXECUTION_DENIED, canonical_subject_sha256,
+            verify_canonical_case_read)
+        from knowledge_engine.private_canonical_evidence import bind_candidate_source
+        packet, pub = fixture(("தமிழ் evidence", "தமிழ் தமிழ்"))
+        issuer = "https://issuer.example/realms/synthetic"
+        actor = "55555555-5555-4555-8555-555555555555"
+        subject = canonical_subject_sha256(issuer, "பயனர்")
+        before = {"schema": "KE_PRIVATE_CANONICAL_READ_V2", "publication": pub,
+                  "actorId": actor, "issuer": issuer, "subjectSha256": subject,
+                  "nonce": "0"*64, "purpose": "canonical-read", "execution": EXECUTION_DENIED}
+        after = {**before, "nonce": "1"*64}
+        wire = lambda obj: json.dumps(obj, ensure_ascii=False).encode("utf-8")
+        observation = verify_canonical_case_read(observation_before=wire(before), packet=wire(packet),
+            observation_after=wire(after), case_id=pub["caseId"], document_id=pub["documentId"],
+            actor_id=actor, issuer=issuer, subject_sha256=subject, nonce_before="0"*64, nonce_after="1"*64)
+        sink, pages = BenchmarkOccurrenceCapture.prepare_canonical_read(observation)
+        self.assertEqual(observation.execution, EXECUTION_DENIED)
+        self.assertEqual([p["revision_id"] for p in pages],
+                         [p["revisionId"] for p in packet["pages"]])
+        self.assertEqual([p["document_id"] for p in pages], [pub["documentId"]]*2)
+        self.assertEqual([p["text"] for p in pages], [p["text"] for p in packet["pages"]])
+        self.assertEqual([p["char_length"] for p in pages], [len(p["text"]) for p in packet["pages"]])
+        self.assertEqual([p["text_sha256"] for p in pages], [p["textSha256"] for p in packet["pages"]])
+        # Only synthetic parser objects. Stock Pass A/B now receive the actual
+        # prepared per-page UUID input; never a legacy revision or provider call.
+        fake = Mock(side_effect=lambda **_: SimpleNamespace(extractions=[extraction("தமிழ்"),extraction("தமிழ்")]))
+        with TemporaryDirectory() as scratch, patch.dict(sys.modules, {"langextract": SimpleNamespace(extract=fake)}), \
+             patch.object(pipeline, "synthetic_examples", list):
+            a = pipeline.run_pass_a(pages,Path(scratch),self.model,model_url=self.url,benchmark_capture=sink)
+            b = pipeline.run_pass_b(pages,a,Path(scratch),self.model,model_url=self.url,benchmark_capture=sink)
+            raw = json.loads(sink.artifact())
+        self.assertEqual(fake.call_count, 3)  # 2 A pages; ambiguous page has no eligible B input
+        self.assertEqual(raw, a+b)
+        self.assertEqual(sink.observed_count, 6)
+        self.assertEqual(raw[0],raw[1]); self.assertEqual(raw[2],raw[3])
+        for row in raw:
+            self.assertEqual(row["revision_id"], pages[row["page_number"]-1]["revision_id"])
+            if row["page_number"] == 2:
+                self.assertEqual(row["validation_status"], "quarantined")
+                self.assertIsNone(row["char_start"]); self.assertIsNone(row["char_end"])
+            else:
+                bound = bind_candidate_source(observation.projection, row)
+                self.assertEqual((bound.cp_start,bound.cp_end,bound.utf8_start,bound.utf8_end),
+                                 (0,len("தமிழ்"),0,len("தமிழ்".encode("utf-8"))))
+                self.assertEqual(bound.revision_id,pages[0]["revision_id"])
+        self.assertEqual(observation.execution, EXECUTION_DENIED)
+
+    def test_native_preparation_refuses_untyped_and_inconsistent_source_before_any_parser(self):
+        from dataclasses import replace
+        from knowledge_engine.canonical_case_read import CanonicalReadCompatibility
+        p, _ = prepared()
+        observation = CanonicalReadCompatibility("55555555-5555-4555-8555-555555555555",
+                       "https://issuer.example/realms/synthetic", "a"*64, p)
+        forged = [p, None, replace(observation, projection=replace(p, point_count=488)),
+                  replace(observation, projection=replace(p, snapshot_sha256="9"*64)),
+                  replace(observation, projection=replace(p, document_id="a"*64)),
+                  replace(observation, projection=replace(p, pages=(replace(p.pages[0],text="changed"),p.pages[1]))),
+                  replace(observation, projection=replace(p, pages=tuple(reversed(p.pages))))]
+        for value in forged:
+            with self.subTest(value=type(value)), self.assertRaises(ValueError):
+                BenchmarkOccurrenceCapture.prepare_canonical_read(value)
+        sink,pages = BenchmarkOccurrenceCapture.prepare_canonical_read(observation)
+        pages[0]["revision_id"] = pages[1]["revision_id"]
+        with self.assertRaises(ValueError):
+            sink.begin("A",pages)
+        with self.assertRaises(ValueError):
+            sink.artifact()
+
     def test_legacy_completeness_rejects_verified_canonical_uuid_before_provider(self):
         from knowledge_engine.extraction_completeness import run_page
 
