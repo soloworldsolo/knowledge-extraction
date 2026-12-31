@@ -96,7 +96,7 @@ def matched(options):
     return pairs
 
 
-def score(gold, pages, result, document_sha, revisions, review=None, review_pins=None):
+def score(gold, pages, result, document_sha, revisions, review=None, review_pins=None, *, roster=None):
     fields(result,"document_sha256 arm measurements claims abstentions")
     need(result["document_sha256"] == document_sha and
          result["arm"] in ("semantic-only", "deterministic-only", "combined"), "wrong result scope")
@@ -162,11 +162,82 @@ def score(gold, pages, result, document_sha, revisions, review=None, review_pins
                     f1=(2*hit/(len(claims)+len(gold)) if claims or gold else None),
                     unmatched=len(claims)-hit, duplicate_or_competing=sum(bool(x) for x in options)-hit,
                     missing=len(gold)-hit)
-    return dict(status="RESULT_SCORED_NOT_AUTHORITY_ATTESTED", arm=result["arm"],
+    receipt = dict(status="RESULT_SCORED_NOT_AUTHORITY_ATTESTED", arm=result["arm"],
                 measurements={k:measurements[k] for k in ("wall_seconds","peak_rss_bytes")}, strict=summary(strict), whitespace=summary(whitespace),
                 invalid_evidence=invalid, explicit_abstentions=len(skipped),
                 semantic=semantic(gold, claims, verified, skipped, review, review_pins),
                 canonical_eligibility="NOT_ASSESSED")
+    if roster is not None:
+        receipt["roster"] = score_roster(gold, claims, verified, roster, skipped=skipped)
+    return receipt
+
+
+def score_roster(gold, claims, verified, roster, *, skipped=()):
+    """Opt-in exact, role/attribution-bound identity coverage, not semantic review.
+
+    Gold facts already underwent verify_gold. Several exact page witnesses may
+    refer to one explicitly curated roster identity. No fuzzy or inferred alias.
+    An ambiguous match across identities earns no credit. All raw predictions
+    remain the denominator; duplicate/invalid/quarantined rows never disappear.
+    """
+    need(type(roster) is list and 0 < len(roster) <= 512, "invalid reference roster")
+    labels, categories = {}, {}
+    for item in roster:
+        fields(item, "gold_id roster_id category aliases")
+        key, identity, category, aliases = (item[k] for k in
+            ("gold_id", "roster_id", "category", "aliases"))
+        need(type(key) is str and key in gold and key not in labels
+             and type(identity) is str and 0 < len(identity) <= 128
+             and type(category) is str and 0 < len(category) <= 128
+             and type(aliases) is list and len(aliases) <= 32
+             and all(type(alias) is str and 0 < len(alias) <= 8192 for alias in aliases)
+             and len(aliases) == len(set(aliases)), "invalid reference roster")
+        need(identity not in categories or categories[identity] == category,
+             "conflicting roster category")
+        categories[identity] = category
+        labels[key] = (identity, frozenset([gold[key][1], *aliases]))
+    need(set(labels) == set(gold), "incomplete reference roster")
+    covered, complete = set(), set()
+    invalid = ambiguous = duplicate = unmatched = 0
+    for candidate in claims:
+        proof = verified.get(candidate["id"])
+        if proof is None:
+            invalid += 1
+            continue
+        page, actor, witnesses = proof
+        options, full = set(), set()
+        for key, (identity, strings) in labels.items():
+            expected_page, _, expected_actor, expected = gold[key]
+            if (page == expected_page and actor == expected_actor
+                    and witnesses <= expected and candidate["claim"] in strings):
+                need(key not in skipped, "contradictory roster claim and abstention")
+                options.add(identity)
+                if witnesses == expected:
+                    full.add(identity)
+        if len(options) != 1:
+            ambiguous += len(options) > 1
+            unmatched += not options
+            continue
+        identity = next(iter(options))
+        duplicate += identity in covered
+        covered.add(identity)
+        complete.update(full)
+    counts = {}
+    for identity, category in categories.items():
+        row = counts.setdefault(category, dict(reference_identities=0, covered_identities=0,
+                                                fully_witnessed_identities=0))
+        row["reference_identities"] += 1
+        row["covered_identities"] += identity in covered
+        row["fully_witnessed_identities"] += identity in complete
+    for row in counts.values():
+        row["coverage"] = row["covered_identities"] / row["reference_identities"]
+    hit = len(covered)
+    return dict(status="EXACT_ROSTER_COVERAGE_NOT_SEMANTIC_ADJUDICATION",
+                raw_predictions=len(claims), reference_identities=len(categories),
+                covered_identities=hit, fully_witnessed_identities=len(complete),
+                coverage=hit / len(categories), raw_prediction_precision=hit / len(claims) if claims else None,
+                invalid_or_quarantined=invalid, ambiguous_identity=ambiguous,
+                duplicate_identity=duplicate, unmatched=unmatched, categories=counts)
 
 
 def semantic(gold, claims, verified, skipped, review, pins):
@@ -227,6 +298,8 @@ def main():
     pages=text.split(b"\x0c")
     if pages[-1]==b"": pages.pop()
     gold=verify_gold(ref,pages)
+    if "roster" in ref:
+        score_roster(gold, [], {}, ref["roster"])  # validate before any result
     if a.result is None:
         need(a.review is None, "review requires an exact result")
         receipt=dict(status="NOT_RUN", reference_claims=len(gold),
@@ -237,7 +310,8 @@ def main():
         receipt=score(gold,pages,load(a.result,a.result_sha256),a.pdf_sha256,
                       load(a.revisions,a.revisions_sha256),
                       load(a.review,a.review_sha256) if a.review is not None else None,
-                      (a.reference_sha256,a.result_sha256,a.revisions_sha256))
+                      (a.reference_sha256,a.result_sha256,a.revisions_sha256),
+                      roster=ref["roster"] if "roster" in ref else None)
     print(json.dumps(receipt,sort_keys=True,allow_nan=False))
 
 
