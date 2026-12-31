@@ -66,6 +66,28 @@ class ReadOnlyStartupTests(TestCase):
                         self.assertEqual(response.status, 401)
                         response.read()
                     self.assertEqual(calls, ["synthetic"] * 5)
+                    for method,path in (
+                        ("POST","/internal/private-ke/v2/dispatch"),
+                        ("POST","/internal/private-ke/v2/dispatch?extra=1"),
+                        ("GET","/internal/private-ke/v2/dispatch"),
+                        ("POST","/internal/private-ke/v2/packet"),
+                        ("POST","/internal/private-ke/v2/observe"),
+                        ("POST","/internal/private-ke?x=1"),
+                        ("POST","/v1/me"),
+                    ):
+                        connection.request(method,path,body="invalid fixture body",
+                            headers={"Authorization":"Bearer synthetic.machine.token",
+                                     "X-KE-Job-Capability":"0"*64})
+                        response=connection.getresponse()
+                        self.assertEqual(response.status,404)
+                        self.assertEqual(json.loads(response.read()),{"error":"Route not found"})
+                    # Reserved route alone never sends tokens to human introspection.
+                    connection.request("POST","/internal/private-ke/v2/dispatch",
+                                       headers={"Authorization":"Bearer synthetic.machine.token"})
+                    response=connection.getresponse()
+                    self.assertEqual(response.status,404)
+                    response.read()
+                    self.assertEqual(calls,["synthetic"]*5)
                 finally:
                     connection.close()
             finally:

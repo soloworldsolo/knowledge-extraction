@@ -195,3 +195,64 @@ dedicated signed machine identity, capability custody, exact native job
 checkpoint and review persistence must be established separately before
 any real model/provider stage. No human JWT reuse, shared fallback, legacy
 digest or active Workspace registration is introduced.
+
+
+## Dedicated machine verifier and reserved dispatch receiver (#240)
+
+The receiver's machine-only namespace is reserved before legacy human
+introspection or any Workspace/body handling. Requests to
+`/internal/private-ke/v2/dispatch`, related private-machine paths, or
+requests carrying `X-KE-Job-Capability` never fall through to human or shared
+routes. The actual active-startup switch `KE_CANONICAL_MACHINE_DISPATCH` is
+default OFF; trying to set it to 1 fails before the credential-bearing
+clients, Workspace or provider are constructed. Read-only startup remains
+health-only. There is no route which acknowledges a real dispatch yet.
+
+The independent dedicated `MachineJwtVerifier` verifies real RS256 via
+the optional PyJWT/cryptography dependencies, not hand-rolled signature
+verification, human introspection, or caller assertions. Its independently
+configured exact HTTPS loopback realm/subject/client/audience and CA SHA
+must be enrolled separately. It obtains fresh bounded JWKS only at that
+realm's fixed `/protocol/openid-connect/certs`, sends no credentials there,
+uses pinned CA/hostname strict TLS1.3 with proxies/redirects disabled, and
+does not follow token-provided key locations. Exactly one matching public
+RSA signing key and fixed RS256 are used. The signed issuer, subject,
+client/azp, singleton dedicated audience, payload Bearer type and valid
+integer expiry/iat/nbf are checked; human role, wrong scope, alternate
+algorithm, stale or forged token, duplicate/malformed JSON or keys are
+withheld. The verified identity is not a job grant or proof of current
+database membership. This verifier is deliberately not wired into an
+active dispatch or generic authentication path.
+
+The existing KE runtime does not have these dependencies. Optional
+`machine-auth` declares exactly PyJWT 2.15.1, cryptography 51.0.1,
+cffi 2.0.0, pycparser 3.0. All exact versions must be present before
+constructing the verifier, with no automatic install or fallback.
+The supplied `requirements-machine-auth-macos-arm64.txt` pins the four
+official CPython 3.14 macOS ARM64 wheels; other target platforms need
+their own independently reviewed wheel hashes. Qualification used only
+a separate private scratch target with those exact published wheel hashes,
+not the application runtime environment. Ordinary offline suite can skip
+the optional signed-verifier tests when those libraries are absent;
+that skip is not signed JWT qualification.
+
+Synthetic optional tests use real RSA keys/signatures with the exact
+libraries, current/foreign identity/time, signature/algorithm and key
+negatives; one disposable TLS1.3 loopback JWKS server exercises the
+actual fixed pinned-CA TLS1.3 client, wrong CA, a sequential TLS1.2-only
+server refused before HTTP, wrong Content-Type and redirect refusal and
+clean shutdown. The four-second urllib timeout is socket inactivity, not a
+proven absolute network deadline; monotonic checks reject late reads but
+slow response headers or an in-progress socket operation can outlast that
+budget. The actual receiver remains held until total-deadline qualification. No actual Keycloak, private source,
+machine credentials or provider/DB access. The initial combined test
+run exposed two test-fixture failures because the old positive fixture
+enabled every listed flag; the old affirmative flag roster was retained,
+while the new not-qualified switch gets separate malformed and enabled
+denial controls. No production guard was relaxed.
+
+Remaining true activation requirements include independently enrolled
+BFF sender and KE packet-machine profiles, exact committed scoped job
+and native page UUID checkpoint/Workspace/review custody, real dedicated
+protected HTTP transport and end-to-end verification. No legacy digest,
+human credential, mocked transport or synthetic identity qualifies.

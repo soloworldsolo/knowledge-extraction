@@ -53,10 +53,13 @@ class ActiveConfigurationTests(TestCase):
                 http.main()
 
     def test_every_active_switch_rejects_malformed_values_before_clients(self):
-        for name in SWITCHES:
+        for name in (*SWITCHES,"KE_CANONICAL_MACHINE_DISPATCH"):
             for bad in ("", "true", "false", "2", " 1", "0 ", "yes"):
                 with self.subTest(name=name, value=bad):
                     self.refused({**ENV, name: bad}, before_clients=True)
+
+    def test_machine_dispatch_enable_rejected_before_any_actual_clients(self):
+        self.refused({**ENV,"KE_CANONICAL_MACHINE_DISPATCH":"1"},before_clients=True)
 
     def test_malformed_port_poll_and_workspace_before_clients(self):
         for name, bad_values in {

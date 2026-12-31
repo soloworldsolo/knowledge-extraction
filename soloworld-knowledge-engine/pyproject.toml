@@ -9,6 +9,7 @@ dependencies = [
 
 [project.optional-dependencies]
 test = ["pytest==9.0.2"]
+machine-auth = ["PyJWT==2.15.1", "cryptography==51.0.1", "cffi==2.0.0", "pycparser==3.0"]
 
 [project.scripts]
 knowledge-engine = "knowledge_engine.cli:main"

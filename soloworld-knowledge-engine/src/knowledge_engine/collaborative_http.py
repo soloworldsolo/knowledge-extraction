@@ -149,6 +149,14 @@ def create_server(address, workspace, verify_token, *, poll_interval=None, revie
             return operation(subject,*args)
 
         def _dispatch(self, method):
+            # Reserved machine-only namespace and capability header are never
+            # sent to the legacy human introspection or Workspace path.
+            # Even an explicit enable request is rejected at active startup
+            # until actual scoped receiver and native durable binding exist.
+            if (self.path.startswith("/internal/private-ke/") or self.path.split("?", 1)[0] == "/internal/private-ke"
+                    or self.headers.get_all("X-KE-Job-Capability")):
+                self._send(404, {"error":"Route not found"})
+                return
             if read_only:
                 if method == "GET" and self.path == "/health":
                     self._send(200, {"status":"ok","mode":"read-only"})
@@ -326,6 +334,7 @@ _ACTIVE_SWITCHES = (
     "KE_GUARDED_RECEIPT_LIFECYCLE",
     "KE_REVIEW_WORKSPACE_CATALOGUE",
     "KE_APPROVED_CANDIDATE_RECEIPTS",
+    "KE_CANONICAL_MACHINE_DISPATCH",
 )
 
 
@@ -347,6 +356,10 @@ def _active_options(env):
         if value not in ("0", "1"):
             raise ValueError("Invalid collaborative feature configuration")
         flags[name] = value == "1"
+    if flags["KE_CANONICAL_MACHINE_DISPATCH"]:
+        # No enrolled dedicated issuer/receiver, native UUID Workspace or
+        # committed dispatch admission exists yet. Never fall back to V1.
+        raise ValueError("Canonical machine dispatch is not qualified")
     guarded = flags["KE_GUARDED_EVIDENCE_ADMISSION"]
     reconcile = flags["KE_RAG_ACTIVATION_RECONCILIATION"]
     if guarded and not reconcile:
