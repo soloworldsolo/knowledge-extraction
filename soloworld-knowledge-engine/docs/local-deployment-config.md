@@ -186,3 +186,27 @@ These are source-level integration requirements and retained security
 invariants, not a report of actual config values or tested live profiles.
 The separately reviewed launcher selection, current-purpose authorization,
 artifact repinning and actual application acceptance remain distinct gates.
+
+### Private-case timeout binding (configuration digest V2)
+
+The active collaborative timeout is parsed by the same strict 1–120 second
+configuration contract used in the private-case digest. Startup captures the
+effective timeout, validates it against the current environment before private
+binding/authority observation, and binds it to the checkpoint and both
+extraction passes. Every checkpoint phase rechecks the captured value and
+current configuration. Read-only and shared startup retain their existing
+operational behavior.
+
+The private-case configuration digest now includes
+`configuration_protocol=KE_PRIVATE_CASE_EXTRACTION_CONFIG_V2` and the exact
+effective integer timeout. Omitted and explicit canonical `120` are equal
+within V2; other effective values are distinct. V1 used a literal 120 despite
+allowing shorter calls. Therefore even a V1 default-looking digest cannot
+establish its historical effective timeout. V1 bindings/checkpoints are
+withheld, not reinterpreted, rewritten, replayed, or migrated. The authority
+observe wire remains v1 with the existing opaque digest field; a future
+independently qualified binding producer must issue and observe a fresh
+authorized V2 digest for exact scope/configuration. No automatic rebinding,
+new credential, workload permission, model execution or live activation is
+authorized by this source correction. Existing private-case execution and
+trust-binding qualification remain HOLD.

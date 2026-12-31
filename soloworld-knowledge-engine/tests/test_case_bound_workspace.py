@@ -198,14 +198,15 @@ class CaseFixture(unittest.TestCase):
             }
             self.gate.binding["extraction_config_sha256"] = configuration_digest(env)
             w = self.scoped()
-            factory = authority.checkpoint_factory(root / "checkpoints", env, lambda: w, case_gate=self.gate)
+            factory = authority.checkpoint_factory(root / "checkpoints", env, lambda: w,
+                                                   case_gate=self.gate, discovery_timeout=120)
             item = {k: self.gate.binding[k] for k in (*self.scope, "guarded_original_id",
                                                       "guarded_activation_lineage")}
-            cp = factory(item, root)
+            cp = factory(item, root, discovery_timeout=120)
             self.assertEqual(cp.binding_data["private_case"], self.gate.binding)
             self.assertEqual(cp.directory.name, canonical_sha256(cp.binding_data))
             with self.assertRaises(DurableHold):
-                factory(dict(item, guarded_activation_lineage=sha(b"wrong")), root)
+                factory(dict(item, guarded_activation_lineage=sha(b"wrong")), root, discovery_timeout=120)
             with cp:
                 self.assertTrue(cp.directory.is_dir())
             self.gate.revoked = True
