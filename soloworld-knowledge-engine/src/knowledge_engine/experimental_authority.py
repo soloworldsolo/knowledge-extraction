@@ -76,7 +76,6 @@ def checkpoint_factory(directory, env, workspace, *, case_gate=None, discovery_t
     """Bind checkpoint scope to explicit externally verified runtime pins."""
     from knowledge_engine.durable_extraction import DurableExtraction, DurableHold
     from knowledge_engine.evidence_client import canonical_sha256
-    from knowledge_engine.collaborative import WorkspaceError
     from knowledge_engine.case_authority import authority_phase, configuration_digest
 
     case_binding = case_gate.binding if case_gate is not None else None
@@ -122,7 +121,7 @@ def checkpoint_factory(directory, env, workspace, *, case_gate=None, discovery_t
                     raise ValueError("Case checkpoint binding changed")
                 with authority_phase("checkpoint_" + phase):
                     observe(ws, item)
-            except (KeyError, OSError, ValueError, WorkspaceError):
+            except (KeyError, OSError, ValueError):
                 raise DurableHold("Current checkpoint source authority withheld") from None
 
         binding = {**item, **runtime}
