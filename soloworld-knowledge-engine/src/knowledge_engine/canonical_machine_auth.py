@@ -11,6 +11,7 @@ import base64
 import json
 from importlib.metadata import version
 import re
+import ssl
 import time
 from urllib.error import HTTPError
 from urllib.parse import urlsplit
@@ -168,6 +169,7 @@ class MachineJwtVerifier:
             # No ambient CA/default trust, token-provided JWKS URL, redirects
             # or proxies. No credentials are sent to the key endpoint.
             context = client_tls_context(pinned_ca=ca_pem.decode("ascii"))
+            context.minimum_version = ssl.TLSVersion.TLSv1_3
             self._opener = build_opener(ProxyHandler({}), _NoRedirect(), HTTPSHandler(context=context))
             self._profile = profile
         except Exception:
@@ -178,6 +180,10 @@ class MachineJwtVerifier:
 
     def _fetch_jwks(self):
         url = self._profile.jwks_url
+        # urllib's timeout is socket inactivity, not an absolute cancellation
+        # deadline. These monotonic checks withhold late returns; they cannot
+        # bound slow-drip headers or an in-flight read to exactly four seconds.
+        # Actual receiver activation remains held until total deadline proof.
         deadline = time.monotonic() + 4.0
         request = Request(url, headers={"Accept": "application/json", "Accept-Encoding": "identity"}, method="GET")
         with self._opener.open(request, timeout=4.0) as response:

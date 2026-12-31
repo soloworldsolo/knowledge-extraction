@@ -214,7 +214,7 @@ verification, human introspection, or caller assertions. Its independently
 configured exact HTTPS loopback realm/subject/client/audience and CA SHA
 must be enrolled separately. It obtains fresh bounded JWKS only at that
 realm's fixed `/protocol/openid-connect/certs`, sends no credentials there,
-uses pinned CA/hostname strict TLS with proxies/redirects disabled, and
+uses pinned CA/hostname strict TLS1.3 with proxies/redirects disabled, and
 does not follow token-provided key locations. Exactly one matching public
 RSA signing key and fixed RS256 are used. The signed issuer, subject,
 client/azp, singleton dedicated audience, payload Bearer type and valid
@@ -239,8 +239,12 @@ that skip is not signed JWT qualification.
 Synthetic optional tests use real RSA keys/signatures with the exact
 libraries, current/foreign identity/time, signature/algorithm and key
 negatives; one disposable TLS1.3 loopback JWKS server exercises the
-actual fixed pinned-CA client, wrong CA, wrong Content-Type and redirect
-refusal and clean shutdown. No actual Keycloak, private source,
+actual fixed pinned-CA TLS1.3 client, wrong CA, a sequential TLS1.2-only
+server refused before HTTP, wrong Content-Type and redirect refusal and
+clean shutdown. The four-second urllib timeout is socket inactivity, not a
+proven absolute network deadline; monotonic checks reject late reads but
+slow response headers or an in-progress socket operation can outlast that
+budget. The actual receiver remains held until total-deadline qualification. No actual Keycloak, private source,
 machine credentials or provider/DB access. The initial combined test
 run exposed two test-fixture failures because the old positive fixture
 enabled every listed flag; the old affirmative flag roster was retained,

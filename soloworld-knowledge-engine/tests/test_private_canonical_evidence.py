@@ -849,3 +849,21 @@ class CanonicalMachineJwtTests(TestCase):
                     self.assertEqual(len(calls),3)
                 finally:
                     server.shutdown();thread.join(2);self.assertFalse(thread.is_alive())
+            # Same exact synthetic certificate, but the server permits only
+            # TLS1.2. This must fail before any HTTP JWKS request reaches it.
+            legacy=ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+            legacy.minimum_version=legacy.maximum_version=ssl.TLSVersion.TLSv1_2
+            legacy.load_cert_chain(cert,key)
+            with HTTPServer(("127.0.0.1",0),Handler) as server:
+                server.socket=legacy.wrap_socket(server.socket,server_side=True)
+                thread=threading.Thread(target=server.serve_forever,kwargs={"poll_interval":.01})
+                thread.start()
+                try:
+                    profile=MachineJwtProfile(f"https://127.0.0.1:{server.server_port}/realms/fixture",
+                        self.profile.subject,self.profile.client,self.profile.audience)
+                    verifier=MachineJwtVerifier(profile,ca_pem=root_pem,ca_sha256=sha256(root_pem).hexdigest())
+                    token=self.signed({**self.claims,"iss":profile.issuer})
+                    with self.assertRaises(EvidenceError):verifier.verify(token)
+                    self.assertEqual(len(calls),3)
+                finally:
+                    server.shutdown();thread.join(2);self.assertFalse(thread.is_alive())
