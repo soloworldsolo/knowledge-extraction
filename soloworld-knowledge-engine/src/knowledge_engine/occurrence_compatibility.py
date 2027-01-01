@@ -210,12 +210,19 @@ def native_fixture_publication(binding, pages):
     """Verify the exact native page UUID roster against expected V2 publication."""
     from knowledge_engine.canonical_job_packet import _binding, _expiry
     from knowledge_engine.private_canonical_evidence import _uuid, verify_projection
-    require(type(binding) is dict and set(binding) == _NATIVE_BINDING
-            and binding["schema"] == "KE_CANONICAL_DISPATCH_FIXTURE_CHECKPOINT_V2"
-            and _uuid(binding["attemptId"])
-            and all(type(binding[k]) is str and _HEX.fullmatch(binding[k])
-                    for k in ("model_manifest_sha256", "parser_sha256"))
-            and type(binding["model"]) is str and 0 < len(binding["model"]) <= 256)
+    require(type(binding) is dict and _uuid(binding.get("attemptId"))
+            and type(binding.get("model")) is str and 0 < len(binding["model"]) <= 256)
+    if binding.get("schema") == "KE_CANONICAL_DISPATCH_FIXTURE_CHECKPOINT_V2":
+        require(set(binding) == _NATIVE_BINDING and
+                all(type(binding[k]) is str and _HEX.fullmatch(binding[k])
+                    for k in ("model_manifest_sha256", "parser_sha256")))
+    else:
+        from knowledge_engine.native_extraction_configuration import CHECKPOINT_SCHEMA, require_native_config
+        require(binding.get("schema") == CHECKPOINT_SCHEMA and
+                set(binding) == {"schema","job_binding","attemptId","leaseExpiresAt","model","nativeExtractionConfig"})
+        config = require_native_config(binding["nativeExtractionConfig"],
+            expected_sha256=binding["job_binding"]["extractionConfigSha256"])
+        require(config["model"] == binding["model"])
     _binding(binding["job_binding"])
     _expiry(binding["leaseExpiresAt"])
     publication = binding["job_binding"]["publication"]
@@ -281,3 +288,55 @@ class NativeWorkspaceFixture:
                 and self._checkpoint.reconcile == self._session.reconcile_checkpoint)
         self._checkpoint._assert_custody()
         self._session.reconcile_checkpoint(phase)
+
+
+class NativeAdmittedWorkspace(NativeWorkspaceFixture):
+    """Exact single admitted job scope; distinct from synthetic fixture mode.
+
+    The current owner proof is an external enrolled prerequisite. It must
+    return exact reviewed model/runtime/closure/config material, not an
+    assertion of successful model execution. The standard launcher does not
+    supply it or enable this scope.
+    """
+    def __init__(self, job, prove_runtime):
+        from knowledge_engine.canonical_dispatch import AdmittedCanonicalJob, _ProtectedDispatchSession
+        from knowledge_engine.durable_extraction import DurableExtraction
+        from knowledge_engine.native_extraction_configuration import require_native_config
+        require(type(job) is AdmittedCanonicalJob and type(job.session) is _ProtectedDispatchSession
+                and type(job.checkpoint) is DurableExtraction and job.checkpoint.fd is None
+                and job.checkpoint.reconcile == job.session.reconcile_checkpoint and callable(prove_runtime))
+        binding = job.session.checkpoint_binding()
+        require(encode(job.checkpoint.binding_data) == encode(binding))
+        self._session, self._prove_runtime = job.session, prove_runtime
+        self._config = require_native_config(binding["nativeExtractionConfig"],
+            expected_sha256=binding["job_binding"]["extractionConfigSha256"])
+        publication = native_fixture_publication(binding, job.pages)
+        self._binding, self._pages = encode(binding), encode(job.pages)
+        self._key = "native-v2:" + ":".join([publication["caseId"], publication["documentId"],
+            publication["snapshotSha256"], binding["job_binding"]["jobId"], binding["attemptId"]])
+        # Same exact admitted checkpoint on disk, with additional current
+        # owner model/runtime witness on every protected operation.
+        self._checkpoint = DurableExtraction(job.checkpoint.directory,binding,self.reconcile,
+                                             provider_current=self.provider_current)
+        self.reconcile("inspect")
+
+    def reconcile(self, phase):
+        self._session.reconcile_checkpoint(phase)
+        observed = self._prove_runtime()
+        require(type(observed) is dict and encode(observed) == encode(self._config))
+
+    def provider_current(self, timeout):
+        from knowledge_engine.canonical_job_packet import _expiry
+        require(type(timeout) is int and timeout == self._config["timeoutSeconds"])
+        self.reconcile("commit")
+        # Do not start a configured provider timeout that cannot fit inside
+        # the remaining admitted lease; a late result stays withheld.
+        remaining = (_expiry(self.binding["leaseExpiresAt"])-self._session._now()).total_seconds()
+        require(remaining > timeout)
+
+    def current(self, phase):
+        require(self._checkpoint.fd is not None and encode(self._checkpoint.binding_data) == self._binding
+                and self._checkpoint.reconcile == self.reconcile
+                and self._checkpoint._provider_current == self.provider_current)
+        self._checkpoint._assert_custody()
+        self.reconcile(phase)
