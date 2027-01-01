@@ -170,3 +170,34 @@ TLS fixture logs; the fixture server threads and owned listeners terminated
 and the stalled peer closure control passed. This does not establish zero
 transport warnings or a persistent production leak. No speculative manual
 socket lifecycle change accompanies the P2 fix.
+
+### Explicit native worker composition (default off)
+
+The protected admission handoff may now be taken by the exact typed
+CanonicalNativeWorker. Its per-job durable checkpoint is kept beneath the
+exclusive job workspace. The worker validates the bound native configuration,
+reopens the existing admitted checkpoint and uses the incumbent Pass A/Pass B
+capture and provisional Workspace ledger. It checks the current native
+authority and the externally provided runtime witness before each provider
+dispatch, including sufficient remaining lease for the configured timeout.
+An interrupted or withheld job is not replayed, and the transient handoff
+is always released. This neither accepts facts nor exposes a protected
+human-review or graph-publication route.
+
+The runtime witness callback is a prerequisite, not an enrolled owner
+attester. The normal launcher remains unarmed. Provider timeout may be
+inactivity-based; this does not establish a total provider-completion
+deadline. Late or stale outcomes remain withheld.
+
+At source a9f9313f33a68d42200ebf99f7c2e2c6c8984287 (current receiver main
+312197f912d2b15df93702a36be47b08a980fce9), the actual fictional loopback
+TLS admission plus worker regression passed 1/1; all 15 relevant existing
+unittest groups passed 146/147, with one expected optional
+LangExtract-dependent test skipped. The worker regression uses explicitly
+synthetic stock extraction outputs through the existing A/B pipeline and
+provisional ledger; actual model, runtime attestation and real extraction
+quality were not tested. The existing intermittent asyncio ResourceWarning
+also occurred. Focused log SHA-256
+add20ec7599b0cde7396d68e42fdcea1447a871e1e1f3f4384e50cacb5ff9784;
+full relevant log SHA-256
+139349b5bc226484818478812317df1ec010bddeafa9f2ee69e95d2ff675ace9.

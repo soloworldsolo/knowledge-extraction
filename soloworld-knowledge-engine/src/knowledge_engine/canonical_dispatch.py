@@ -281,7 +281,9 @@ class CanonicalDispatchAdmission:
             _need((current.st_dev,current.st_ino) == self._identity)
         finally:
             os.close(fd)
-        return self._root / job
+        # A job owns its Workspace directory and one nested durable
+        # extraction checkpoint; no shared case-wide writable state.
+        return self._root / job / "checkpoint"
 
     def receive(self, raw, *, sender_bearer, capability, deadline):
         import time

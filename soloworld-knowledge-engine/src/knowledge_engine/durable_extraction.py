@@ -19,9 +19,12 @@ class DurableHold(RuntimeError):
 
 class DurableExtraction:
     """Requires private directory custody and authoritative reconcile on each operation."""
-    def __init__(self, directory: Path, binding: dict, reconcile):
+    def __init__(self, directory: Path, binding: dict, reconcile, *, provider_current=None):
         from knowledge_engine.native_extraction_configuration import checkpoint_native_config
         self._native_config = checkpoint_native_config(binding)
+        if provider_current is not None and (self._native_config is None or not callable(provider_current)):
+            raise DurableHold("Native provider owner proof required")
+        self._provider_current = provider_current
         self.directory = Path(directory)
         self._binding_bytes = _encode(binding)
         self.binding = _digest(self._binding_bytes)
@@ -249,6 +252,10 @@ class _Transport:
             raise DurableHold("provider response without intent")
         owner._put(intent, call)
         owner.reconcile("commit")
+        # The admitted worker supplies a separately enrolled current model
+        # owner witness immediately before any new provider transmission.
+        if owner._provider_current is not None:
+            owner._provider_current(timeout)
         response = self.upstream.post(url, headers=headers, json=json, timeout=timeout)
         if response.status_code != 200 or not isinstance(response.content, bytes):
             raise DurableHold("provider result incomplete")
