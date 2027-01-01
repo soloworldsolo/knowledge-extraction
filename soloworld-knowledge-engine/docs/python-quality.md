@@ -12,7 +12,10 @@ With the existing reviewed test interpreter selected as `PY`, acquire these
 tools only when the developer elects to run the local audit:
 
 ```sh
-"$PY" -m pip install --require-hashes --no-deps --only-binary=:all: -r requirements-quality-macos-arm64.txt
+# Use an existing, separately chosen developer tooling directory outside the checkout.
+# TOOL_DIR is an absolute new/empty site directory, not the runtime site-packages.
+"$PY" -m pip install --require-hashes --no-deps --only-binary=:all: --target "$TOOL_DIR" -r requirements-quality-macos-arm64.txt
+export PYTHONPATH="$TOOL_DIR"
 "$PY" -m ruff --version
 "$PY" -m coverage --version
 ```
@@ -53,7 +56,7 @@ Stop and retain the failed report if a test fails.
 (
   set -e
   export COVERAGE_FILE="$REPORT/.coverage"
-  export PYTHONPATH="$PWD/src"
+  export PYTHONPATH="$TOOL_DIR:$PWD/src"
   for name in \
     test_evidence_origin_validation.py test_collaborative_read_only.py \
     test_legacy_review_witness.py test_local_provider_configuration.py \
@@ -84,5 +87,28 @@ validated by `discovery_configuration.py`; only the HTTP-module import
 is a candidate for review, not deletion of the timeout or its bounds.
 No tracked qualified use was found, but external compatibility remains
 unverified. This is not a Ruff result or runtime reachability proof, and
-no product code was removed. No baseline coverage result is asserted
-before actual opt-in tests.
+no product code was removed. The measured opt-in result is recorded below.
+
+
+## Measured local baseline (2027-01-01)
+
+The opt-in CPython 3.14.6 / ARM64 run used the pinned tools, isolated
+from product dependencies and runtime configuration. Ruff returned exit 1
+with 14 F401 findings (1 source, 13 tests). The 14 named synthetic
+unittest groups ran 139 tests: 138 passed, one optional machine-auth
+dependency test skipped, no failures. Coverage.py reported 40 files,
+3,228/6,235 statements (51.77%), 770/2,118 branches (36.36%),
+combined 47.86%. These results are for the existing specified local
+lane only; actual model behavior and protected integration are excluded.
+
+Aggregate report SHA-256:
+- Ruff JSON: `54f8c4382159d207e2df2f785d1d41075ea1d755cda46ee647988eb85151e761`
+- Coverage JSON: `e778aa807ddca1b46627dcdffd61d32a80f1f6aef7ca333569d62a2a9f7e13f9`
+- Selected-lane log: `9dc2ea1e1a104edb9c8e9cfed67478639643546bd63e5bb1a84b0182a71baf3f`
+
+The actual Ruff finding is the single imported timeout constant in the
+HTTP module. Its movement with the versioned timeout source in #46 preserves
+historical compatibility. No tracked use was found via the old HTTP path,
+but external import compatibility is not proven. Retain the constant and
+the existing actual timeout/default checks rather than automatically fixing
+this advisory result.
