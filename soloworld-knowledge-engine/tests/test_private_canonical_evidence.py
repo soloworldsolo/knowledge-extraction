@@ -701,6 +701,7 @@ class CanonicalMachineJwtTests(TestCase):
 
     def test_signed_identity_time_and_signature_negatives(self):
         from knowledge_engine.canonical_machine_auth import _verify_signed
+        from unittest.mock import patch
         import time
         now=int(time.time())
         for field,value in (("iss",self.profile.issuer+"-other"),("sub","other-machine"),
@@ -710,7 +711,8 @@ class CanonicalMachineJwtTests(TestCase):
                             ("client_id","wrong-client"),("grant_type","password"),
                             ("exp",now),("exp",str(now+100)),("exp",True),
                             ("iat",now+31),("iat",True),("nbf",now+10),("nbf",False)):
-            with self.subTest(field=field),self.assertRaises(EvidenceError) as exc:
+            with self.subTest(field=field),patch("knowledge_engine.canonical_machine_auth.time.time",return_value=now), \
+                 self.assertRaises(EvidenceError) as exc:
                 _verify_signed(self.signed({**self.claims,field:value}),self.jwks,self.profile)
             self.assertIsNone(exc.exception.__context__)
             self.assertIsNone(exc.exception.__cause__)
