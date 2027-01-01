@@ -283,3 +283,48 @@ def test_numbered_witness_preserves_nonidentical_incumbent_overlap(monkeypatch):
     binding=tuple(page[name] for name in ("document_id","revision_id","physical_page","text_sha256"))
     rows=[r for r in atomic_literal.derive(page,expected_binding=binding) if r["category"]=="person"]
     assert [(r["literal"],r["rule_id"]) for r in rows]==[("Mr.Rowan","synthetic.incumbent")]
+
+
+def test_witness_name_particles_are_complete_or_withheld():
+    text=("P.W-31 Mr. Ashwin de Silva stated that.\n"
+          "P.W-32 Ms. A. Cedar van der Brook deposed.\n"
+          "P.W-33 Mr. Ashwin de silva stated that.\n"
+          "P.W-34 Mr. Cedar van der stated that.\n")
+    manifest,pages=inputs((text,"extracted_unverified"))
+    rows=[r for r in discover(manifest,pages)["discovery"] if r["category"]=="person"]
+    assert {row["literal"] for row in rows}=={"Ashwin de Silva","A. Cedar van der Brook"}
+    assert len(rows)==2
+    assert all(text[r["char_start"]:r["char_end"]]==r["literal"] for r in rows)
+
+
+def test_witness_possessive_is_withheld_but_internal_apostrophes_remain():
+    text=("P.W-31 Mr. Ashwin's statement.\n"
+          "P.W-32 Mr. Ashwin’s statement.\n"
+          "P.W-33 Mr. O'Connor stated that.\n"
+          "P.W-34 Ms. D’Silva deposed.\n"
+          "P.W-35 Mr. O'Connor's statement.\n"
+          "P.W-36 Mr. Ashwin’s Statement, the Assistant Commissioner of Police.\n")
+    manifest,pages=inputs((text,"extracted_unverified"))
+    rows=[r for r in discover(manifest,pages)["discovery"] if r["category"]=="person"]
+    assert {row["literal"] for row in rows}=={"O'Connor","D’Silva"}
+    assert len(rows)==2
+    assert all(text[r["char_start"]:r["char_end"]]==r["literal"] for r in rows)
+
+
+def test_witness_gap_does_not_backtrack_across_long_pdf_indentation():
+    # An adversarial but page-size-compliant whitespace run is deterministically
+    # absent. Isolate the parser in a child so a regression cannot indefinitely
+    # hold the test runner; generous deadline versus normal subsecond execution.
+    import os
+    from pathlib import Path
+    import subprocess
+    import sys
+
+    code="""from knowledge_engine.atomic_literal import printed_witness_names
+for tail in ("notaname", "Mr. Unknown stated.", "\\n\\n    Rowan,"):
+    assert list(printed_witness_names("P.W-41\\n" + " " * 16000 + tail)) == []
+assert list(printed_witness_names("P.W." + " " * 16000 + "notanumber")) == []
+"""
+    root=Path(__file__).resolve().parents[1]
+    env=dict(os.environ,PYTHONPATH=str(root/"src"),PYTHONDONTWRITEBYTECODE="1")
+    subprocess.run([sys.executable,"-B","-c",code],cwd=root,env=env,check=True,timeout=4)
