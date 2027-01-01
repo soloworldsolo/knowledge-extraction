@@ -122,3 +122,20 @@ Full aggregate log SHA-256 `c19aa9eb43bbe6095df96c3bc274f3942a0924801375749ddcd5
 focused log SHA-256 `faf653375f311b3f4d0692c03e1c5461b9d9a91f8a4573cf02b468e1979295bd`.
 No actual credential, protected model, database, live document or production
 activation was used.
+
+
+Independent review additionally required the receiver deadline to start at
+socket acceptance, not after TLS and header parsing. The exact correction
+`7afd8b0cfe1cefb61e9b9f0ec6010afafed48a24` applies that same monotonic
+budget to accepted TLS handshake, each header/body read, authenticated
+admission and ACK. Real synthetic loopback controls confirmed an incomplete
+TCP/TLS handshake and dripped HTTPS request header both expire, a third
+valid HTTPS health connection remains available, and a subsequent full
+admission succeeds with unchanged stale/interrupted/no-replay controls.
+Actual corrected focused test 1/1 and all 15 named relevant unittest
+groups: 147 total, 146 passed, one expected optional LangExtract-dependent
+provider test skipped. Actual TLS tests did not skip. Corrected focused
+log SHA-256 `9c86bfcee1b3bddcfac8fd8a54ca90c7da090ed571b4b1a8991ee18ea754edb7`;
+full relevant log SHA-256 `79cafb59b49acdb15025906bab34df9adc7a1022912914e6037d846ec0a3ce67`.
+The earlier receipts are retained; no provider or actual runtime enrollment
+was inferred from any of these tests.
