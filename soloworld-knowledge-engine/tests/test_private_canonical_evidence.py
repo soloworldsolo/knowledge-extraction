@@ -1001,7 +1001,8 @@ class CanonicalMachineJwtTests(TestCase):
         from pathlib import Path
         from tempfile import TemporaryDirectory
         from uuid import uuid4
-        import os, ssl, threading, socket
+        import os, ssl, threading, socket, time
+        from unittest.mock import patch
         from knowledge_engine.canonical_dispatch import CanonicalDispatchAdmission, DISPATCH_SCHEMA
         from knowledge_engine.canonical_machine_auth import MachineJwtProfile, MachineJwtVerifier, MachineClientGrant
         from knowledge_engine.collaborative_http import create_server
@@ -1083,6 +1084,8 @@ class CanonicalMachineJwtTests(TestCase):
                     return self.reply(403,{})
                 if statuses[job]["interrupt"] and op=="observe":
                     self.connection.shutdown(socket.SHUT_RDWR);self.connection.close();return
+                if statuses[job]["slow"] and op=="observe":
+                    time.sleep(.4)
                 binding=dict(dispatch["binding"])
                 if statuses[job]["stale"] and op=="observe":
                     binding["enrollmentRevision"]+=1
@@ -1090,7 +1093,8 @@ class CanonicalMachineJwtTests(TestCase):
                     "attemptId":value["attemptId"],"nonce":value["nonce"],"operation":op,
                     "leaseExpiresAt":dispatch["leaseExpiresAt"]}
                 if op=="packet":response["packet"]=packet
-                self.reply(200,response)
+                try:self.reply(200,response)
+                except OSError:pass
 
         with TemporaryDirectory() as root:
             base=Path(root).resolve();cert=base/"cert.pem";key=base/"key.pem"
@@ -1123,14 +1127,14 @@ class CanonicalMachineJwtTests(TestCase):
                     "packetOrigin":origin,"modelManifestSha256":"a"*64,"modelRuntimeSha256":"b"*64,
                     "parserSha256":"c"*64,"runtimeClosureSha256":"d"*64,"timeoutSeconds":90,
                     "passAMaxOutputTokens":768,"passBMaxOutputTokens":1536})
-                def dispatch(stale=False,interrupt=False):
+                def dispatch(stale=False,interrupt=False,slow=False):
                     before,_,_=CanonicalJobPacketTests().setup_wire()
                     binding=before["binding"];binding.update(jobId=str(uuid4()),issuer=issuer,
                                                              extractionConfigSha256=canonical_sha256(config))
                     result={"schema":DISPATCH_SCHEMA,"binding":binding,"attemptId":str(uuid4()),
                             "leaseExpiresAt":(datetime.now(timezone.utc)+timedelta(seconds=100)).strftime("%Y-%m-%dT%H:%M:%S.%fZ")}
                     scopes[binding["jobId"]]=(result,before["packet"])
-                    statuses[binding["jobId"]]=dict(consumed=False,stale=stale,interrupt=interrupt)
+                    statuses[binding["jobId"]]=dict(consumed=False,stale=stale,interrupt=interrupt,slow=slow)
                     return result
                 checkpoints=base/"checkpoints";checkpoints.mkdir(mode=0o700)
                 receiver=CanonicalDispatchAdmission(
@@ -1179,6 +1183,17 @@ class CanonicalMachineJwtTests(TestCase):
                         self.assertEqual(post(port,bad)[0],503)
                         self.assertEqual((len(grants),len(packet_calls)),prior)
                         with self.assertRaises(EvidenceError):receiver.take()
+                    delayed=dispatch(slow=True)
+                    with patch.object(CanonicalDispatchAdmission,"ACK_BUDGET_SECONDS",.2):
+                        begin=time.monotonic()
+                        self.assertEqual(post(port,delayed)[0],503)
+                        self.assertLess(time.monotonic()-begin,.6)
+                    delayed_dir=checkpoints/delayed["binding"]["jobId"]
+                    self.assertTrue(delayed_dir.is_dir())
+                    self.assertFalse((delayed_dir/("stage-"+sha256(b"DISPATCH_ADMITTED").hexdigest())).exists())
+                    count=len(packet_calls)
+                    self.assertEqual(post(port,delayed)[0],503)
+                    self.assertEqual(len(packet_calls),count)
                     mismatch=dispatch();mismatch["binding"]["extractionConfigSha256"]="0"*64
                     self.assertEqual(post(port,mismatch)[0],503)
                     self.assertFalse((checkpoints/mismatch["binding"]["jobId"]).exists())
