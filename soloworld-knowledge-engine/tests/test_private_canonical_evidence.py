@@ -1325,9 +1325,9 @@ class CanonicalMachineJwtTests(TestCase):
                             self.assertFalse(row["eligibleForConsolidation"])
                             self.assertIsNone(row["identityScope"]);self.assertIsNone(row["contextBinding"])
                         cedar=next(r for r in literals["observations"] if r["literal"]=="A. Cedar")
-                        self.assertFalse(cedar["newProvisionalCandidate"])
-                        self.assertEqual(len(cedar["corroboratesRawStockIds"]),1)
-                        self.assertEqual(sum(r["newProvisionalCandidate"] for r in literals["observations"]),6)
+                        self.assertFalse(cedar["newSourceSpanCandidate"])
+                        self.assertEqual(len(cedar["sameSpanRawStockIds"]),1)
+                        self.assertEqual(sum(r["newSourceSpanCandidate"] for r in literals["observations"]),6)
                         # Tampering the real native page UUID or bytes denies
                         # the typed projection, even with a valid-looking row.
                         raw=private["bundle"]["rows"][0]["engine"]

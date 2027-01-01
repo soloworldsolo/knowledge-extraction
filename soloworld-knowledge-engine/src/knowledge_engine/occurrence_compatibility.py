@@ -80,7 +80,8 @@ def native_legal_literals(binding, pages, selected):
 
     This private provisional frame is part of the existing final checkpoint
     and recomputed on commit/ACK. It is not a stock extraction or acceptance
-    import. A stock candidate at the same span is corroborated, not duplicated.
+    import. A stock candidate at the same span is recorded as a source-span
+    co-observation, not semantic/category or claim corroboration.
     """
     from knowledge_engine.atomic_literal import explicit_legal_proposals
     from knowledge_engine.native_extraction_configuration import CHECKPOINT_SCHEMA
@@ -122,7 +123,7 @@ def native_legal_literals(binding, pages, selected):
             seen.add(span)
             literal=text[a:b]
             page_number=page["physical_page"]
-            corroborates=sorted(stock.get((page_number,a,b),[]))
+            same_span_stock=sorted(stock.get((page_number,a,b),[]))
             occurrence_id="literal-"+digest(encode([
                 "KE_NATIVE_LEGAL_LITERAL_V1",binding,page["revision_id"],
                 page_number,page["text_sha256"],kind,a,b]))
@@ -135,7 +136,7 @@ def native_legal_literals(binding, pages, selected):
                 "literal":literal,"literalSha256":digest(literal.encode()),"normalized":value,
                 "status":"provisional","approved":False,"eligibleForConsolidation":False,
                 "factValidationStatus":"not_verified","identityScope":None,"contextBinding":None,
-                "corroboratesRawStockIds":corroborates,"newProvisionalCandidate":not corroborates})
+                "sameSpanRawStockIds":same_span_stock,"newSourceSpanCandidate":not same_span_stock})
             require(len(observations)<=10000)
     return {"schema":"KE_NATIVE_LEGAL_LITERAL_V1",
             "sourceBindingSha256":digest(encode(binding)),"observations":observations}
