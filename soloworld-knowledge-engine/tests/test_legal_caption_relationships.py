@@ -57,6 +57,7 @@ def test_caption_relation_opt_in_exact_endpoints_source_attribution_and_offsets(
     assert row["cue"]["literal"] == "CORAM"
     assert row["source_attribution"] == "judgment_caption_explicit_role"
     assert row["scope"] is None and row["context_binding"] is None and row["identity_scope"] is None
+    assert row["scope_missing"] is False
     assert row["status"] == "provisional" and row["fact_validation_status"] == "not_verified"
     assert not row["approved"] and not row["eligible_for_consolidation"]
     assert row["id"] not in result["priority_review_ids"]
@@ -105,7 +106,7 @@ def test_caption_never_joins_physical_pages_or_admits_partial_or_tampered():
 
 
 def test_existing_discover_cli_optional_caption_artifact_no_model(tmp_path, monkeypatch, capsys):
-    m, p = inputs((CAPTION, "extracted_unverified"))
+    m, p = inputs((CAPTION + "\n\n" + COUNSEL_A, "extracted_unverified"))
 
     class Client:
         def __init__(self, *args):
@@ -124,9 +125,70 @@ def test_existing_discover_cli_optional_caption_artifact_no_model(tmp_path, monk
     assert cli.main(["discover", "--document-id", m["document_id"], "--revision-id", m["revision_id"],
                      "--output", str(out), "--legal-caption-relationships"]) == 0
     summary = json.loads(capsys.readouterr().out)
-    assert summary["legal_caption_relationships"] == 1
+    assert summary["legal_caption_relationships"] == 2
     artifact = out / "atomic_discovery.json"
     assert artifact.stat().st_mode & 0o777 == 0o600
-    assert len(observed(json.loads(artifact.read_text()))) == 1
+    assert {r["relation"] for r in observed(json.loads(artifact.read_text()))} == {
+        "NAMED_IN_CORAM_OF", "LISTED_COUNSEL_FOR"}
     assert not (out / "relationships.json").exists()
     assert not (out / "knowledge_candidates.json").exists()
+
+
+COUNSEL_A = ("For Appellant :       Mr. A. Cedar\n"
+             "                      Senior Advocate\n"
+             "                      for B.Forest")
+COUNSEL_B = ("For Respondent :     Ms.D.Rowan\n"
+             "                      Government Advocate (Crl. Side)")
+
+
+def test_counsel_scope_missing_exact_adjacent_block_and_no_secondary_inference():
+    block = COUNSEL_A + "\n\n    " + COUNSEL_B
+    # Earlier duplicate respondent listing is an ambiguous repeated quote:
+    # no identity/scope is manufactured from that duplicate.
+    text = "தமிழ்\n" + COUNSEL_B + "\n\nUnrelated heading\n\n    " + block
+    m, p = inputs((text, "extracted_unverified"))
+    result = discover(m, p, legal_caption_relationships=True)
+    rows = observed(result)
+    assert {(r["subject"]["literal"], r["object"]["literal"]) for r in rows} == {
+        ("A. Cedar", "Appellant"), ("D.Rowan", "Respondent")}
+    assert len(rows) == 2
+    for row in rows:
+        assert row["relation"] == "LISTED_COUNSEL_FOR"
+        assert row["subject"]["type"] == "PERSON" and row["object"]["type"] == "PROCEEDING_PARTY"
+        assert row["source_attribution"] == "judgment_caption_explicit_role"
+        assert row["scope"] is None and row["scope_missing"] is True
+        assert row["identity_scope"] is None and row["context_binding"] is None
+        assert row["status"] == "provisional" and row["fact_validation_status"] == "not_verified"
+        assert not row["approved"] and not row["eligible_for_consolidation"]
+        assert row["id"] not in result["priority_review_ids"]
+        assert row["evidence"]["literal"] == block
+        for k in ("subject", "object", "cue", "evidence"):
+            a = row[k]
+            assert text[a["char_start"]:a["char_end"]] == a["literal"]
+            assert text.encode()[a["utf8_start"]:a["utf8_end"]] == a["literal"].encode()
+            assert a["sha256"] == sha(a["literal"])
+        assert row["cue"]["literal"].startswith("For " + row["object"]["literal"])
+    assert all(r["subject"]["literal"] != "B.Forest" for r in rows)
+
+
+@pytest.mark.parametrize("text", [
+    "For Appellant : Mr. Ashwin\n    Silva stated.\n    Senior Advocate",
+    "For Appellant : Mr. A. Cedar and Ms. B. Forest\n    Senior Advocate",
+    "For Appellant : Mr. A. Cedar\n    Unrelated material",
+    "For Appellant : Mr. A. Cedar",
+    "For Appellant : Mr. A. Cedar\n    Senior Advocate\n\n" + COUNSEL_A,
+    "For Appellants : Mr. A. Cedar\n    Senior Advocate",
+    "For Appellant : Mr. A. UNKNOWN\n    Senior Advocate",
+])
+def test_incomplete_or_ambiguous_counsel_does_not_claim_relationship(text):
+    m, p = inputs((text, "extracted_unverified"))
+    assert observed(discover(m, p, legal_caption_relationships=True)) == []
+
+
+def test_single_complete_counsel_listing_keeps_scope_missing():
+    m, p = inputs((COUNSEL_A, "extracted_unverified"))
+    rows = observed(discover(m, p, legal_caption_relationships=True))
+    assert len(rows) == 1
+    assert rows[0]["evidence"]["literal"] == COUNSEL_A
+    assert rows[0]["subject"]["literal"] == "A. Cedar"
+    assert rows[0]["scope_missing"] is True

@@ -43,6 +43,48 @@ _GENERIC_COURT = re.compile(
 )
 
 
+# A printed counsel listing is a relation to the printed PARTY ROLE only.
+# It has no independently selected canonical proceeding identity. Limit
+# admission to complete singular roles and a recognized adjacent
+# designation/secondary-counsel line (which is context, never another
+# person candidate). Do not rejoin a possibly wrapped name.
+_COUNSEL = re.compile(
+    r"(?m)^" + _INDENT + r"(?P<cue>For" + _SPACE
+    + r"(?P<party>Appellant|Respondent)" + _INDENT + r":)"
+    + _INDENT + r"(?i:Mr|Mrs|Ms|Dr)\.[ \t]{0,8}+" + _NAME + _INDENT + r"\r?$"
+)
+_COUNSEL_CONTEXT = re.compile(
+    r"[ \t]{1,256}+"
+    r"(?:(?i:Senior Advocate|Government Advocate(?: \(Crl\. Side\))?"
+    r"|Additional Government Advocate|Public Prosecutor|Special Public Prosecutor"
+    r"|Legal Aid Advocate)|for[ \t]{1,8}+[A-Z][A-Za-z.'’ -]{1,94})"
+    + _INDENT
+)
+
+
+def _counsel_bounds(text, match):
+    """Return end after recognized adjacent printed context or abstain."""
+    cursor = match.end()
+    end = None
+    # At most two continuation lines: designation and/or explicit secondary
+    # counsel context. If more such lines follow, withhold rather than chop.
+    for _ in range(3):
+        if cursor >= len(text) or text[cursor] != "\n":
+            break
+        start = cursor + 1
+        stop = text.find("\n", start)
+        if stop < 0:
+            stop = len(text)
+        line = text[start:stop].removesuffix("\r")
+        if _COUNSEL_CONTEXT.fullmatch(line) is None:
+            break
+        if _ == 2:
+            return None
+        end = start + len(line.rstrip(" \t"))
+        cursor = stop
+    return end
+
+
 def _span(text, start, end):
     literal = text[start:end]
     return {
@@ -55,6 +97,64 @@ def _span(text, start, end):
     }
 
 
+def _row(binding, page, match, relation, object_group, object_type, quote_start, quote_end, *, scope_missing):
+    text = page["text"]
+    if (quote_end - quote_start > 2048
+            or exact_match(text, text[quote_start:quote_end]) != (quote_start, quote_end)):
+        return None
+    subject = {"type": "PERSON", **_span(text, *match.span("name"))}
+    target = {"type": object_type, **_span(text, *match.span(object_group))}
+    quote = _span(text, quote_start, quote_end)
+    cue = _span(text, *match.span("cue"))
+    identity = canonical_sha256([SCHEMA, binding, page["physical_page"],
+                                 page["text_sha256"], relation, subject, target, quote, cue])
+    return {
+        **binding, "id": identity, "relation": relation,
+        "subject": subject, "object": target, "evidence": quote, "cue": cue,
+        "physical_page": page["physical_page"], "text_sha256": page["text_sha256"],
+        "source_attribution": "judgment_caption_explicit_role", "scope": None,
+        "scope_missing": scope_missing,
+        "offset_basis": "unicode_codepoint_v1", "status": "provisional",
+        "fact_validation_status": "not_verified", "identity_scope": None,
+        "context_binding": None, "approved": False, "eligible_for_consolidation": False,
+    }
+
+
+def _counsel_rows(binding, page):
+    text = page["text"]
+    matches = list(_COUNSEL.finditer(text))
+    if len(matches) > 16:
+        return []
+    groups = []
+    for m in matches:
+        if _NONNAME.search(m["name"]) or len(m["name"]) > 100:
+            continue
+        end = _counsel_bounds(text, m)
+        if end is None:
+            continue
+        start = m.start("cue")
+        # Separate nonadjacent caption listings, even when the same counsel
+        # or party role is printed on the page for another proceeding.
+        if groups:
+            gap = text[groups[-1][-1][2]:start]
+            if 0 < gap.count("\n") <= 2 and len(gap) <= 1024 and not gap.strip():
+                groups[-1].append((m, start, end))
+                continue
+        groups.append([(m, start, end)])
+    rows = []
+    for group in groups:
+        # Reuse one contiguous printed block for directly adjacent distinct
+        # role cues. A multi-listing or duplicate-role block is ambiguous
+        # without actual proceeding scope and therefore withheld.
+        if len(group) > 2 or len({m["party"] for m, _, _ in group}) != len(group):
+            continue
+        for m, _, _ in group:
+            row = _row(binding, page, m, "LISTED_COUNSEL_FOR", "party",
+                       "PROCEEDING_PARTY", group[0][1], group[-1][2], scope_missing=True)
+            if row is not None:
+                rows.append(row)
+    return rows
+
 def observations(binding, eligible):
     """Only the existing atomic-discovery validated page roster is supplied here."""
     rows = []
@@ -62,28 +162,13 @@ def observations(binding, eligible):
         text = page["text"]
         matches = list(_CAPTION.finditer(text))
         # A repeated/ambiguous caption is not silently turned into a relation.
-        if len(matches) != 1:
-            continue
-        m = matches[0]
-        if (_NONNAME.search(m["name"]) or len(m["name"]) > 100
-                or _GENERIC_COURT.fullmatch(m["court"])):
-            continue
-        start, end = m.start("heading"), m.end("name")
-        if end - start > 2048 or exact_match(text, text[start:end]) != (start, end):
-            continue
-        subject = {"type": "PERSON", **_span(text, *m.span("name"))}
-        target = {"type": "COURT", **_span(text, *m.span("court"))}
-        quote = _span(text, start, end)
-        cue = _span(text, *m.span("cue"))
-        identity = canonical_sha256([SCHEMA, binding, page["physical_page"],
-                                     page["text_sha256"], subject, target, quote, cue])
-        rows.append({
-            **binding, "id": identity, "relation": "NAMED_IN_CORAM_OF",
-            "subject": subject, "object": target, "evidence": quote, "cue": cue,
-            "physical_page": page["physical_page"], "text_sha256": page["text_sha256"],
-            "source_attribution": "judgment_caption_explicit_role", "scope": None,
-            "offset_basis": "unicode_codepoint_v1", "status": "provisional",
-            "fact_validation_status": "not_verified", "identity_scope": None,
-            "context_binding": None, "approved": False, "eligible_for_consolidation": False,
-        })
+        if len(matches) == 1:
+            m = matches[0]
+            if (not _NONNAME.search(m["name"]) and len(m["name"]) <= 100
+                    and not _GENERIC_COURT.fullmatch(m["court"])):
+                row = _row(binding, page, m, "NAMED_IN_CORAM_OF", "court", "COURT",
+                           m.start("heading"), m.end("name"), scope_missing=False)
+                if row is not None:
+                    rows.append(row)
+        rows.extend(_counsel_rows(binding, page))
     return {"schema": SCHEMA, "observations": rows}

@@ -88,12 +88,16 @@ Relevant log SHA-256
 The existing offline discover command accepts --legal-caption-relationships.
 The default atomic artifact is unchanged. With the flag, a separate
 legal_caption_relationships block in atomic_discovery.json observes a
-single explicit, uniquely quoted named high-court heading and CORAM judge
+single explicit, uniquely quoted named high-court heading and CORAM judge,
+or a bounded printed singular "For Appellant/Respondent" counsel listing,
 on an eligible physical page. Each endpoint, the cue, and its containing
 quote retain exact codepoint/UTF-8 spans and hashes under the existing
-source/session-independent revision binding. The sole relation is
-NAMED_IN_CORAM_OF, with printed-caption attribution and no proceeding
-scope or identity resolution.
+source/session-independent revision binding. NAMED_IN_CORAM_OF needs no
+proceeding identity. LISTED_COUNSEL_FOR identifies only the printed party
+role; its canonical proceeding scope is absent and expressly marked
+scope_missing. Secondary counsel lines are context, not another person.
+Nonadjacent caption blocks remain distinct; no identity resolution or
+scope inference occurs.
 
 This is provisional literal evidence, not a judicial finding, stock model
 relationship, authenticated reviewer admission, or graph publication.
