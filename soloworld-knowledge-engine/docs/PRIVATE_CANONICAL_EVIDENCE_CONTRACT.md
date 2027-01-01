@@ -139,3 +139,34 @@ log SHA-256 `9c86bfcee1b3bddcfac8fd8a54ca90c7da090ed571b4b1a8991ee18ea754edb7`;
 full relevant log SHA-256 `79cafb59b49acdb15025906bab34df9adc7a1022912914e6037d846ec0a3ce67`.
 The earlier receipts are retained; no provider or actual runtime enrollment
 was inferred from any of these tests.
+
+
+Ordinary source review also identified a race between completed durable
+admission and the handler's final pre-ACK budget check. Pending handoffs now
+remain unavailable to the worker until the exact same job/attempt and
+deadline are revalidated by the handler. An expiry before ACK starts closes
+and withdraws the pending handoff, preserving the durable no-replay intent.
+A lost/partial ACK after authorized start remains ambiguous and never
+replayed. The actual synthetic TLS fixture forces that interleaving,
+observes HTTP 503 and durable intent, and proves take/duplicate denial.
+
+The corrected focused test (source `815dbca0cce9d5fbf2f785b27a6c57db6c14dd79`)
+passed; log SHA-256
+`a3de04403565ce6478e91b7ac06d38462ce2cbce674310536600f88c64f875ca`.
+Its first full relevant run retained a genuinely failing existing
+signed-token test when the +31-second iat negative crossed a wall-clock
+second and became +30, the allowed policy boundary. Full failed log
+SHA-256 `27736b18af7738b6737675c2f74f10d156d8423104486bed7c9f73e93bc05ca0`.
+No production validation was weakened: the test clock was made exact.
+At final source `8030137a02e253d8b4d4ce7253dd276c5f024225` the affected
+33-test group passed in full, including the actual TLS P2 interleaving and
+frozen negative. Log SHA-256
+`7839a1be0429d0f8dd79a58cba53d84e58fe47ad88a34377cb1acaa0a4549826`.
+The other 14 unchanged groups previously passed (one optional
+LangExtract-dependent test skipped). Combined current applicable evidence:
+147 tests, 146 passed, one expected optional skip. Intermittent asyncio
+transport-finalization ResourceWarnings appeared in both earlier and final
+TLS fixture logs; the fixture server threads and owned listeners terminated
+and the stalled peer closure control passed. This does not establish zero
+transport warnings or a persistent production leak. No speculative manual
+socket lifecycle change accompanies the P2 fix.
