@@ -250,7 +250,12 @@ def derive(page, *, expected_binding):
             x,y=f["a"],f["b"]; k=f["cat"]; v=s[x:y]
             if f["role"] in {"judge","advocate"}:
                 span=legal_name_span(s,x,y)
-                if span is not None:
+                # Preserve the incumbent rule's no-overlap policy for
+                # different person spans even after stripping an honorific.
+                if span is not None and not any(
+                    c=="person" and (u,w)!=span and u<span[1] and span[0]<w
+                    for u,w,c in findings
+                ):
                     add(*span,"person","ke013.printed_"+f["role"]+"_slot",(a,z))
                 continue
             allowed=CASE if k=="case" else {k}

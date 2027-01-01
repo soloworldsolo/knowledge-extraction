@@ -185,7 +185,7 @@ def test_explicit_legal_literal_gold_and_abstention():
         ("நீதிபதி: திரு. அ. மலர்\nஅரசு வழக்கறிஞர்: திருமதி. கலை மணி\n"
          "முதல் தகவல் அறிக்கை எண்: ௧௨/௨௦௨௪\n", "extracted_unverified"),
         ("Judge: Not Present\nJudge: Jane Field and Alex Field\n"
-         "Advocate: No Appearance\nCounsel: unknown\n"
+         "Advocate: No Appearance\nCounsel: unknown\nJudge: Cedar\n"
          "FIR Number: 143/20240\nCase Number: 143/2024\n"
          "The value 888/2024 is unrelated.\n"
          "Crime Number: 15/2024/9\n", "extracted_unverified"),
@@ -216,3 +216,16 @@ def test_explicit_legal_literal_gold_and_abstention():
             assert any(rule in {"ke013.printed_judge_slot","ke013.printed_advocate_slot"}
                        for rule in row["methods"]["deterministic"]["rules"])
     assert result["pages_withheld"]=={"partial":1}
+
+def test_printed_legal_name_preserves_incumbent_overlap(monkeypatch):
+    from knowledge_engine import atomic_literal
+
+    _,(page,)=inputs(("Judge: Justice A. Cedar","extracted_unverified"))
+    begin=page["text"].index("Justice")
+    end=len(page["text"])
+    incumbent=atomic_literal.literal_evidence(page,begin,end,"person","synthetic.incumbent")
+    monkeypatch.setattr(atomic_literal.old,"_bilingual_and_base",
+                        lambda *args,**kwargs: ([incumbent],[]))
+    binding=tuple(page[name] for name in ("document_id","revision_id","physical_page","text_sha256"))
+    persons=[r for r in atomic_literal.derive(page,expected_binding=binding) if r["category"]=="person"]
+    assert [(r["char_start"],r["char_end"],r["rule_id"]) for r in persons]==[(begin,end,"synthetic.incumbent")]
