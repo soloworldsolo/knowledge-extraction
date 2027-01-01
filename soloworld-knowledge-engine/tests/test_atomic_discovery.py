@@ -174,3 +174,58 @@ def test_unicode_native_word_rule_is_shared_without_rewriting_spans(text, first)
     person = receipt(page, text[first:], "gliner", "person", confidence=.82)
     assert atomic_name_boundary.reviewed_boundary(text, first, len(text)) == "incomplete_native_token"
     assert discover(manifest, [page], [person])["receipt_rejections"] == {"incomplete_boundary": 1}
+
+
+def test_explicit_legal_literal_gold_and_abstention():
+    """Frozen fictional exact spans, no model, relationship or identity credit."""
+    texts = [
+        ("Judge: Hon'ble Justice A. Cedar\nAdvocate: Ms. Rowan Field\n"
+         "FIR Number: 143/2024\nCrime Number 999 of 2023\n"
+         "CNR No: TNMD000000012024\n", "extracted_unverified"),
+        ("நீதிபதி: திரு. அ. மலர்\nஅரசு வழக்கறிஞர்: திருமதி. கலை மணி\n"
+         "முதல் தகவல் அறிக்கை எண்: ௧௨/௨௦௨௪\n", "extracted_unverified"),
+        ("Judge: Not Present\nJudge: Jane Field and Alex Field\n"
+         "Advocate: No Appearance\nCounsel: unknown\nJudge: Cedar\n"
+         "FIR Number: 143/20240\nCase Number: 143/2024\n"
+         "The value 888/2024 is unrelated.\n"
+         "Crime Number: 15/2024/9\n", "extracted_unverified"),
+        ("Judge: A. Withheld\nFIR Number: 9/2024\n", "partial"),
+    ]
+    expected = {
+        (1, "person", "A. Cedar"), (1, "person", "Rowan Field"),
+        (1, "fir_crime", "FIR Number: 143/2024"),
+        (1, "fir_crime", "Crime Number 999 of 2023"),
+        (1, "cnr", "TNMD000000012024"),
+        (2, "person", "அ. மலர்"), (2, "person", "கலை மணி"),
+        (2, "fir_crime", "முதல் தகவல் அறிக்கை எண்: ௧௨/௨௦௨௪"),
+    }
+    manifest,pages=inputs(*texts)
+    result=discover(manifest,pages)
+    rows=[row for row in result["discovery"] if row["category"] in {"person","fir_crime","cnr"}]
+    actual={(r["physical_page"], r["category"], r["literal"]) for r in rows}
+    assert actual==expected
+    assert len(rows)==len(expected)
+    for row in rows:
+        page=pages[row["physical_page"]-1]
+        assert page["text"][row["char_start"]:row["char_end"]]==row["literal"]
+        assert row["text_sha256"]==page["text_sha256"]
+        assert not row["approved"] and not row["eligible_for_consolidation"]
+        assert row["context_binding"] is None and row["identity_scope"] is None
+        if row["category"]=="person":
+            assert row["id"] not in result["priority_review_ids"]
+            assert any(rule in {"ke013.printed_judge_slot","ke013.printed_advocate_slot"}
+                       for rule in row["methods"]["deterministic"]["rules"])
+    assert result["pages_withheld"]=={"partial":1}
+
+def test_printed_legal_name_preserves_incumbent_overlap(monkeypatch):
+    from knowledge_engine import atomic_literal
+
+    _,(page,)=inputs(("Judge: Justice A. Cedar","extracted_unverified"))
+    begin=page["text"].index("Justice")
+    end=len(page["text"])
+    incumbent=atomic_literal.literal_evidence(page,begin,end,"person","synthetic.incumbent")
+    monkeypatch.setattr(atomic_literal.old,"_bilingual_and_base",
+                        lambda *args,**kwargs: ([incumbent],[]))
+    binding=tuple(page[name] for name in ("document_id","revision_id","physical_page","text_sha256"))
+    persons=[r for r in atomic_literal.derive(page,expected_binding=binding) if r["category"]=="person"]
+    assert [(r["char_start"],r["char_end"],r["rule_id"]) for r in persons]==[(begin,end,"synthetic.incumbent")]

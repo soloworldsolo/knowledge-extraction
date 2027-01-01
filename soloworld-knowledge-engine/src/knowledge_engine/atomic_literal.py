@@ -7,6 +7,7 @@ import re
 
 from knowledge_engine import structured_probe_v2 as old
 from knowledge_engine.structured_bilingual_rules import DESIGNATIONS
+from knowledge_engine.structured_probe import ascii_digits
 
 VERSION="ke013.literal.v1"
 H=r"[ \t]"
@@ -21,6 +22,8 @@ ROLE_LABELS={
  "precedent":("Cited precedent","Precedent citation","மேற்கோள் வழக்கு","முன்னுதாரண வழக்கு"),
  "miscellaneous":("Miscellaneous petition","Miscellaneous case","இதர மனு","இடைநிலை மனு"),
  "judge":("Judge","Presiding judge","நீதிபதி"),
+ "advocate":("Advocate","Counsel","Government Advocate","Public Prosecutor",
+             "Counsel for Appellant","Counsel for Respondent","வழக்கறிஞர்","அரசு வழக்கறிஞர்"),
  "petitioner":("Petitioner","மனுதாரர்"),
  "appellant":("Appellant","மேல்முறையீட்டாளர்"),
  "respondent":("Respondent","எதிர்மனுதாரர்"),
@@ -37,7 +40,7 @@ ROLE_LABELS={
  "payment":("Payment","Paid amount","Payment amount","செலுத்திய தொகை","பணம் செலுத்தல்"),
 }
 ROLE_KINDS={k:("case" if k in {"current","previous","trial","appellate","precedent","miscellaneous"} else
-               "person" if k in {"judge","petitioner","appellant","respondent"} else
+               "person" if k in {"judge","advocate","petitioner","appellant","respondent"} else
                "date" if k.endswith("_date") else "money") for k in ROLE_LABELS}
 TYPED_LABELS={
     "person":("Person","Name","Officer","Actor","Owner","Record owner","Representative","Contractor",
@@ -149,6 +152,44 @@ def valid_text(s,cat):
     return False
 
 
+# Additional explicit printed forms only; the frozen legacy No./CNR scan
+# is unchanged. The full span includes its actual FIR/Crime label and year.
+LEGAL_FIR=re.compile(r"(?<![\w./-])(?:(?:Crime|F\.?I\.?R\.?)"
+                     r"[ \t]+Number|முதல் தகவல் அறிக்கை எண்)"
+                     r"[ \t]*[:#]?[ \t]*\d{1,8}[ \t]*(?:/|of[ \t]+)"
+                     r"[ \t]*\d{4}(?![\w/-]|\.\d)",re.I)
+LEGAL_HONORIFIC=re.compile(r"^(?:(?:The[ \t]+)?(?:Hon['’]ble|Honourable)[ \t]+|"
+                          r"(?:Mr\.?|Mrs\.?|Ms\.?|Dr\.?|Justice|திரு\.?|திருமதி\.?)[ \t]+)+",re.I)
+LEGAL_LATIN=re.compile(r"(?:[A-Z]\.|[A-Z][A-Za-z]+(?:[-'’][A-Z]?[A-Za-z]+)*)"
+                       r"(?:[ \t]+(?:[A-Z]\.|[A-Z][A-Za-z]+(?:[-'’][A-Z]?[A-Za-z]+)*)){1,7}")
+LEGAL_TAMIL=re.compile(r"(?:[\u0B85-\u0BB9][\u0B80-\u0BFF]*\.?)"
+                       r"(?:[ \t]+[\u0B85-\u0BB9][\u0B80-\u0BFF]*\.?){0,7}")
+LEGAL_NONNAME=re.compile(r"(?i)\b(?:none|absent|present|appearance|judge|advocate|counsel|"
+                         r"court|government|public|prosecutor|not|unknown|pending|"
+                         r"appointed|unavailable|party|in person|self)\b|"
+                         r"ஆஜராகவில்லை|தெரியவில்லை|இல்லை|நீதிபதி|வழக்கறிஞர்")
+
+
+def legal_name_span(text, start, end):
+    """Conservative printed slot only, preserving exact source codepoints.
+
+    Never manufacture a person/role relationship or resolve an identity.
+    Ambiguous, multi-name, non-name and incomplete values abstain.
+    """
+    value=text[start:end]
+    prefix=LEGAL_HONORIFIC.match(value)
+    if prefix:
+        start+=prefix.end()
+        value=text[start:end]
+    if not valid_text(value,"person") or LEGAL_NONNAME.search(value):
+        return None
+    if not (LEGAL_LATIN.fullmatch(value) or LEGAL_TAMIL.fullmatch(value)):
+        return None
+    if not any(c.isalpha() for c in value) or (value.endswith(".") and len(value.split()[-1])<=2):
+        return None
+    return start,end
+
+
 def legacy_adjust(items,page):
     return _legacy_adjust(items,page)
 
@@ -199,11 +240,24 @@ def derive(page, *, expected_binding):
             (r["quote_start"],r["quote_end"]),dict(normalized=r.get("normalized"),printed_case_role=r.get("printed_case_role")))
     for m in TITLE.finditer(s):
         add(*m.span(),"designation","ke013.explicit_title")
+    for m in LEGAL_FIR.finditer(s):
+        add(*m.span(),"fir_crime","ke013.explicit_fir_number",extra={
+            "normalized":" ".join(ascii_digits(m.group()).split())})
     rows=parse_fields(s)
     # Field grammar for literal discovery is deliberately distinct from role/edge admission.
     for a,z,_,_,fields in rows:
         for f in fields:
             x,y=f["a"],f["b"]; k=f["cat"]; v=s[x:y]
+            if f["role"] in {"judge","advocate"}:
+                span=legal_name_span(s,x,y)
+                # Preserve the incumbent rule's no-overlap policy for
+                # different person spans even after stripping an honorific.
+                if span is not None and not any(
+                    c=="person" and (u,w)!=span and u<span[1] and span[0]<w
+                    for u,w,c in findings
+                ):
+                    add(*span,"person","ke013.printed_"+f["role"]+"_slot",(a,z))
+                continue
             allowed=CASE if k=="case" else {k}
             # Any overlapping incumbent in the original slot scope precludes
             # emitting a second printed-slot observation, including partial values.
