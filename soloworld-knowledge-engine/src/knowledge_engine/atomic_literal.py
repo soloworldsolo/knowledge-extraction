@@ -190,9 +190,22 @@ def legal_name_span(text, start, end):
     return start,end
 
 
+def explicit_legal_proposals(text, *, parsed_fields=None):
+    """Pure exact-span subset shared by legacy and validated native evidence."""
+    for m in LEGAL_FIR.finditer(text):
+        yield ("fir_crime",*m.span(),"ke013.explicit_fir_number",m.span(),
+               " ".join(ascii_digits(m.group()).split()))
+    rows=parse_fields(text) if parsed_fields is None else parsed_fields
+    for a,z,_,_,fields in rows:
+        for f in fields:
+            if f["role"] in {"judge","advocate"}:
+                span=legal_name_span(text,f["a"],f["b"])
+                if span is not None:
+                    yield ("person",*span,"ke013.printed_"+f["role"]+"_slot",(a,z),None)
+
+
 def legacy_adjust(items,page):
     return _legacy_adjust(items,page)
-
 
 
 # A bare numbered-witness marker or title is not a name. Permit a single
@@ -296,29 +309,24 @@ def derive(page, *, expected_binding):
             (r["quote_start"],r["quote_end"]),dict(normalized=r.get("normalized"),printed_case_role=r.get("printed_case_role")))
     for m in TITLE.finditer(s):
         add(*m.span(),"designation","ke013.explicit_title")
-    for m in LEGAL_FIR.finditer(s):
-        add(*m.span(),"fir_crime","ke013.explicit_fir_number",extra={
-            "normalized":" ".join(ascii_digits(m.group()).split())})
+    rows=parse_fields(s)
+    for kind,x,y,rule,quote,normalized in explicit_legal_proposals(s,parsed_fields=rows):
+        # The incumbent person overlap policy remains unchanged.
+        if kind=="person" and any(c=="person" and (u,w)!=(x,y) and u<y and x<w
+                                  for u,w,c in findings):
+            continue
+        add(x,y,kind,rule,quote,{"normalized":normalized} if normalized is not None else None)
     for a,b,quote in printed_witness_names(s):
         # A witness label/title describes the printed context only. Preserve
         # incumbent nonidentical overlapping person spans, as with legal slots.
         if not any(c=="person" and (u,w)!=(a,b) and u<b and a<w
                    for u,w,c in findings):
             add(a,b,"person","ke013.printed_witness_name",quote)
-    rows=parse_fields(s)
     # Field grammar for literal discovery is deliberately distinct from role/edge admission.
     for a,z,_,_,fields in rows:
         for f in fields:
             x,y=f["a"],f["b"]; k=f["cat"]; v=s[x:y]
             if f["role"] in {"judge","advocate"}:
-                span=legal_name_span(s,x,y)
-                # Preserve the incumbent rule's no-overlap policy for
-                # different person spans even after stripping an honorific.
-                if span is not None and not any(
-                    c=="person" and (u,w)!=span and u<span[1] and span[0]<w
-                    for u,w,c in findings
-                ):
-                    add(*span,"person","ke013.printed_"+f["role"]+"_slot",(a,z))
                 continue
             allowed=CASE if k=="case" else {k}
             # Any overlapping incumbent in the original slot scope precludes

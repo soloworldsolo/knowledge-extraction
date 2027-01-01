@@ -43,3 +43,41 @@ Test log SHA-256
 7a31e66378c8cfe7c15128f94cc1506ce059a413da978d80115e1e55e5e976e5.
 Aggregate comparative log SHA-256
 bae5a84008ef4f0ab188904f662b4764183136f6ed5c15b3ea06ef7549415a9c.
+
+## Actual native adapter source (default off)
+
+The exact protected native job's UUID page roster is revalidated against
+its publication and snapshot. The shared explicit-literal parser, plus
+existing FIR/Crime No. and CNR recognizers, produces a bounded private
+provisional literal frame inside the existing worker final checkpoint
+and Workspace commit/ACK comparison. No surrogate legacy document IDs,
+extra store, fabricated stock model occurrence or runtime grant is
+created. Each observation carries exact source UUID, page digest,
+codepoint and UTF-8 literal/quote positions and digest. Existing
+synthetic-only review/resume paths do not acquire new authority.
+
+A stock raw occurrence at the identical source span is recorded as
+sameSpanRawStockIds; this is only source-span co-observation, not
+semantic/category agreement. The literal category remains separate;
+newSourceSpanCandidate is false for that duplicate source span.
+No inferred identity, relationship, accepted fact or consolidation
+eligibility follows. The frame is produced only with the complete
+admitted A/B provisional result, not a bypass of model qualification.
+
+Exact source cbd740ff2c2f2ce26bd96d90b68b8e77f11c594a passed the
+fictional real loopback TLS native admission and worker test (1/1).
+The exact adapted UUID page yielded seven expected literal observations,
+six new source spans and one same-span raw stock co-observation.
+The test validates literal and quote offsets, byte digests, native
+page identity and withheld tampered UUID/text and fixture-schema
+inputs. A/B stock outputs were explicitly synthetic. All 15 relevant
+existing unittest groups plus the atomic discovery pytest group passed:
+159 total, 158 pass and one expected optional LangExtract skip.
+Intermittent pre-existing asyncio ResourceWarning remains recorded.
+Actual owner runtime attestation, real model/extraction quality,
+human review and graph publication remain unqualified.
+
+Focused log SHA-256
+710751b8b42230707a09e1ed7888bf5a9b67aa9c02f989aadb190d252e1e26c4.
+Relevant log SHA-256
+2b2f978cd645c0b69de648fd2ed3acf28ed7d5f4a6366ce0765dbe79aeb348a8.

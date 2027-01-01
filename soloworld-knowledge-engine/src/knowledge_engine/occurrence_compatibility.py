@@ -66,8 +66,80 @@ def project(bundle, candidates, item, pages):
 
 
 def project_native_fixture(bundle, candidates, binding, pages):
-    """Exact native UUID projection, only for the closed synthetic scope."""
-    return _project(bundle, candidates, binding, pages, native=True)
+    """Exact native UUID projection; actual admitted scope has literal evidence."""
+    private, selected = _project(bundle, candidates, binding, pages, native=True)
+    from knowledge_engine.native_extraction_configuration import CHECKPOINT_SCHEMA
+    if binding["schema"] == CHECKPOINT_SCHEMA:
+        private["provisional_legal_literals"] = native_legal_literals(binding,pages,selected)
+        require(len(encode(private)) <= MAX_FRAME)
+    return private, selected
+
+
+def native_legal_literals(binding, pages, selected):
+    """Exact native page envelope, no surrogate legacy IDs or model rows.
+
+    This private provisional frame is part of the existing final checkpoint
+    and recomputed on commit/ACK. It is not a stock extraction or acceptance
+    import. A stock candidate at the same span is recorded as a source-span
+    co-observation, not semantic/category or claim corroboration.
+    """
+    from knowledge_engine.atomic_literal import explicit_legal_proposals
+    from knowledge_engine.native_extraction_configuration import CHECKPOINT_SCHEMA
+    from knowledge_engine.structured_probe import PATTERNS, normalized
+    require(binding.get("schema") == CHECKPOINT_SCHEMA)
+    publication = native_fixture_publication(binding,pages)
+    stock = {}
+    for row in selected:
+        key = (row["page_number"],row["char_start"],row["char_end"])
+        stock.setdefault(key,[]).append(row["candidate_id"])
+    observations = []
+    for page in pages:
+        text = page["text"]
+        proposals = list(explicit_legal_proposals(text))
+        # Same existing legacy exact FIR/CNR recognizers, with whole token
+        # boundary on FIR labels for the native observation.
+        for kind in ("fir_crime","cnr"):
+            for m in PATTERNS[kind].finditer(text):
+                a,b=m.span("value")
+                if kind=="fir_crime" and a and (text[a-1].isalnum() or text[a-1] in "_./-"):
+                    continue
+                proposals.append((kind,a,b,"ke013.native_existing_"+kind,m.span(),
+                                  normalized(kind,m["value"])[0]))
+        require(len(proposals)+len(observations)<=10000)
+        # One incremental Unicode→UTF-8 offset pass; no repeated full-page
+        # prefix encoding for large native page rosters.
+        offsets = {}
+        prior = byte_count = 0
+        for boundary in sorted({k for _,a,b,_,(qa,qb),_ in proposals for k in (a,b,qa,qb)}):
+            byte_count += len(text[prior:boundary].encode())
+            offsets[boundary] = byte_count
+            prior = boundary
+        seen = set()
+        for kind,a,b,rule,(qa,qb),value in sorted(proposals,key=lambda r:(r[1],r[2],r[0],r[3])):
+            require(0<=qa<=a<b<=qb<=len(text))
+            span=(kind,a,b)
+            if span in seen:
+                continue
+            seen.add(span)
+            literal=text[a:b]
+            page_number=page["physical_page"]
+            same_span_stock=sorted(stock.get((page_number,a,b),[]))
+            occurrence_id="literal-"+digest(encode([
+                "KE_NATIVE_LEGAL_LITERAL_V1",binding,page["revision_id"],
+                page_number,page["text_sha256"],kind,a,b]))
+            observations.append({"occurrenceId":occurrence_id,"category":kind,"ruleId":rule,
+                "documentId":publication["documentId"],"revisionId":page["revision_id"],
+                "physicalPage":page_number,"pageTextSha256":page["text_sha256"],
+                "codepoints":[a,b],"utf8":[offsets[a],offsets[b]],
+                "quoteCodepoints":[qa,qb],"quoteUtf8":[offsets[qa],offsets[qb]],
+                "exactQuote":text[qa:qb],"quoteSha256":digest(text[qa:qb].encode()),
+                "literal":literal,"literalSha256":digest(literal.encode()),"normalized":value,
+                "status":"provisional","approved":False,"eligibleForConsolidation":False,
+                "factValidationStatus":"not_verified","identityScope":None,"contextBinding":None,
+                "sameSpanRawStockIds":same_span_stock,"newSourceSpanCandidate":not same_span_stock})
+            require(len(observations)<=10000)
+    return {"schema":"KE_NATIVE_LEGAL_LITERAL_V1",
+            "sourceBindingSha256":digest(encode(binding)),"observations":observations}
 
 
 def _project(bundle, candidates, item, pages, *, native):

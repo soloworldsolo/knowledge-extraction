@@ -328,3 +328,13 @@ assert list(printed_witness_names("P.W." + " " * 16000 + "notanumber")) == []
     root=Path(__file__).resolve().parents[1]
     env=dict(os.environ,PYTHONPATH=str(root/"src"),PYTHONDONTWRITEBYTECODE="1")
     subprocess.run([sys.executable,"-B","-c",code],cwd=root,env=env,check=True,timeout=4)
+
+
+def test_witness_discovery_does_not_expand_native_explicit_roster():
+    from knowledge_engine.atomic_literal import explicit_legal_proposals, printed_witness_names
+
+    text="Judge: Justice A. Cedar\nP.W-41 Mr. Willow stated that.\nFIR Number: 14/2024"
+    assert {text[a:b] for a,b,_ in printed_witness_names(text)}=={"Willow"}
+    assert {(kind,text[a:b],rule) for kind,a,b,rule,_,_ in explicit_legal_proposals(text)}=={
+        ("person","A. Cedar","ke013.printed_judge_slot"),
+        ("fir_crime","FIR Number: 14/2024","ke013.explicit_fir_number")}

@@ -1129,8 +1129,18 @@ class CanonicalMachineJwtTests(TestCase):
                     "packetOrigin":origin,"modelManifestSha256":"a"*64,"modelRuntimeSha256":"b"*64,
                     "parserSha256":"c"*64,"runtimeClosureSha256":"d"*64,"timeoutSeconds":90,
                     "passAMaxOutputTokens":768,"passBMaxOutputTokens":1536})
-                def dispatch(stale=False,interrupt=False,slow=False):
+                def dispatch(stale=False,interrupt=False,slow=False,legal=False):
                     before,_,_=CanonicalJobPacketTests().setup_wire()
+                    if legal:
+                        packet,pub=fixture(("தமிழ் evidence\nJudge: Justice A. Cedar\n"
+                                            "Advocate: Ms. Rowan Field\n"
+                                            "FIR Number: 143/2024\nCrime No. 9/2023\n"
+                                            "CNR: TNMD000000012024\n"
+                                            "நீதிபதி: திரு. அ. மலர்\n"
+                                            "முதல் தகவல் அறிக்கை எண்: ௧௨/௨௦௨௪\n"
+                                            "P.W-41 Mr. Willow stated that.\n",))
+                        before["binding"]["publication"]=pub
+                        before["packet"]=packet
                     binding=before["binding"];binding.update(jobId=str(uuid4()),issuer=issuer,
                                                              extractionConfigSha256=canonical_sha256(config))
                     result={"schema":DISPATCH_SCHEMA,"binding":binding,"attemptId":str(uuid4()),
@@ -1264,16 +1274,17 @@ class CanonicalMachineJwtTests(TestCase):
                         label="statement" if stage=="A" else "speaks_at"
                         attrs={"subject":"synthetic","predicate":"states","object":"fixture",
                                "attribution":"court","evidence_class":"explicit_statement"}
-                        objects=[{label:"தமிழ்",label+"_attributes":attrs}]
+                        quote="A. Cedar" if stage=="A" else "தமிழ்"
+                        objects=[{label:quote,label+"_attributes":attrs}]
                         raw=json.dumps({"model":config["model"],"done":True,"done_reason":"stop",
                             "response":json.dumps({"extractions":objects},ensure_ascii=False)},
                             ensure_ascii=False).encode()
                         cp._groups.append({"group":len(cp._groups)+1,"stage":stage,"page":page,
                                            "sha256":sha256(raw).hexdigest(),"raw":raw})
                         calls.append(tuple(scope))
-                        return SimpleNamespace(extractions=[SimpleNamespace(extraction_text="தமிழ்",
+                        return SimpleNamespace(extractions=[SimpleNamespace(extraction_text=quote,
                             extraction_class=label,attributes=attrs,char_interval=None)])
-                    worker_dispatch=dispatch()
+                    worker_dispatch=dispatch(legal=True)
                     self.assertEqual(post(port,worker_dispatch)[0],202)
                     with patch.dict(sys.modules,{"langextract":SimpleNamespace()}), \
                          patch.object(pipeline,"synthetic_examples",list), \
@@ -1289,7 +1300,56 @@ class CanonicalMachineJwtTests(TestCase):
                         self.assertFalse(revision["occurrence_final"]["ack_pending"])
                         self.assertEqual(revision["status"],"incomplete")
                         self.assertTrue(revision["candidates"])
-                        self.assertFalse(any(c.get("status")=="approved" for c in revision["candidates"].values()))
+                        self.assertTrue(all(c.get("status")=="provisional" for c in revision["candidates"].values()))
+                        private=revision["occurrence_final"]["private"]
+                        literals=private["provisional_legal_literals"]
+                        self.assertEqual(literals["schema"],"KE_NATIVE_LEGAL_LITERAL_V1")
+                        self.assertEqual(len(literals["observations"]),7)
+                        expected={"A. Cedar","Rowan Field","FIR Number: 143/2024","Crime No. 9/2023",
+                                  "TNMD000000012024","அ. மலர்","முதல் தகவல் அறிக்கை எண்: ௧௨/௨௦௨௪"}
+                        self.assertEqual({r["literal"] for r in literals["observations"]},expected)
+                        packet=scopes[worker_dispatch["binding"]["jobId"]][1]
+                        text=packet["pages"][0]["text"]
+                        # The standalone witness rule discovers this exact
+                        # sentinel, but the protected native roster above is
+                        # deliberately unchanged until separately qualified.
+                        from knowledge_engine.atomic_literal import printed_witness_names
+                        self.assertEqual({text[a:b] for a,b,_ in printed_witness_names(text)},{"Willow"})
+                        from knowledge_engine.occurrence_compatibility import native_legal_literals
+                        from knowledge_engine.private_canonical_evidence import _uuid
+                        for row in literals["observations"]:
+                            a,b=row["codepoints"]
+                            qa,qb=row["quoteCodepoints"]
+                            self.assertEqual(text[a:b],row["literal"])
+                            self.assertEqual(text[qa:qb],row["exactQuote"])
+                            self.assertEqual(row["quoteSha256"],sha256(row["exactQuote"].encode()).hexdigest())
+                            self.assertEqual(row["quoteUtf8"],[len(text[:qa].encode()),len(text[:qb].encode())])
+                            self.assertEqual(row["utf8"],[len(text[:a].encode()),len(text[:b].encode())])
+                            self.assertEqual(row["literalSha256"],sha256(row["literal"].encode()).hexdigest())
+                            self.assertTrue(_uuid(row["revisionId"]))
+                            self.assertFalse(row["approved"])
+                            self.assertFalse(row["eligibleForConsolidation"])
+                            self.assertIsNone(row["identityScope"]);self.assertIsNone(row["contextBinding"])
+                        cedar=next(r for r in literals["observations"] if r["literal"]=="A. Cedar")
+                        self.assertFalse(cedar["newSourceSpanCandidate"])
+                        self.assertEqual(len(cedar["sameSpanRawStockIds"]),1)
+                        self.assertEqual(sum(r["newSourceSpanCandidate"] for r in literals["observations"]),6)
+                        # Tampering the real native page UUID or bytes denies
+                        # the typed projection, even with a valid-looking row.
+                        raw=private["bundle"]["rows"][0]["engine"]
+                        native_page={"document_id":packet["documentId"],"revision_id":packet["pages"][0]["revisionId"],
+                            "physical_page":1,"page_number":1,"text":text,
+                            "text_sha256":packet["pages"][0]["textSha256"],"char_length":len(text),
+                            "extraction_status":"extracted_unverified"}
+                        for changed in ({**native_page,"revision_id":str(uuid4())},
+                                        {**native_page,"text":text+"!","char_length":len(text)+1}):
+                            with self.assertRaises((ValueError,EvidenceError)):
+                                native_legal_literals(revision["native_binding"],[changed],[raw])
+                        with self.assertRaises(ValueError):
+                            native_legal_literals({**revision["native_binding"],
+                                "schema":"KE_CANONICAL_DISPATCH_FIXTURE_CHECKPOINT_V2"},[native_page],[raw])
+                        # One persisted frame, hashed by existing final commit
+                        # and ACK, not another persistence service.
                         before=len(calls)
                         with self.assertRaises(EvidenceError):worker.run_once()
                         self.assertEqual(len(calls),before)
