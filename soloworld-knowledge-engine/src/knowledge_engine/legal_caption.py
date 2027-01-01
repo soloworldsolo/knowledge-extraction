@@ -3,7 +3,7 @@
 import re
 from hashlib import sha256
 
-from .atomic_literal import LEGAL_NONNAME
+from .atomic_literal import LEGAL_NONNAME, valid_text
 from .evidence_wire import canonical_sha256
 from .extraction_anchors import exact_match
 
@@ -47,8 +47,9 @@ _GENERIC_COURT = re.compile(
     r"THE[ \t]+(?:(?:THIS|SAID|AFOREMENTIONED|HON(?:['’]?BLE|OU?RABLE|\.?))"
     r"(?:[ \t]+THE)?[ \t]+)+HIGH[ \t]+COURT"
 )
-# Reuse the existing legal lexical abstention rather than its different
-# name-token grammar (native caption names can contain compact initials).
+# Reuse the existing literal ambiguity and legal lexical abstention rather
+# than its different name-token grammar (caption names can contain compact
+# initials). Do not reinterpret an ambiguous or multi-person printed value.
 # These additional role words are not person names in a caption either.
 _DESIGNATION = re.compile(
     r"(?i)\b(?:lawyer|attorney|barrister|solicitor|counsellor|counselor|"
@@ -57,7 +58,7 @@ _DESIGNATION = re.compile(
 
 
 def _invalid_name(value):
-    return bool(len(value) > 100 or _NONNAME.search(value)
+    return bool(not valid_text(value, "person") or _NONNAME.search(value)
                 or LEGAL_NONNAME.search(value) or _DESIGNATION.search(value)
                 or _POSSESSIVE.search(value))
 

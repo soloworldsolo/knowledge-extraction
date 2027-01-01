@@ -250,3 +250,15 @@ def test_nonadjacent_incomplete_role_does_not_suppress_other_case_listing(text):
     assert len(rows) == 1 and rows[0]["subject"]["literal"] == "A. Cedar"
     assert rows[0]["evidence"]["literal"] == COUNSEL_A
     assert rows[0]["scope_missing"] is True
+
+
+@pytest.mark.parametrize("text", [
+    "For Appellant : Mr. ASH CEDAR OR BOB FOREST\n    Senior Advocate",
+    "For Appellant : Mr. A. CEDAR UNVERIFIED\n    Senior Advocate",
+    "For Appellant : Mr. ASH CEDAR ALLEGED\n    Senior Advocate",
+    CAPTION.replace("A.CEDAR", "ASH CEDAR OR BOB FOREST"),
+    CAPTION.replace("A.CEDAR", "A. CEDAR DISPUTED"),
+])
+def test_ambiguous_printed_caption_person_must_abstain(text):
+    m, p = inputs((text, "extracted_unverified"))
+    assert observed(discover(m, p, legal_caption_relationships=True)) == []
