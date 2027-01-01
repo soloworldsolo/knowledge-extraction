@@ -194,6 +194,49 @@ def legacy_adjust(items,page):
     return _legacy_adjust(items,page)
 
 
+
+# A bare numbered-witness marker or title is not a name. Permit a single
+# Latin token only with an explicit honorific or a printed police-title
+# delimiter. Bounded in-page line breaks handle extracted PDF layout; no
+# arbitrary narrative joining or name splitting at punctuation.
+_WITNESS_MARK=r"(?<![\w./-])(?i:P\.?W\.?)[ \t]*-?[ \t]*[0-9]{1,4}(?![\w/-])"
+_WITNESS_GAP=r"(?:[ \t]+|[ \t]*(?:\r?\n[ \t]*){1,2}[ \t]+)"
+_WITNESS_WORD=r"[A-Z][a-z]+(?:[-'’][A-Z]?[a-z]+)*"
+_WITNESS_NAME=(r"(?P<name>(?:[A-Z]\.[ \t]*){0,4}"+_WITNESS_WORD
+               +r"(?:[ \t]+(?:[A-Z]\.[ \t]*){0,4}"+_WITNESS_WORD+r"){0,5})")
+_WITNESS_TITLE=(r"(?i:(?:(?:Assistant|Deputy)[ \t]+(?:Commissioner|Superintendent)"
+                r"[ \t]+of[ \t]+Police|(?:Sub[ -])?Inspector(?:[ \t]+of[ \t]+Police)?"
+                r"|Head[ \t]+Constable|Police[ \t]+Constable|Investigat(?:ing|ion)[ \t]+Officer))")
+_WITNESS_NAME_PATTERNS=(
+    re.compile(_WITNESS_MARK+_WITNESS_GAP+_WITNESS_NAME
+               +r"(?:[ \t]*,[ \t]*(?i:the)[ \t]+|[ \t]+[-–—][ \t]+)"
+               +_WITNESS_TITLE+r"(?![\w-])"),
+    re.compile(_WITNESS_MARK+_WITNESS_GAP+_WITNESS_TITLE
+               +r"[ \t]*[-–—][ \t]*(?:\r?\n[ \t]*){0,2}"+_WITNESS_NAME
+               +r"(?=[ \t]*(?:[,;]|$))",re.M),
+    re.compile(_WITNESS_MARK+_WITNESS_GAP+r"(?i:Mr|Mrs|Ms|Dr)\.[ \t]*"+_WITNESS_NAME
+               +r"(?=(?:[ \t]+[a-z]|[ \t]*[,;)]|[ \t]*$))",re.M),
+)
+_WITNESS_NONNAME=re.compile(r"(?i)\b(?:witness|officer|police|inspector|constable|"
+                             r"commissioner|superintendent|head|assistant|deputy|"
+                             r"prosecution|accused|justice|honourable|unknown|"
+                             r"unnamed|anonymous|unidentified|nil|missing)\b")
+
+
+def printed_witness_names(text):
+    """Literal person span and its printed witness context; never a relation."""
+    seen=set()
+    for pattern in _WITNESS_NAME_PATTERNS:
+        for m in pattern.finditer(text):
+            a,b=m.span("name")
+            value=m["name"]
+            if ((a,b) in seen or not valid_text(value,"person")
+                    or LEGAL_NONNAME.search(value) or _WITNESS_NONNAME.search(value)):
+                continue
+            seen.add((a,b))
+            yield a,b,m.span()
+
+
 def _legacy_adjust(items,page,base=None):
     s=page["text"]
     adjusted=[]
@@ -243,6 +286,12 @@ def derive(page, *, expected_binding):
     for m in LEGAL_FIR.finditer(s):
         add(*m.span(),"fir_crime","ke013.explicit_fir_number",extra={
             "normalized":" ".join(ascii_digits(m.group()).split())})
+    for a,b,quote in printed_witness_names(s):
+        # A witness label/title describes the printed context only. Preserve
+        # incumbent nonidentical overlapping person spans, as with legal slots.
+        if not any(c=="person" and (u,w)!=(a,b) and u<b and a<w
+                   for u,w,c in findings):
+            add(a,b,"person","ke013.printed_witness_name",quote)
     rows=parse_fields(s)
     # Field grammar for literal discovery is deliberately distinct from role/edge admission.
     for a,z,_,_,fields in rows:
