@@ -1137,7 +1137,8 @@ class CanonicalMachineJwtTests(TestCase):
                                             "FIR Number: 143/2024\nCrime No. 9/2023\n"
                                             "CNR: TNMD000000012024\n"
                                             "நீதிபதி: திரு. அ. மலர்\n"
-                                            "முதல் தகவல் அறிக்கை எண்: ௧௨/௨௦௨௪\n",))
+                                            "முதல் தகவல் அறிக்கை எண்: ௧௨/௨௦௨௪\n"
+                                            "P.W-41 Mr. Willow stated that.\n",))
                         before["binding"]["publication"]=pub
                         before["packet"]=packet
                     binding=before["binding"];binding.update(jobId=str(uuid4()),issuer=issuer,
@@ -1309,6 +1310,11 @@ class CanonicalMachineJwtTests(TestCase):
                         self.assertEqual({r["literal"] for r in literals["observations"]},expected)
                         packet=scopes[worker_dispatch["binding"]["jobId"]][1]
                         text=packet["pages"][0]["text"]
+                        # The standalone witness rule discovers this exact
+                        # sentinel, but the protected native roster above is
+                        # deliberately unchanged until separately qualified.
+                        from knowledge_engine.atomic_literal import printed_witness_names
+                        self.assertEqual({text[a:b] for a,b,_ in printed_witness_names(text)},{"Willow"})
                         from knowledge_engine.occurrence_compatibility import native_legal_literals
                         from knowledge_engine.private_canonical_evidence import _uuid
                         for row in literals["observations"]:
