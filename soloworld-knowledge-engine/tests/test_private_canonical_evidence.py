@@ -988,6 +988,203 @@ class CanonicalMachineJwtTests(TestCase):
                     thread.join(2);self.assertFalse(thread.is_alive())
 
 
+    def test_actual_protected_dispatch_rest_admits_once_before_ack_and_withholds_stale(self):
+        from contextlib import contextmanager
+        from datetime import datetime, timedelta, timezone
+        from cryptography import x509
+        from cryptography.hazmat.primitives import hashes, serialization
+        from cryptography.x509.oid import NameOID, ExtendedKeyUsageOID
+        from ipaddress import ip_address
+        from http.server import BaseHTTPRequestHandler, HTTPServer
+        from urllib.parse import parse_qs
+        from http.client import HTTPSConnection
+        from pathlib import Path
+        from tempfile import TemporaryDirectory
+        from uuid import uuid4
+        import os, ssl, threading, socket
+        from knowledge_engine.canonical_dispatch import CanonicalDispatchAdmission, DISPATCH_SCHEMA
+        from knowledge_engine.canonical_machine_auth import MachineJwtProfile, MachineJwtVerifier, MachineClientGrant
+        from knowledge_engine.collaborative_http import create_server
+        from knowledge_engine.native_extraction_configuration import derive_native_config
+        from knowledge_engine.evidence_wire import canonical_sha256
+        from knowledge_engine.private_canonical_evidence import _uuid
+        from knowledge_engine.protected_https import ProtectedHttps
+        from knowledge_engine.tls_trust import client_tls_context
+        try:
+            import aiohttp
+        except ImportError:
+            self.skipTest("Optional protected-transport dependency not installed")
+        now=datetime.now(timezone.utc)
+        name=lambda value:x509.Name([x509.NameAttribute(NameOID.COMMON_NAME,value)])
+        def common(subject,issuer,key):
+            return (x509.CertificateBuilder().subject_name(subject).issuer_name(issuer)
+                    .public_key(key.public_key()).serial_number(x509.random_serial_number())
+                    .not_valid_before(now-timedelta(minutes=1)).not_valid_after(now+timedelta(minutes=5)))
+        ca=(common(name("Synthetic KE receiver CA"),name("Synthetic KE receiver CA"),self.private)
+            .add_extension(x509.BasicConstraints(ca=True,path_length=0),critical=True)
+            .add_extension(x509.KeyUsage(digital_signature=False,content_commitment=False,key_encipherment=False,
+                data_encipherment=False,key_agreement=False,key_cert_sign=True,crl_sign=True,
+                encipher_only=False,decipher_only=False),critical=True)
+            .add_extension(x509.SubjectKeyIdentifier.from_public_key(self.private.public_key()),critical=False)
+            .sign(self.private,hashes.SHA256()))
+        leaf=(common(name("127.0.0.1"),ca.subject,self.other)
+            .add_extension(x509.BasicConstraints(ca=False,path_length=None),critical=True)
+            .add_extension(x509.KeyUsage(digital_signature=True,content_commitment=False,key_encipherment=True,
+                data_encipherment=False,key_agreement=False,key_cert_sign=False,crl_sign=False,
+                encipher_only=False,decipher_only=False),critical=True)
+            .add_extension(x509.SubjectAlternativeName([x509.IPAddress(ip_address("127.0.0.1"))]),critical=False)
+            .add_extension(x509.ExtendedKeyUsage([ExtendedKeyUsageOID.SERVER_AUTH]),critical=False)
+            .add_extension(x509.SubjectKeyIdentifier.from_public_key(self.other.public_key()),critical=False)
+            .add_extension(x509.AuthorityKeyIdentifier.from_issuer_public_key(self.private.public_key()),critical=False)
+            .sign(self.private,hashes.SHA256()))
+        ca_pem=ca.public_bytes(serialization.Encoding.PEM)
+        sha=sha256(ca_pem).hexdigest()
+        secret,capability="synthetic-ke-client-secret","a"*64
+        grants=[]; packet_calls=[]; statuses={}; scopes={}; credentials={}
+
+        class Reply(BaseHTTPRequestHandler):
+            def log_message(self,*_):pass
+            def reply(self,code,body):
+                raw=json.dumps(body,separators=(",",":")).encode()
+                self.send_response(code)
+                self.send_header("Content-Type","application/json")
+                self.send_header("Content-Length",str(len(raw)))
+                self.end_headers();self.wfile.write(raw)
+        class Issuer(Reply):
+            def do_GET(self):
+                if self.path!="/realms/fixture/protocol/openid-connect/certs":
+                    return self.reply(404,{})
+                self.reply(200,json.loads(credentials["jwks"]))
+            def do_POST(self):
+                form=parse_qs(self.rfile.read(int(self.headers["Content-Length"])).decode(),strict_parsing=True)
+                grants.append(self.path)
+                if self.path!="/realms/fixture/protocol/openid-connect/token" or form!={
+                    "grant_type":["client_credentials"],"client_id":["fixture-ke-client"],"client_secret":[secret]}:
+                    return self.reply(403,{})
+                self.reply(200,{"access_token":credentials["machine"],"token_type":"Bearer",
+                                "expires_in":120,"refresh_expires_in":0})
+        class Packet(Reply):
+            def do_POST(self):
+                value=json.loads(self.rfile.read(int(self.headers["Content-Length"])))
+                op=self.path.rsplit("/",1)[-1];job=value.get("jobId")
+                packet_calls.append((job,op))
+                if (self.headers.get("Authorization")!="Bearer "+credentials["machine"]
+                        or self.headers.get("X-KE-Job-Capability")!=capability or
+                        set(value)!={"jobId","attemptId","nonce"} or not _uuid(job)
+                        or job not in scopes or op not in ("packet","observe")):
+                    return self.reply(403,{})
+                dispatch,packet=scopes[job]
+                if value["attemptId"]!=dispatch["attemptId"]:
+                    return self.reply(403,{})
+                if op=="packet":
+                    if statuses[job]["consumed"]:return self.reply(403,{})
+                    statuses[job]["consumed"]=True
+                elif not statuses[job]["consumed"]:
+                    return self.reply(403,{})
+                if statuses[job]["interrupt"] and op=="observe":
+                    self.connection.shutdown(socket.SHUT_RDWR);self.connection.close();return
+                binding=dict(dispatch["binding"])
+                if statuses[job]["stale"] and op=="observe":
+                    binding["enrollmentRevision"]+=1
+                response={"schema":"KE_PRIVATE_CANONICAL_JOB_PACKET_V2","binding":binding,
+                    "attemptId":value["attemptId"],"nonce":value["nonce"],"operation":op,
+                    "leaseExpiresAt":dispatch["leaseExpiresAt"]}
+                if op=="packet":response["packet"]=packet
+                self.reply(200,response)
+
+        with TemporaryDirectory() as root:
+            base=Path(root).resolve();cert=base/"cert.pem";key=base/"key.pem"
+            cert.write_bytes(leaf.public_bytes(serialization.Encoding.PEM))
+            fd=os.open(key,os.O_WRONLY|os.O_CREAT|os.O_EXCL,0o600)
+            with os.fdopen(fd,"wb") as f:
+                f.write(self.other.private_bytes(serialization.Encoding.PEM,serialization.PrivateFormat.PKCS8,
+                                                serialization.NoEncryption()))
+            ctx=ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER);ctx.minimum_version=ssl.TLSVersion.TLSv1_3
+            ctx.load_cert_chain(cert,key)
+            @contextmanager
+            def serving(server, *, wrap=False):
+                with server:
+                    if wrap:server.socket=ctx.wrap_socket(server.socket,server_side=True)
+                    thread=threading.Thread(target=server.serve_forever,kwargs={"poll_interval":.01})
+                    thread.start()
+                    try:yield server.server_port
+                    finally:
+                        server.shutdown();thread.join(2);self.assertFalse(thread.is_alive())
+            with serving(HTTPServer(("127.0.0.1",0),Issuer),wrap=True) as ip,                  serving(HTTPServer(("127.0.0.1",0),Packet),wrap=True) as bp:
+                issuer=f"https://127.0.0.1:{ip}/realms/fixture";origin=f"https://127.0.0.1:{bp}"
+                send_profile=MachineJwtProfile(issuer,"fixture-bff-subject","fixture-bff-client","fixture-ke-audience")
+                work_profile=MachineJwtProfile(issuer,"fixture-ke-subject","fixture-ke-client","fixture-bff-audience")
+                def token(profile):
+                    return self.signed({**self.claims,"iss":issuer,"sub":profile.subject,
+                                        "azp":profile.client,"aud":[profile.audience]})
+                credentials.update(jwks=self.jwks,machine=token(work_profile))
+                sender_token=token(send_profile)
+                config=derive_native_config({"model":"synthetic-fixture","modelOrigin":"http://127.0.0.1:11434",
+                    "packetOrigin":origin,"modelManifestSha256":"a"*64,"modelRuntimeSha256":"b"*64,
+                    "parserSha256":"c"*64,"runtimeClosureSha256":"d"*64,"timeoutSeconds":90,
+                    "passAMaxOutputTokens":768,"passBMaxOutputTokens":1536})
+                def dispatch(stale=False,interrupt=False):
+                    before,_,_=CanonicalJobPacketTests().setup_wire()
+                    binding=before["binding"];binding.update(jobId=str(uuid4()),issuer=issuer,
+                                                             extractionConfigSha256=canonical_sha256(config))
+                    result={"schema":DISPATCH_SCHEMA,"binding":binding,"attemptId":str(uuid4()),
+                            "leaseExpiresAt":(datetime.now(timezone.utc)+timedelta(seconds=100)).strftime("%Y-%m-%dT%H:%M:%S.%fZ")}
+                    scopes[binding["jobId"]]=(result,before["packet"])
+                    statuses[binding["jobId"]]=dict(consumed=False,stale=stale,interrupt=interrupt)
+                    return result
+                checkpoints=base/"checkpoints";checkpoints.mkdir(mode=0o700)
+                receiver=CanonicalDispatchAdmission(
+                    sender=MachineJwtVerifier(send_profile,ca_pem=ca_pem,ca_sha256=sha),
+                    grant=MachineClientGrant(work_profile,secret=secret,ca_pem=ca_pem,ca_sha256=sha),
+                    packet_transport=ProtectedHttps(origin,ca_pem=ca_pem,ca_sha256=sha),
+                    checkpoint_root=checkpoints,native_config=config)
+                def post(port,value,*,bearer=sender_token,cap=capability,path="/internal/private-ke/v2/dispatch"):
+                    conn=HTTPSConnection("127.0.0.1",port,context=client_tls_context(pinned_ca=ca_pem.decode()),timeout=5)
+                    try:
+                        conn.request("POST",path,json.dumps(value),{"Authorization":"Bearer "+bearer,
+                            "X-KE-Job-Capability":cap,"Content-Type":"application/json"})
+                        response=conn.getresponse()
+                        return response.status,json.loads(response.read())
+                    finally:conn.close()
+                with serving(create_server(("127.0.0.1",0),None,None,
+                    protected_dispatch=receiver,dispatch_tls=ctx)) as port:
+                    good=dispatch();jid=good["binding"]["jobId"]
+                    code,_=post(port,good,bearer=credentials["machine"])
+                    self.assertEqual(code,503);self.assertFalse((checkpoints/jid).exists())
+                    self.assertEqual(grants,[]);self.assertEqual(packet_calls,[])
+                    code,_=post(port,good,cap="bad")
+                    self.assertEqual(code,403);self.assertEqual(grants,[])
+                    code,ack=post(port,good)
+                    self.assertEqual((code,ack),(202,{"schema":"KE_PRIVATE_CANONICAL_DISPATCH_ACK_V2",
+                         "jobId":jid,"attemptId":good["attemptId"],"outcome":"ACKNOWLEDGED"}))
+                    path=checkpoints/jid
+                    self.assertTrue((path/("stage-"+sha256(b"DISPATCH_ADMITTED").hexdigest())).is_file())
+                    self.assertEqual(sum(op=="packet" for _,op in packet_calls),1)
+                    for persisted in path.iterdir():
+                        raw=persisted.read_bytes()
+                        for credential in (sender_token,credentials["machine"],secret,capability):
+                            self.assertNotIn(credential.encode(),raw)
+                    job=receiver.take();self.assertEqual(job.pages[0]["text"],"தமிழ் evidence")
+                    with self.assertRaises(EvidenceError):receiver.take()
+                    receiver.finish(job)
+                    counts=(len(grants),len(packet_calls))
+                    self.assertEqual(post(port,good)[0],503)
+                    self.assertEqual((len(grants),len(packet_calls)),counts)
+                    for stale,interrupt in ((True,False),(False,True)):
+                        bad=dispatch(stale=stale,interrupt=interrupt)
+                        self.assertEqual(post(port,bad)[0],503)
+                        held=checkpoints/bad["binding"]["jobId"];self.assertTrue(held.is_dir())
+                        self.assertFalse((held/("stage-"+sha256(b"DISPATCH_ADMITTED").hexdigest())).exists())
+                        prior=(len(grants),len(packet_calls))
+                        self.assertEqual(post(port,bad)[0],503)
+                        self.assertEqual((len(grants),len(packet_calls)),prior)
+                        with self.assertRaises(EvidenceError):receiver.take()
+                    mismatch=dispatch();mismatch["binding"]["extractionConfigSha256"]="0"*64
+                    self.assertEqual(post(port,mismatch)[0],503)
+                    self.assertFalse((checkpoints/mismatch["binding"]["jobId"]).exists())
+                    self.assertEqual(post(port,good,path="/internal/private-ke/v2/observe")[0],404)
+
+
 class NativeWorkspaceLedgerTests(TestCase):
     """Real checkpoint/state CAS and stock parser path with fictional transport only."""
 

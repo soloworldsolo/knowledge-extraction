@@ -36,7 +36,7 @@ def require_enrolled_dispatch():
     raise EvidenceError("Canonical dispatch not qualified")
 
 
-class CanonicalDispatchFixture:
+class _CanonicalDispatchSession:
     """Explicit fake-transport seam. Real dispatch always withheld.
 
     transport(operation, request_bytes, headers) returns response bytes for
@@ -165,3 +165,190 @@ class CanonicalDispatchFixture:
         except Exception:
             self.close()
         raise DurableHold("Canonical dispatch checkpoint withheld") from None
+
+
+class CanonicalDispatchFixture(_CanonicalDispatchSession):
+    """Retain the exact fixture-only type used by the existing Workspace tests."""
+    __slots__ = ()
+
+
+class _ProtectedDispatchSession(_CanonicalDispatchSession):
+    """Actual protected transport with independently verified machine grant."""
+    __slots__ = ("_deadline", "_machine", "_sender", "_config")
+
+    def __init__(self, *, dispatch, value, capability, bearer, identity, sender,
+                 transport, config, deadline):
+        self._deadline, self._machine, self._sender = deadline, identity, sender
+        self._config = config
+        super().__init__(dispatch=dispatch, expected_binding=value["binding"],
+            attempt_id=value["attemptId"], lease_expires_at=value["leaseExpiresAt"],
+            bearer=bearer, capability=capability, clock=lambda: datetime.now(timezone.utc),
+            transport=lambda op, raw, headers: transport.job(op, raw,
+                bearer=headers["Authorization"].removeprefix("Bearer "),
+                capability=headers["X-KE-Job-Capability"], deadline=self._deadline))
+
+    def _now(self):
+        import time
+        now = super()._now()
+        _need(now.timestamp() < self._machine.expires_at
+              and (self._deadline is None or (time.monotonic() < self._deadline
+                   and now.timestamp() < self._sender.expires_at)))
+        return now
+
+    def checkpoint_binding(self):
+        from knowledge_engine.native_extraction_configuration import CHECKPOINT_SCHEMA, require_native_config
+        from knowledge_engine.evidence_wire import canonical_sha256
+        data = super().checkpoint_binding()
+        config = require_native_config(self._config, expected_sha256=canonical_sha256(self._config))
+        return {**data, "schema": CHECKPOINT_SCHEMA, "model": config["model"],
+                "nativeExtractionConfig": config}
+
+    def admitted(self):
+        self._now()
+        # After a durable ACK admission, the job's own current machine scope
+        # and lease govern worker reads. The BFF sender's ACK deadline does
+        # not extend job authority or allow a replay.
+        self._deadline = None
+        self._sender = None
+
+
+class AdmittedCanonicalJob:
+    """One transient handoff; the durable binding is nonsecret and no replay."""
+    __slots__ = ("session", "capture", "pages", "checkpoint")
+
+    def __init__(self, session, capture, pages, checkpoint):
+        self.session, self.capture, self.pages, self.checkpoint = session, capture, pages, checkpoint
+
+    def __repr__(self):
+        return "AdmittedCanonicalJob [redacted]"
+
+    def __reduce_ex__(self, protocol):
+        raise TypeError("Admitted canonical job cannot be serialized")
+
+
+class CanonicalDispatchAdmission:
+    """One actual typed protected admission lane; never mounted by default.
+
+    The existing native worker may take its one handoff exactly once. A crash,
+    ambiguity or duplicate job directory is withheld, never replayed. This
+    source seam does not itself activate a provider, enroll roles, or enable
+    the existing legacy Workspace.
+    """
+    ACK_BUDGET_SECONDS = 3.5
+
+    def __init__(self, *, sender, grant, packet_transport, checkpoint_root, native_config):
+        from pathlib import Path
+        import os
+        import stat
+        from threading import Lock
+        from knowledge_engine.canonical_machine_auth import MachineJwtVerifier, MachineClientGrant
+        from knowledge_engine.protected_https import ProtectedHttps
+        from knowledge_engine.native_extraction_configuration import require_native_config
+        from knowledge_engine.evidence_wire import canonical_sha256
+        _need(type(sender) is MachineJwtVerifier and type(grant) is MachineClientGrant
+              and type(packet_transport) is ProtectedHttps)
+        a,b = sender._profile,grant._profile
+        _need(a.issuer == b.issuer and a.client != b.client and a.subject != b.subject
+              and a.audience != b.audience and a.client != b.audience and b.client != a.audience)
+        config = require_native_config(native_config, expected_sha256=canonical_sha256(native_config))
+        from urllib.parse import urlsplit
+        _need(config["packetOrigin"] == "https://" + packet_transport._host
+              and config["packetOrigin"] != "https://" + urlsplit(a.issuer).netloc
+              and packet_transport._jwks_path is None and packet_transport._token_path is None)
+        root = Path(checkpoint_root)
+        _need(root.is_absolute() and root.resolve(strict=True) == root)
+        info = root.stat()
+        _need(stat.S_ISDIR(info.st_mode) and stat.S_IMODE(info.st_mode) == 0o700
+              and info.st_uid == os.getuid())
+        self._root, self._identity = root, (info.st_dev, info.st_ino)
+        self._sender, self._grant, self._packet = sender, grant, packet_transport
+        self._config = config
+        self._lock, self._job, self._taken, self._closed = Lock(), None, False, False
+
+    def _reserve(self, job):
+        import os
+        import stat
+        fd = os.open(self._root, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
+        try:
+            info = os.fstat(fd)
+            _need((info.st_dev,info.st_ino) == self._identity and
+                  info.st_uid == os.getuid() and stat.S_IMODE(info.st_mode) == 0o700)
+            # Durable intent precedes packet consumption. Existing directory
+            # (including an interrupted prior attempt) is never replayed.
+            os.mkdir(job, mode=0o700, dir_fd=fd)
+            os.fsync(fd)
+            current = self._root.stat()
+            _need((current.st_dev,current.st_ino) == self._identity)
+        finally:
+            os.close(fd)
+        return self._root / job
+
+    def receive(self, raw, *, sender_bearer, capability, deadline):
+        import time
+        from knowledge_engine.durable_extraction import DurableExtraction
+        from knowledge_engine.native_extraction_configuration import require_native_config
+        if not self._lock.acquire(blocking=False):
+            raise EvidenceError("Canonical dispatch withheld")
+        session = None
+        try:
+            _need(not self._closed and self._job is None and _digest(capability)
+                  and type(deadline) is float and 0 < deadline-time.monotonic() <= self.ACK_BUDGET_SECONDS)
+            sender = self._sender.verify(sender_bearer, deadline=deadline)
+            value = _decode(raw, _MAX_METADATA)
+            _need(type(value) is dict and set(value) == _FIELDS and value["schema"] == DISPATCH_SCHEMA
+                  and _uuid(value["attemptId"]))
+            binding = value["binding"]
+            _binding(binding)
+            _need(binding["issuer"] == self._sender._profile.issuer
+                  and datetime.now(timezone.utc) < _expiry(value["leaseExpiresAt"]))
+            require_native_config(self._config, expected_sha256=binding["extractionConfigSha256"])
+            path = self._reserve(binding["jobId"])
+            bearer, machine = self._grant.acquire(deadline=deadline)
+            session = _ProtectedDispatchSession(dispatch=raw,value=value,capability=capability,
+                bearer=bearer,identity=machine,sender=sender,transport=self._packet,
+                config=self._config,deadline=deadline)
+            capture,pages = session.prepare()
+            cp = DurableExtraction(path, session.checkpoint_binding(), session.reconcile_checkpoint)
+            with cp:
+                cp.stage("EVIDENCE_BOUND", {"pages":[{k:p[k] for k in
+                    ("page_number","revision_id","text_sha256")} for p in pages]})
+                cp.stage("DISPATCH_ADMITTED", {"jobId":binding["jobId"],"attemptId":value["attemptId"],
+                    "leaseExpiresAt":value["leaseExpiresAt"],"pageCount":len(pages)})
+                cp.require_stage("DISPATCH_ADMITTED")
+            session.admitted()
+            self._job = AdmittedCanonicalJob(session,capture,pages,cp)
+            self._taken = False
+            return {"schema":"KE_PRIVATE_CANONICAL_DISPATCH_ACK_V2","jobId":binding["jobId"],
+                    "attemptId":value["attemptId"],"outcome":"ACKNOWLEDGED"}
+        except Exception:
+            if session is not None:
+                session.close()
+        finally:
+            self._lock.release()
+        raise EvidenceError("Canonical dispatch withheld") from None
+
+    def take(self):
+        with self._lock:
+            _need(not self._closed and self._job is not None and not self._taken)
+            try:
+                self._job.session.reconcile_checkpoint("inspect")
+            except Exception:
+                self._job.session.close()
+                self._job, self._taken = None, False
+                raise EvidenceError("Canonical dispatch withheld") from None
+            self._taken = True
+            return self._job
+
+    def finish(self, job):
+        with self._lock:
+            _need(job is self._job and self._taken)
+            job.session.close()
+            self._job, self._taken = None, False
+
+    def close(self):
+        with self._lock:
+            # Preserve intent on stop; no automatic recovery or reissue.
+            self._closed = True
+            if self._job is not None:
+                self._job.session.close()
+            self._grant.close()

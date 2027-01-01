@@ -7,6 +7,8 @@ import json
 import os
 from pathlib import Path
 import re
+import ssl
+import time
 from socketserver import TCPServer
 import threading
 from urllib.parse import parse_qs, urlsplit
@@ -64,10 +66,23 @@ def _receipt_version(query):
 
 
 def create_server(address, workspace, verify_token, *, poll_interval=None, review_catalogue=False,
-                  approved_receipts=False, lifecycle_key=None, read_only=False):
+                  approved_receipts=False, lifecycle_key=None, read_only=False,
+                  protected_dispatch=None, dispatch_tls=None):
     """Bind loopback; poll_interval=None leaves scheduling to explicit poll_once."""
     if isinstance(workspace, Workspace) and workspace._native_fixture is not None:
         raise ValueError("Native fixture cannot be exposed by HTTP")
+    if protected_dispatch is not None:
+        from knowledge_engine.canonical_dispatch import CanonicalDispatchAdmission
+        if (type(protected_dispatch) is not CanonicalDispatchAdmission
+                or type(dispatch_tls) is not ssl.SSLContext
+                or dispatch_tls.protocol != ssl.PROTOCOL_TLS_SERVER
+                or dispatch_tls.minimum_version != ssl.TLSVersion.TLSv1_3
+                or dispatch_tls.keylog_filename is not None
+                or workspace is not None or verify_token is not None or poll_interval is not None
+                or read_only or review_catalogue or approved_receipts or lifecycle_key is not None):
+            raise ValueError("Protected KE dispatch mode requires exact isolated TLS admission")
+    elif dispatch_tls is not None:
+        raise ValueError("Protected KE dispatch TLS is not independently enabled")
     if address[0] != "127.0.0.1":
         raise ValueError("Bind collaborative API only to 127.0.0.1")
     if type(read_only) is not bool or (read_only and (workspace is not None or verify_token is not None or poll_interval is not None
@@ -150,7 +165,68 @@ def create_server(address, workspace, verify_token, *, poll_interval=None, revie
                 return self._workspace_read(subject,operation,*args)
             return operation(subject,*args)
 
+        def _native_dispatch(self):
+            from knowledge_engine.evidence_client import EvidenceError
+            deadline = time.monotonic() + protected_dispatch.ACK_BUDGET_SECONDS
+            def single(name):
+                values = self.headers.get_all(name, [])
+                return values[0] if len(values) == 1 else None
+            bearer = single("Authorization")
+            capability = single("X-KE-Job-Capability")
+            length = single("Content-Length")
+            media = single("Content-Type")
+            if (not isinstance(self.connection, ssl.SSLSocket)
+                    or self.connection.version() != "TLSv1.3"
+                    or bearer is None or re.fullmatch(r"Bearer [A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+", bearer) is None
+                    or len(bearer) > 16391 or capability is None
+                    or re.fullmatch(r"[a-f0-9]{64}", capability) is None
+                    or any(self.headers.get_all(k) for k in ("Cookie","Origin","X-API-Key","Transfer-Encoding","Content-Encoding"))
+                    or media is None or re.fullmatch(r"(?i)application/json(?:;\s*charset=utf-8)?",media) is None
+                    or length is None or re.fullmatch(r"[1-9][0-9]{0,4}",length) is None or int(length)>16384):
+                self._send(403, {"error":"Canonical dispatch withheld"})
+                return
+            response_started = False
+            try:
+                size = int(length)
+                raw = bytearray()
+                while len(raw) < size:
+                    remaining = deadline-time.monotonic()
+                    if remaining <= 0:
+                        raise TimeoutError
+                    self.connection.settimeout(remaining)
+                    part = self.rfile.read1(min(size-len(raw),8192))
+                    if not part:
+                        raise ValueError
+                    raw.extend(part)
+                result = protected_dispatch.receive(bytes(raw),sender_bearer=bearer[7:],
+                    capability=capability,deadline=deadline)
+                remaining = deadline-time.monotonic()
+                if remaining <= 0:
+                    raise TimeoutError
+                self.connection.settimeout(remaining)
+                response_started = True
+                self._send(202,result)
+            except (EvidenceError, ValueError, OSError):
+                # Once an ACK began, never issue a second response. A lost
+                # response leaves the exact durable admission without replay.
+                if response_started:
+                    return
+                # No private error, credential, job ID or packet in held response.
+                try:
+                    self.connection.settimeout(0.1)
+                    self._send(503, {"error":"Canonical dispatch withheld"})
+                except OSError:
+                    pass
+
         def _dispatch(self, method):
+            if protected_dispatch is not None:
+                if method == "POST" and self.path == "/internal/private-ke/v2/dispatch":
+                    self._native_dispatch()
+                elif method == "GET" and self.path == "/health" and not self.headers.get_all("X-KE-Job-Capability"):
+                    self._send(200, {"status":"ok","mode":"dispatch-admission"})
+                else:
+                    self._send(404, {"error":"Route not found"})
+                return
             # Reserved machine-only namespace and capability header are never
             # sent to the legacy human introspection or Workspace path.
             # Even an explicit enable request is rejected at active startup
@@ -279,6 +355,13 @@ def create_server(address, workspace, verify_token, *, poll_interval=None, revie
             self._stop_poll = threading.Event()
             self._poll = None
             super().__init__(address, Handler)
+            if protected_dispatch is not None:
+                try:
+                    self.socket = dispatch_tls.wrap_socket(self.socket, server_side=True,
+                        do_handshake_on_connect=False)
+                except BaseException:
+                    self.server_close()
+                    raise
 
         def server_bind(self):
             # HTTPServer would resolve the fixed loopback address through DNS.
@@ -321,6 +404,8 @@ def create_server(address, workspace, verify_token, *, poll_interval=None, revie
             # do not pretend server_close has cancelled model calls.
             if self._poll is not None:
                 self._poll.join()
+            if protected_dispatch is not None:
+                protected_dispatch.close()
             return super().server_close()
 
     discovery_interval = poll_interval
