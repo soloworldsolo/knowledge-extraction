@@ -141,7 +141,7 @@ def _method_priority(obs, text):
     return obs["category"] in RULE_PRIORITY
 
 
-def discover(manifest, pages, receipts: Iterable[dict] = ()):
+def discover(manifest, pages, receipts: Iterable[dict] = (), *, legal_caption_relationships=False):
     """Consume validated canonical pages; withhold all processing of ineligible pages.
 
     Entry point caller obtains pages with EvidenceClient.read + committed ingest/load.
@@ -166,8 +166,12 @@ def discover(manifest, pages, receipts: Iterable[dict] = ()):
         else:
             eligible[number] = page
 
-    return {**_consolidate(binding, eligible, receipts),
-            "pages_admitted": len(eligible), "pages_withheld": dict(withheld)}
+    result = {**_consolidate(binding, eligible, receipts),
+              "pages_admitted": len(eligible), "pages_withheld": dict(withheld)}
+    if legal_caption_relationships is True:
+        from .legal_caption import observations
+        result["legal_caption_relationships"] = observations(binding, eligible)
+    return result
 
 
 def _consolidate(binding, eligible, receipts):

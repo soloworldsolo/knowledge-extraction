@@ -1,0 +1,132 @@
+"""Synthetic fixtures for the opt-in literal CORAM relation, not model output."""
+
+import hashlib
+import json
+
+import pytest
+
+from knowledge_engine import cli
+from knowledge_engine.atomic_discovery import discover
+from knowledge_engine.evidence_client import EvidenceError
+from knowledge_engine.legal_caption import SCHEMA
+
+
+def sha(text):
+    return hashlib.sha256(text.encode("utf-8")).hexdigest()
+
+
+def inputs(*pages):
+    manifest = {key: sha(key) for key in ("document_id", "revision_id", "source_sha256", "snapshot_sha256")}
+    return {**manifest, "page_count": len(pages)}, [
+        {"document_id": manifest["document_id"], "revision_id": manifest["revision_id"],
+         "physical_page": n, "text_sha256": sha(text), "text": text,
+         "geometry": None, "extraction_status": status}
+        for n, (text, status) in enumerate(pages, 1)
+    ]
+
+
+CAPTION = ("BEFORE THE RIVER BENCH OF FICTIONAL HIGH COURT\n"
+           "      RESERVED ON : 15-01-2024\n"
+           "      PRONOUNCED ON : 17-01-2024\n"
+           "                 CORAM\n"
+           "       THE HON'BLE MR.JUSTICE A.CEDAR")
+
+
+def observed(result):
+    block = result["legal_caption_relationships"]
+    assert block["schema"] == SCHEMA
+    return block["observations"]
+
+
+def test_caption_relation_opt_in_exact_endpoints_source_attribution_and_offsets():
+    # Multibyte characters precede the caption, so codepoint and UTF-8
+    # offsets are demonstrably different. Names and court are fictional.
+    text = "தமிழ் ⚖️\n   " + CAPTION + "\nCase No. 11 of 2024"
+    m, p = inputs((text, "extracted_unverified"))
+    baseline = discover(m, p)
+    assert "legal_caption_relationships" not in baseline
+    result = discover(m, p, legal_caption_relationships=True)
+    rows = observed(result)
+    assert len(rows) == 1
+    assert result["discovery"] == baseline["discovery"]
+    assert result["priority_review_ids"] == baseline["priority_review_ids"]
+    row = rows[0]
+    assert row["relation"] == "NAMED_IN_CORAM_OF"
+    assert row["subject"]["type"] == "PERSON" and row["subject"]["literal"] == "A.CEDAR"
+    assert row["object"]["type"] == "COURT" and row["object"]["literal"] == "THE RIVER BENCH OF FICTIONAL HIGH COURT"
+    assert row["cue"]["literal"] == "CORAM"
+    assert row["source_attribution"] == "judgment_caption_explicit_role"
+    assert row["scope"] is None and row["context_binding"] is None and row["identity_scope"] is None
+    assert row["status"] == "provisional" and row["fact_validation_status"] == "not_verified"
+    assert not row["approved"] and not row["eligible_for_consolidation"]
+    assert row["id"] not in result["priority_review_ids"]
+    assert row["physical_page"] == 1 and row["text_sha256"] == sha(text)
+    assert all(row[k] == m[k] for k in ("document_id", "revision_id", "source_sha256", "snapshot_sha256"))
+    assert row["evidence"]["literal"] == CAPTION
+    for field in ("subject", "object", "cue", "evidence"):
+        s = row[field]
+        a, b = s["char_start"], s["char_end"]
+        assert text[a:b] == s["literal"]
+        assert s["utf8_start"] == len(text[:a].encode())
+        assert s["utf8_end"] == len(text[:b].encode())
+        assert s["utf8_start"] > a
+        assert text.encode()[s["utf8_start"]:s["utf8_end"]] == s["literal"].encode()
+        assert s["sha256"] == sha(s["literal"])
+    assert observed(discover(m, p, legal_caption_relationships=True)) == rows
+
+
+@pytest.mark.parametrize("text", [
+    "The Court noted Justice A. Cedar appeared.\nCORAM",
+    "CORAM\nTHE HON'BLE MR.JUSTICE A.CEDAR",
+    CAPTION.replace("THE RIVER BENCH OF FICTIONAL HIGH COURT", "THE HIGH COURT"),
+    CAPTION.replace("THE RIVER BENCH OF FICTIONAL HIGH COURT", "THE SAID HIGH COURT"),
+    CAPTION.replace("RESERVED ON : 15-01-2024", "Counsel referred to another court"),
+    CAPTION.replace("CORAM", "CORAM, as recited"),
+    CAPTION.replace("A.CEDAR", "A. UNKNOWN"),
+    CAPTION.replace("A.CEDAR", "A."),
+    CAPTION.replace("A.CEDAR", "A. CEDAR AND B. WILLOW"),
+    CAPTION + "\n\n" + CAPTION,
+])
+def test_unsupported_or_ambiguous_caption_withheld(text):
+    m, p = inputs((text, "extracted_unverified"))
+    assert observed(discover(m, p, legal_caption_relationships=True)) == []
+
+
+def test_caption_never_joins_physical_pages_or_admits_partial_or_tampered():
+    a, b = CAPTION.split("CORAM", 1)
+    m, p = inputs((a, "extracted_unverified"), ("CORAM" + b, "extracted_unverified"),
+                  (CAPTION, "partial"), ("", "empty"))
+    result = discover(m, p, legal_caption_relationships=True)
+    assert observed(result) == []
+    assert result["pages_withheld"] == {"partial": 1, "empty": 1}
+    p[0]["text"] += "!"
+    with pytest.raises(EvidenceError):
+        discover(m, p, legal_caption_relationships=True)
+
+
+def test_existing_discover_cli_optional_caption_artifact_no_model(tmp_path, monkeypatch, capsys):
+    m, p = inputs((CAPTION, "extracted_unverified"))
+
+    class Client:
+        def __init__(self, *args):
+            pass
+        def read(self, doc, rev):
+            assert (doc, rev) == (m["document_id"], m["revision_id"])
+            return m, p
+
+    def no_model(*args, **kwargs):
+        pytest.fail("inference invoked by discover")
+
+    monkeypatch.setattr(cli, "EvidenceClient", Client)
+    monkeypatch.setattr(cli, "run_pass_a", no_model)
+    monkeypatch.setattr(cli, "run_pass_b", no_model)
+    out = tmp_path.resolve() / "caption_output"
+    assert cli.main(["discover", "--document-id", m["document_id"], "--revision-id", m["revision_id"],
+                     "--output", str(out), "--legal-caption-relationships"]) == 0
+    summary = json.loads(capsys.readouterr().out)
+    assert summary["legal_caption_relationships"] == 1
+    artifact = out / "atomic_discovery.json"
+    assert artifact.stat().st_mode & 0o777 == 0o600
+    assert len(observed(json.loads(artifact.read_text()))) == 1
+    assert not (out / "relationships.json").exists()
+    assert not (out / "knowledge_candidates.json").exists()

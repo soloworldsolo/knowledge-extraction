@@ -93,6 +93,8 @@ def main(argv: list[str] | None = None) -> int:
     discover.add_argument("--receipts", type=Path,
                           help="Owner-private pinned specialist receipt bundle; validated before evidence read")
     discover.add_argument("--receipts-sha256", help="Exact SHA-256 of the receipt bundle bytes")
+    discover.add_argument("--legal-caption-relationships", action="store_true",
+                          help="Include separate provisional literal CORAM observations without inference")
 
     args = parser.parse_args(argv)
     try:
@@ -130,14 +132,18 @@ def main(argv: list[str] | None = None) -> int:
             # These are the same in-memory parsed receipt bundle pinned above;
             # do not re-open a path after the independently bound evidence read.
             receipts = receipt_bundle["receipts"] if receipt_bundle is not None else ()
-            result = discover(manifest, pages, receipts)
+            result = discover(manifest, pages, receipts,
+                              legal_caption_relationships=args.legal_caption_relationships)
             result["receipt_sha256"] = args.receipts_sha256
             write_discovery(output, result)
-            print(json.dumps({"pages_admitted": result["pages_admitted"],
-                              "pages_withheld": result["pages_withheld"],
-                              "discovery": len(result["discovery"]),
-                              "priority_review": len(result["priority_review_ids"]),
-                              "receipt_rejections": result["receipt_rejections"]}))
+            summary = {"pages_admitted": result["pages_admitted"],
+                       "pages_withheld": result["pages_withheld"],
+                       "discovery": len(result["discovery"]),
+                       "priority_review": len(result["priority_review_ids"]),
+                       "receipt_rejections": result["receipt_rejections"]}
+            if args.legal_caption_relationships:
+                summary["legal_caption_relationships"] = len(result["legal_caption_relationships"]["observations"])
+            print(json.dumps(summary))
             return 0
         manifest = ingest_revision(client, args.document_id, args.revision_id, output)
         if args.command == "ingest":

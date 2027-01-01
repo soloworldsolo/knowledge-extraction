@@ -81,3 +81,22 @@ Focused log SHA-256
 710751b8b42230707a09e1ed7888bf5a9b67aa9c02f989aadb190d252e1e26c4.
 Relevant log SHA-256
 2b2f978cd645c0b69de648fd2ed3acf28ed7d5f4a6366ce0765dbe79aeb348a8.
+
+
+## Opt-in printed CORAM relationship
+
+The existing offline discover command accepts --legal-caption-relationships.
+The default atomic artifact is unchanged. With the flag, a separate
+legal_caption_relationships block in atomic_discovery.json observes a
+single explicit, uniquely quoted named high-court heading and CORAM judge
+on an eligible physical page. Each endpoint, the cue, and its containing
+quote retain exact codepoint/UTF-8 spans and hashes under the existing
+source/session-independent revision binding. The sole relation is
+NAMED_IN_CORAM_OF, with printed-caption attribution and no proceeding
+scope or identity resolution.
+
+This is provisional literal evidence, not a judicial finding, stock model
+relationship, authenticated reviewer admission, or graph publication.
+Narrative references, ambiguous or multiple captions, partial pages and
+unsupported layout abstain. No model call, protected result schema or
+publication authority is introduced.
