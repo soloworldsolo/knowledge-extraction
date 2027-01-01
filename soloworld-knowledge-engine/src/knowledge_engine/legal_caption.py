@@ -3,6 +3,7 @@
 import re
 from hashlib import sha256
 
+from .atomic_literal import LEGAL_NONNAME
 from .evidence_wire import canonical_sha256
 from .extraction_anchors import exact_match
 
@@ -43,8 +44,23 @@ _NONNAME = re.compile(
 # apostrophe (O'Connor, D’Silva) is not a possessive suffix.
 _POSSESSIVE = re.compile(r"['’]s(?=[ \t]|$)")
 _GENERIC_COURT = re.compile(
-    r"THE[ \t]+(?:THIS|SAID|HONOURABLE|HONBLE|AFOREMENTIONED)[ \t]+HIGH[ \t]+COURT"
+    r"THE[ \t]+(?:(?:THIS|SAID|AFOREMENTIONED|HON(?:['’]?BLE|OU?RABLE|\.?))"
+    r"(?:[ \t]+THE)?[ \t]+)+HIGH[ \t]+COURT"
 )
+# Reuse the existing legal lexical abstention rather than its different
+# name-token grammar (native caption names can contain compact initials).
+# These additional role words are not person names in a caption either.
+_DESIGNATION = re.compile(
+    r"(?i)\b(?:lawyer|attorney|barrister|solicitor|counsellor|counselor|"
+    r"amicus|legal[ \t]+aid)\b"
+)
+
+
+def _invalid_name(value):
+    return bool(len(value) > 100 or _NONNAME.search(value)
+                or LEGAL_NONNAME.search(value) or _DESIGNATION.search(value)
+                or _POSSESSIVE.search(value))
+
 
 
 # A printed counsel listing is a relation to the printed PARTY ROLE only.
@@ -154,8 +170,7 @@ def _counsel_rows(binding, page):
         return []
     groups = []
     for m in matches:
-        if (_NONNAME.search(m["name"]) or _POSSESSIVE.search(m["name"])
-                or len(m["name"]) > 100):
+        if _invalid_name(m["name"]):
             continue
         end = _counsel_bounds(text, m)
         if end is None:
@@ -192,8 +207,7 @@ def observations(binding, eligible):
         # A repeated/ambiguous caption is not silently turned into a relation.
         if len(matches) == 1:
             m = matches[0]
-            if (not _NONNAME.search(m["name"]) and not _POSSESSIVE.search(m["name"])
-                    and len(m["name"]) <= 100 and not _GENERIC_COURT.fullmatch(m["court"])
+            if (not _invalid_name(m["name"]) and not _GENERIC_COURT.fullmatch(m["court"])
                     and _coram_boundary(text, m.end())):
                 row = _row(binding, page, m, "NAMED_IN_CORAM_OF", "court", "COURT",
                            m.start("heading"), m.end("name"), scope_missing=False)

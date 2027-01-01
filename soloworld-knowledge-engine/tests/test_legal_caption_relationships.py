@@ -208,3 +208,20 @@ def test_internal_apostrophes_retained_with_explicit_caption_boundary():
     rows = observed(discover(m, p, legal_caption_relationships=True))
     assert {(r["relation"], r["subject"]["literal"]) for r in rows} == {
         ("NAMED_IN_CORAM_OF", "A. O'Connor"), ("LISTED_COUNSEL_FOR", "A. D’Silva")}
+
+
+@pytest.mark.parametrize("generic", ["HON'BLE", "HON’BLE", "HONBLE", "HONOURABLE",
+                                     "HONORABLE", "HON.", "HON", "HON'BLE THE"])
+def test_honorific_only_high_court_is_not_named_court(generic):
+    text = CAPTION.replace("THE RIVER BENCH OF FICTIONAL HIGH COURT", f"THE {generic} HIGH COURT")
+    m, p = inputs((text, "extracted_unverified"))
+    assert observed(discover(m, p, legal_caption_relationships=True)) == []
+
+
+@pytest.mark.parametrize("designation", ["Senior Advocate", "Government Advocate",
+                                         "Public Prosecutor", "Counsel",
+                                         "Legal Aid Advocate", "Lawyer"])
+def test_same_line_counsel_designation_not_a_person_name(designation):
+    text = "For Appellant : Mr. A. Cedar " + designation + "\n    for B.Forest"
+    m, p = inputs((text, "extracted_unverified"))
+    assert observed(discover(m, p, legal_caption_relationships=True)) == []
