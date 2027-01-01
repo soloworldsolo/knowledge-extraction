@@ -12,6 +12,66 @@ class LocalProviderConfigurationTests(TestCase):
     base = ["--document-id", "document-fixture", "--revision-id", "revision-fixture",
             "--output", "unused-fixture"]
 
+
+    def test_explicit_provider_validation_frozen_matrix(self):
+        # Characterize current standalone provider configuration without I/O.
+        for value in ("gemma3:4b", "namespace/model:tag", "A"*256):
+            with self.subTest(model=value):
+                self.assertEqual(pipeline.validated_model_name(value), value)
+        for value in (None, True, "", "x"*257, "spaces here", "é", "x@y",
+                      "x%20", "x#tag", "x?tag", "x\\tag", "https://model"):
+            with self.subTest(invalid_model=repr(value)):
+                with self.assertRaisesRegex(ValueError, "^Set a valid explicit local model identifier$"):
+                    pipeline.validated_model_name(value)
+        for origin in ("http://127.0.0.1:11434/", "http://localhost", "http://[::1]:11434",
+                       "HTTPS://Example.Invalid:443/", "https://[2001:db8::1]:443"):
+            with self.subTest(origin=origin):
+                self.assertEqual(pipeline.validated_model_url(origin), origin.rstrip("/"))
+        for origin in (None, True, "", " https://host.invalid", "https://host.invalid\n",
+                       "https://host.invalid?x", "https://host.invalid#x", "https://host.invalid\\x",
+                       "https://host.invalid:nope", "https://host.invalid:65536", "https://[broken"):
+            with self.subTest(malformed=repr(origin)):
+                with self.assertRaisesRegex(ValueError, "^Invalid model origin$"):
+                    pipeline.validated_model_url(origin)
+        for origin in ("ftp://host.invalid", "http://remote.invalid", "https://user:pass@host.invalid",
+                       "https://host.invalid:", "https://host.invalid:0", "https://host.invalid/path",
+                       "http://127.0.0.1:11434//", "https://%65xample.invalid",
+                       "https://[fe80::1%25en0]:443"):
+            with self.subTest(unsupported=origin):
+                with self.assertRaisesRegex(ValueError, "^Use an HTTPS or loopback HTTP model origin without credentials$"):
+                    pipeline.validated_model_url(origin)
+        for timeout in (1, 120, 300, 600):
+            self.assertEqual(pipeline.validated_provider_timeout(timeout), timeout)
+        for timeout in (True, None, 0, -1, 601, 1.0, "120"):
+            with self.subTest(invalid_timeout=repr(timeout)):
+                with self.assertRaisesRegex(ValueError, "^Extraction timeout must be 1–600 seconds$"):
+                    pipeline.validated_provider_timeout(timeout)
+
+
+    def test_legacy_provider_validation_aliases_are_same_callables(self):
+        from knowledge_engine import discovery_configuration
+        for name in ("validated_model_name", "validated_model_url", "validated_provider_timeout"):
+            self.assertIs(getattr(pipeline, name), getattr(discovery_configuration, name))
+
+    def test_scoped_transport_configuration_does_not_import_extraction_pipeline(self):
+        import os
+        import subprocess
+        import sys
+        source = Path(pipeline.__file__).resolve().parents[1]
+        code = """import sys
+sys.modules["langextract"] = None
+from knowledge_engine.ollama_transport import ScopedOllamaTransport
+assert "knowledge_engine.pipeline" not in sys.modules
+transport = ScopedOllamaTransport("http://127.0.0.1:11434/", "gemma3:4b", 120)
+assert (transport.origin, transport.model, transport.timeout) == ("http://127.0.0.1:11434", "gemma3:4b", 120)
+assert "knowledge_engine.pipeline" not in sys.modules
+"""
+        env = {key: os.environ[key] for key in ("HOME", "PATH") if key in os.environ}
+        env.update(PYTHONPATH=str(source), PYTHONDONTWRITEBYTECODE="1")
+        result = subprocess.run([sys.executable, "-B", "-c", code], env=env,
+                                capture_output=True, text=True, timeout=15)
+        self.assertEqual(result.returncode, 0, result.stderr)
+
     def test_missing_or_invalid_model_configuration_never_fetches_evidence(self):
         for values in ({}, {"KE_LOCAL_MODEL": "gemma3:4b"},
                        {"KE_LOCAL_MODEL": "name with spaces", "KE_LOCAL_MODEL_URL": "http://localhost:11434"},

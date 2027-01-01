@@ -38,7 +38,7 @@ class ScopedOllamaTransport:
     def __init__(self, origin, model, timeout):
         reject_key_logging()
         import requests
-        from knowledge_engine.pipeline import validated_model_name, validated_model_url, validated_provider_timeout
+        from knowledge_engine.discovery_configuration import validated_model_name, validated_model_url, validated_provider_timeout
         self.origin = validated_model_url(origin)
         self.model = validated_model_name(model)
         self.timeout = validated_provider_timeout(timeout)
