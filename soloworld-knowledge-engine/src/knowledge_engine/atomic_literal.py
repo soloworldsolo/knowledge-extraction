@@ -225,6 +225,15 @@ _WITNESS_NAME=(r"(?P<name>"+_WITNESS_NAME_PART
                +r"(?:[ \t]++(?:"+_WITNESS_PARTICLE+r"[ \t]++){0,2}"
                +_WITNESS_NAME_PART+r"){0,5})")
 _WITNESS_PARTICLE_TAIL=re.compile(r"[ \t]++"+_WITNESS_PARTICLE+r"(?![\w'’-])")
+# A physical line end is not reliable name punctuation in a PDF text
+# layer. Withhold before a plausible capitalized continuation or lowercase
+# particle on the next nonblank line; do not manufacture a joined name.
+# Possessive whitespace scanning preserves the bounded linear gap behavior.
+_WITNESS_LINE_CONTINUATION=re.compile(
+    r"[ \t]*+\r?\n(?:[ \t]*+\r?\n)*[ \t]*+"
+    r"(?:[A-Z][A-Za-z'’]+|[A-Z]\.(?:[ \t]++|(?=[A-Z][A-Za-z]))|"
+    +_WITNESS_PARTICLE+r"(?![\w'’-]))"
+)
 # Terminal possessives are ambiguous as printed designations; abstain
 # rather than returning the possessive or manufacturing a trimmed name.
 _WITNESS_POSSESSIVE=re.compile(r"['’]s(?=[ \t]|$)")
@@ -257,7 +266,8 @@ def printed_witness_names(text):
             if ((a,b) in seen or not valid_text(value,"person")
                     or LEGAL_NONNAME.search(value) or _WITNESS_NONNAME.search(value)
                     or _WITNESS_POSSESSIVE.search(value)
-                    or _WITNESS_PARTICLE_TAIL.match(text,b)):
+                    or _WITNESS_PARTICLE_TAIL.match(text,b)
+                    or _WITNESS_LINE_CONTINUATION.match(text,b)):
                 continue
             seen.add((a,b))
             yield a,b,m.span()

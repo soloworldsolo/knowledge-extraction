@@ -338,3 +338,19 @@ def test_witness_discovery_does_not_expand_native_explicit_roster():
     assert {(kind,text[a:b],rule) for kind,a,b,rule,_,_ in explicit_legal_proposals(text)}=={
         ("person","A. Cedar","ke013.printed_judge_slot"),
         ("fir_crime","FIR Number: 14/2024","ke013.explicit_fir_number")}
+
+
+def test_witness_line_end_abstains_on_possible_multiline_name_continuation():
+    text=("P.W-51 Mr. Ashwin\nSilva stated that.\n"
+          "P.W-52 Sub Inspector - Ashwin\nSilva, was examined.\n"
+          "P.W-53 Mr. Ashwin\r\n    de Silva deposed.\n"
+          "P.W-54 Mr. Ashwin\n\n    SILVA stated that.\n"
+          "P.W-55 Mr. Ashwin\n    A. Silva stated that.\n"
+          "P.W-56 Mr. Rowan\n    stated that he arrived.\n"
+          "P.W-57 Sub Inspector - Forest,\n    Silva also appeared.\n"
+          "P.W-58 Mr. Cedar\nP.W-59 Mr. Marlow stated that.\n")
+    manifest,pages=inputs((text,"extracted_unverified"))
+    rows=[r for r in discover(manifest,pages)["discovery"] if r["category"]=="person"]
+    assert {row["literal"] for row in rows}=={"Rowan","Forest","Cedar","Marlow"}
+    assert len(rows)==4
+    assert all(text[r["char_start"]:r["char_end"]]==r["literal"] for r in rows)
