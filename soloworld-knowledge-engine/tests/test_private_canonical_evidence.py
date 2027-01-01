@@ -1152,6 +1152,35 @@ class CanonicalMachineJwtTests(TestCase):
                     finally:conn.close()
                 with serving(create_server(("127.0.0.1",0),None,None,
                     protected_dispatch=receiver,dispatch_tls=ctx)) as port:
+                    # One incomplete TCP/TLS handshake and one dripped
+                    # request header must both expire on their accepted
+                    # deadline, not an indefinitely renewed inactivity clock.
+                    with patch.object(CanonicalDispatchAdmission,"ACK_BUDGET_SECONDS",.25):
+                        with socket.create_connection(("127.0.0.1",port),timeout=1) as raw_handshake:
+                            trust=client_tls_context(pinned_ca=ca_pem.decode())
+                            with trust.wrap_socket(socket.create_connection(("127.0.0.1",port),timeout=1),
+                                                   server_hostname="127.0.0.1") as slow_header:
+                                slow_header.sendall(b"POST /internal/private-ke/v2/dispatch HTTP/1.1\r\nHost: 127.0.0.1\r\nX-Slow:")
+                                # A third independent connection still
+                                # receives genuine liveness while both
+                                # earlier connections are incomplete.
+                                health=HTTPSConnection("127.0.0.1",port,context=trust,timeout=1)
+                                try:
+                                    health.request("GET","/health")
+                                    resp=health.getresponse()
+                                    self.assertEqual(resp.status,200);resp.read()
+                                finally:health.close()
+                                start=time.monotonic()
+                                for _ in range(6):
+                                    time.sleep(.05)
+                                    try:slow_header.sendall(b"x")
+                                    except OSError:break
+                                self.assertLess(time.monotonic()-start,.6)
+                                for connection in (raw_handshake,slow_header):
+                                    connection.settimeout(.4)
+                                    try:self.assertEqual(connection.recv(1),b"")
+                                    except (ConnectionResetError,ssl.SSLEOFError):pass
+                    self.assertEqual(grants,[]);self.assertEqual(packet_calls,[])
                     good=dispatch();jid=good["binding"]["jobId"]
                     code,_=post(port,good,bearer=credentials["machine"])
                     self.assertEqual(code,503);self.assertFalse((checkpoints/jid).exists())

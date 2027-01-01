@@ -3,6 +3,7 @@ from __future__ import annotations
 
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import hmac
+import io
 import json
 import os
 from pathlib import Path
@@ -95,10 +96,44 @@ def create_server(address, workspace, verify_token, *, poll_interval=None, revie
     if poll_interval is not None and (type(poll_interval) is not int or not 30 <= poll_interval <= 3600):
         raise ValueError("Polling interval must be 30–3600 seconds")
 
+    class ProtectedReader(io.RawIOBase):
+        """One accepted protected socket; every read shares one ACK deadline."""
+        def __init__(self, connection, deadline):
+            super().__init__()
+            self.connection, self.deadline = connection, deadline
+
+        def readable(self):
+            return True
+
+        def readinto(self, target):
+            remaining = self.deadline-time.monotonic()
+            if remaining <= 0:
+                raise TimeoutError("Protected KE connection deadline")
+            self.connection.settimeout(remaining)
+            count = self.connection.recv_into(target)
+            if time.monotonic() >= self.deadline:
+                raise TimeoutError("Protected KE connection deadline")
+            return count
+
     class Handler(BaseHTTPRequestHandler):
         def setup(self):
-            self.request.settimeout(10)
+            if protected_dispatch is None:
+                self.request.settimeout(10)
+                super().setup()
+                return
+            deadline = self.request._ke_dispatch_deadline
+            remaining = deadline-time.monotonic()
+            if remaining <= 0:
+                raise TimeoutError("Protected KE connection deadline")
+            self.request.settimeout(remaining)
+            self.request.do_handshake()
+            if time.monotonic() >= deadline:
+                raise TimeoutError("Protected KE connection deadline")
             super().setup()
+            # Replace the ordinary inactivity-only buffered socket reader
+            # before BaseHTTPRequestHandler parses the request line/headers.
+            self.rfile.close()
+            self.rfile = io.BufferedReader(ProtectedReader(self.connection,deadline))
 
         def log_message(self, *_):
             # The path may contain a workspace document ID; don't log it.
@@ -167,7 +202,8 @@ def create_server(address, workspace, verify_token, *, poll_interval=None, revie
 
         def _native_dispatch(self):
             from knowledge_engine.evidence_client import EvidenceError
-            deadline = time.monotonic() + protected_dispatch.ACK_BUDGET_SECONDS
+            deadline = self.connection._ke_dispatch_deadline
+            self.close_connection = True
             def single(name):
                 values = self.headers.get_all(name, [])
                 return values[0] if len(values) == 1 else None
@@ -220,6 +256,7 @@ def create_server(address, workspace, verify_token, *, poll_interval=None, revie
 
         def _dispatch(self, method):
             if protected_dispatch is not None:
+                self.close_connection = True
                 if method == "POST" and self.path == "/internal/private-ke/v2/dispatch":
                     self._native_dispatch()
                 elif method == "GET" and self.path == "/health" and not self.headers.get_all("X-KE-Job-Capability"):
@@ -367,6 +404,19 @@ def create_server(address, workspace, verify_token, *, poll_interval=None, revie
             # HTTPServer would resolve the fixed loopback address through DNS.
             TCPServer.server_bind(self)
             self.server_name, self.server_port = self.server_address
+
+        def get_request(self):
+            request,client = super().get_request()
+            if protected_dispatch is not None:
+                request._ke_dispatch_deadline = time.monotonic() + protected_dispatch.ACK_BUDGET_SECONDS
+                request.settimeout(protected_dispatch.ACK_BUDGET_SECONDS)
+            return request,client
+
+        def handle_error(self, request, client_address):
+            if protected_dispatch is None:
+                return super().handle_error(request,client_address)
+            # A malformed handshake or protected request must not log raw
+            # headers, credentials, peer text or an internal traceback.
 
         def process_request(self, request, client_address):
             if not self._slots.acquire(blocking=False):
