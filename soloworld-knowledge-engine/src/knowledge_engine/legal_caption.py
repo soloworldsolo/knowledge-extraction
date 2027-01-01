@@ -42,7 +42,7 @@ _NONNAME = re.compile(
 # As in printed witness names, a terminal possessive is ambiguous:
 # withhold rather than manufacturing a trimmed name. An internal
 # apostrophe (O'Connor, D’Silva) is not a possessive suffix.
-_POSSESSIVE = re.compile(r"['’]s(?=[ \t]|$)")
+_POSSESSIVE = re.compile(r"['’]s(?=[ \t]|$)", re.I)
 _GENERIC_COURT = re.compile(
     r"THE[ \t]+(?:(?:THIS|SAID|AFOREMENTIONED|HON(?:['’]?BLE|OU?RABLE|\.?))"
     r"(?:[ \t]+THE)?[ \t]+)+HIGH[ \t]+COURT"

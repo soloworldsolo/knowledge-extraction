@@ -262,3 +262,14 @@ def test_nonadjacent_incomplete_role_does_not_suppress_other_case_listing(text):
 def test_ambiguous_printed_caption_person_must_abstain(text):
     m, p = inputs((text, "extracted_unverified"))
     assert observed(discover(m, p, legal_caption_relationships=True)) == []
+
+
+@pytest.mark.parametrize("text", [
+    CAPTION.replace("A.CEDAR", "A. CEDAR'S"),
+    CAPTION.replace("A.CEDAR", "A. CEDAR’S"),
+    "For Appellant : Mr. A. CEDAR'S\n    Senior Advocate",
+    "For Appellant : Mr. A. CEDAR’S\n    Senior Advocate",
+])
+def test_terminal_uppercase_possessive_is_not_person_name(text):
+    m, p = inputs((text, "extracted_unverified"))
+    assert observed(discover(m, p, legal_caption_relationships=True)) == []
