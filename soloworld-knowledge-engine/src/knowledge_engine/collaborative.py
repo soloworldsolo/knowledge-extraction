@@ -124,8 +124,8 @@ class Workspace:
         self._native_fixture = native_fixture
         self._native_key = None
         if native_fixture is not None:
-            from knowledge_engine.occurrence_compatibility import NativeWorkspaceFixture
-            if (type(native_fixture) is not NativeWorkspaceFixture or evidence is not None or discover is not None
+            from knowledge_engine.occurrence_compatibility import NativeWorkspaceFixture, NativeAdmittedWorkspace
+            if (type(native_fixture) not in (NativeWorkspaceFixture,NativeAdmittedWorkspace) or evidence is not None or discover is not None
                     or activation_reconciliation or guarded_admission or occurrence_compatibility
                     or case_gate is not None or evidence_resolution is not None or regional_admission is not None
                     or regional_preparation or reviewer_issuer is not None
@@ -1626,12 +1626,20 @@ class Workspace:
                     "evidence":record,"display":{}}
 
     def stage_native_fixture(self, capture):
-        """Commit one synthetic native job into the existing schema2 ledger.
+        """Commit only the explicit synthetic native job fixture."""
+        from knowledge_engine.occurrence_compatibility import NativeWorkspaceFixture
+        if type(self._native_fixture) is not NativeWorkspaceFixture:
+            return "withheld"
+        return self._stage_native(capture)
 
-        No automatic discovery, real provider, approval or runtime admission.
-        A complete fake parser capture may stage only provisional/incomplete
-        results; the exact existing checkpoint pins the final frame.
-        """
+    def stage_admitted_native(self, capture):
+        """Commit provisional native output only under exact admitted worker scope."""
+        from knowledge_engine.occurrence_compatibility import NativeAdmittedWorkspace
+        if type(self._native_fixture) is not NativeAdmittedWorkspace:
+            return "withheld"
+        return self._stage_native(capture)
+
+    def _stage_native(self, capture):
         from knowledge_engine.benchmark_occurrence_capture import BenchmarkOccurrenceCapture
         from knowledge_engine.durable_extraction import DurableHold
         from knowledge_engine.occurrence_compatibility import build_native_fixture_bundle, project_native_fixture
@@ -1687,7 +1695,8 @@ class Workspace:
     def resume_native_fixture(self):
         """Resume only an exact sealed Workspace final, never replay a parser."""
         from knowledge_engine.durable_extraction import DurableHold
-        if self._native_fixture is None:
+        from knowledge_engine.occurrence_compatibility import NativeWorkspaceFixture
+        if type(self._native_fixture) is not NativeWorkspaceFixture:
             return "withheld"
         key = self._native_key
         try:
@@ -1709,8 +1718,9 @@ class Workspace:
     def _native_fixture_reviewer(self, subject):
         """Synthetic OWNER identity only; does not authorize real review."""
         from knowledge_engine.canonical_case_read import canonical_subject_sha256
+        from knowledge_engine.occurrence_compatibility import NativeWorkspaceFixture
         native = self._native_fixture
-        if (native is None or type(subject) is not Principal or subject.role != ADMINISTRATOR
+        if (type(native) is not NativeWorkspaceFixture or type(subject) is not Principal or subject.role != ADMINISTRATOR
                 or not _safe_string(subject.subject,256)
                 or canonical_subject_sha256(self._reviewer_issuer,subject.subject)
                    != native.binding["job_binding"]["subjectSha256"]):

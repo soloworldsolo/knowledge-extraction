@@ -1190,7 +1190,7 @@ class CanonicalMachineJwtTests(TestCase):
                     code,ack=post(port,good)
                     self.assertEqual((code,ack),(202,{"schema":"KE_PRIVATE_CANONICAL_DISPATCH_ACK_V2",
                          "jobId":jid,"attemptId":good["attemptId"],"outcome":"ACKNOWLEDGED"}))
-                    path=checkpoints/jid
+                    path=checkpoints/jid/"checkpoint"
                     self.assertTrue((path/("stage-"+sha256(b"DISPATCH_ADMITTED").hexdigest())).is_file())
                     self.assertEqual(sum(op=="packet" for _,op in packet_calls),1)
                     for persisted in path.iterdir():
@@ -1207,7 +1207,7 @@ class CanonicalMachineJwtTests(TestCase):
                         bad=dispatch(stale=stale,interrupt=interrupt)
                         self.assertEqual(post(port,bad)[0],503)
                         held=checkpoints/bad["binding"]["jobId"];self.assertTrue(held.is_dir())
-                        self.assertFalse((held/("stage-"+sha256(b"DISPATCH_ADMITTED").hexdigest())).exists())
+                        self.assertFalse((held/"checkpoint"/("stage-"+sha256(b"DISPATCH_ADMITTED").hexdigest())).exists())
                         prior=(len(grants),len(packet_calls))
                         self.assertEqual(post(port,bad)[0],503)
                         self.assertEqual((len(grants),len(packet_calls)),prior)
@@ -1219,7 +1219,7 @@ class CanonicalMachineJwtTests(TestCase):
                         self.assertLess(time.monotonic()-begin,.6)
                     delayed_dir=checkpoints/delayed["binding"]["jobId"]
                     self.assertTrue(delayed_dir.is_dir())
-                    self.assertFalse((delayed_dir/("stage-"+sha256(b"DISPATCH_ADMITTED").hexdigest())).exists())
+                    self.assertFalse((delayed_dir/"checkpoint"/("stage-"+sha256(b"DISPATCH_ADMITTED").hexdigest())).exists())
                     count=len(packet_calls)
                     self.assertEqual(post(port,delayed)[0],503)
                     self.assertEqual(len(packet_calls),count)
@@ -1237,7 +1237,7 @@ class CanonicalMachineJwtTests(TestCase):
                          patch.object(CanonicalDispatchAdmission,"ACK_BUDGET_SECONDS",.5):
                         self.assertEqual(post(port,pending)[0],503)
                     pending_dir=checkpoints/pending["binding"]["jobId"]
-                    self.assertTrue((pending_dir/("stage-"+sha256(b"DISPATCH_ADMITTED").hexdigest())).is_file())
+                    self.assertTrue((pending_dir/"checkpoint"/("stage-"+sha256(b"DISPATCH_ADMITTED").hexdigest())).is_file())
                     with self.assertRaises(EvidenceError):receiver.take()
                     prior=(len(grants),len(packet_calls))
                     self.assertEqual(post(port,pending)[0],503)
@@ -1246,6 +1246,58 @@ class CanonicalMachineJwtTests(TestCase):
                     self.assertEqual(post(port,mismatch)[0],503)
                     self.assertFalse((checkpoints/mismatch["binding"]["jobId"]).exists())
                     self.assertEqual(post(port,good,path="/internal/private-ke/v2/observe")[0],404)
+                    # Existing actual admitted handoff feeds the stock A/B
+                    # pipeline and exact native Workspace ledger. The
+                    # provider output is deliberately fictional; this is
+                    # composition qualification, not model-quality credit.
+                    from knowledge_engine.canonical_worker import CanonicalNativeWorker
+                    from knowledge_engine.durable_extraction import DurableExtraction
+                    from knowledge_engine import pipeline
+                    from types import SimpleNamespace
+                    import sys
+                    calls=[]
+                    def fake_extract(cp,lx,scope,**kwargs):
+                        stage,page=scope
+                        cp._provider_current(kwargs["language_model_params"]["timeout"])
+                        label="statement" if stage=="A" else "speaks_at"
+                        attrs={"subject":"synthetic","predicate":"states","object":"fixture",
+                               "attribution":"court","evidence_class":"explicit_statement"}
+                        objects=[{label:"தமிழ்",label+"_attributes":attrs}]
+                        raw=json.dumps({"model":config["model"],"done":True,"done_reason":"stop",
+                            "response":json.dumps({"extractions":objects},ensure_ascii=False)},
+                            ensure_ascii=False).encode()
+                        cp._groups.append({"group":len(cp._groups)+1,"stage":stage,"page":page,
+                                           "sha256":sha256(raw).hexdigest(),"raw":raw})
+                        calls.append(tuple(scope))
+                        return SimpleNamespace(extractions=[SimpleNamespace(extraction_text="தமிழ்",
+                            extraction_class=label,attributes=attrs,char_interval=None)])
+                    worker_dispatch=dispatch()
+                    self.assertEqual(post(port,worker_dispatch)[0],202)
+                    with patch.dict(sys.modules,{"langextract":SimpleNamespace()}), \
+                         patch.object(pipeline,"synthetic_examples",list), \
+                         patch.object(DurableExtraction,"extract",fake_extract):
+                        worker=CanonicalNativeWorker(receiver,lambda:dict(config))
+                        self.assertEqual(worker.run_once(),"incomplete")
+                        self.assertEqual(calls,[("A",1),("B",1)])
+                        worker_path=checkpoints/worker_dispatch["binding"]["jobId"]
+                        state=json.loads((worker_path/"workspace.json").read_text())
+                        revision=next(iter(state["revisions"].values()))
+                        self.assertEqual(revision["native_binding"]["job_binding"],worker_dispatch["binding"])
+                        self.assertEqual(revision["occurrence_final"]["stage"],"WORKSPACE_COMMITTED")
+                        self.assertFalse(revision["occurrence_final"]["ack_pending"])
+                        self.assertEqual(revision["status"],"incomplete")
+                        self.assertTrue(revision["candidates"])
+                        self.assertFalse(any(c.get("status")=="approved" for c in revision["candidates"].values()))
+                        before=len(calls)
+                        with self.assertRaises(EvidenceError):worker.run_once()
+                        self.assertEqual(len(calls),before)
+                        withheld_dispatch=dispatch()
+                        self.assertEqual(post(port,withheld_dispatch)[0],202)
+                        withheld_worker=CanonicalNativeWorker(receiver,lambda:{**config,"model":"other"})
+                        self.assertEqual(withheld_worker.run_once(),"withheld")
+                        self.assertEqual(len(calls),before)
+                        self.assertFalse((checkpoints/withheld_dispatch["binding"]["jobId"]/"workspace.json").exists())
+                        self.assertEqual(post(port,withheld_dispatch)[0],503)
 
 
 class NativeWorkspaceLedgerTests(TestCase):
