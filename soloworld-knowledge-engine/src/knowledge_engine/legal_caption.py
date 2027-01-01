@@ -68,10 +68,12 @@ def _invalid_name(value):
 # admission to complete singular roles and a recognized adjacent
 # designation/secondary-counsel line (which is context, never another
 # person candidate). Do not rejoin a possibly wrapped name.
+_COUNSEL_CUE_PATTERN = (r"(?m)^" + _INDENT + r"(?P<cue>For" + _SPACE
+                        + r"(?P<party>Appellant|Respondent)" + _INDENT + r":)")
+_COUNSEL_CUE = re.compile(_COUNSEL_CUE_PATTERN)
 _COUNSEL = re.compile(
-    r"(?m)^" + _INDENT + r"(?P<cue>For" + _SPACE
-    + r"(?P<party>Appellant|Respondent)" + _INDENT + r":)"
-    + _INDENT + r"(?i:Mr|Mrs|Ms|Dr)\.[ \t]{0,8}+" + _NAME + _INDENT + r"\r?$"
+    _COUNSEL_CUE_PATTERN + _INDENT + r"(?i:Mr|Mrs|Ms|Dr)\.[ \t]{0,8}+"
+    + _NAME + _INDENT + r"\r?$"
 )
 _COUNSEL_CONTEXT = re.compile(
     r"[ \t]{1,256}+"
@@ -105,15 +107,17 @@ def _coram_boundary(text, end):
     return True
 
 
-def _counsel_bounds(text, match):
-    """Return end after recognized adjacent printed context or abstain."""
-    cursor = match.end()
-    end = None
-    # At most two continuation lines: designation and/or explicit secondary
-    # counsel context. If more such lines follow, withhold rather than chop.
-    for _ in range(3):
-        if cursor >= len(text) or text[cursor] != "\n":
-            break
+def _counsel_bounds(text, cue):
+    """Extent and completeness of a printed role cue, even without a name."""
+    cursor = text.find("\n", cue.end())
+    if cursor < 0:
+        cursor = len(text)
+    end = cue.end() + len(text[cue.end():cursor].rstrip(" \t\r"))
+    count = 0
+    # Keep all consecutive recognized context lines for adjacency, even
+    # when the listing is incomplete. Only one or two can be admitted;
+    # an overlong block is withheld rather than chopped before grouping.
+    while cursor < len(text):
         start = cursor + 1
         stop = text.find("\n", start)
         if stop < 0:
@@ -121,11 +125,10 @@ def _counsel_bounds(text, match):
         line = text[start:stop].removesuffix("\r")
         if _COUNSEL_CONTEXT.fullmatch(line) is None:
             break
-        if _ == 2:
-            return None
+        count += 1
         end = start + len(line.rstrip(" \t"))
         cursor = stop
-    return end
+    return end, 1 <= count <= 2
 
 
 def _span(text, start, end):
@@ -165,38 +168,41 @@ def _row(binding, page, match, relation, object_group, object_type, quote_start,
 
 def _counsel_rows(binding, page):
     text = page["text"]
-    matches = list(_COUNSEL.finditer(text))
-    if len(matches) > 16:
+    # Discover all explicit role cues before deciding whether a person
+    # name or continuation is valid. Dropping an incomplete adjacent cue
+    # would falsely make a duplicate or ambiguous block look unique.
+    cues = list(_COUNSEL_CUE.finditer(text))
+    if len(cues) > 16:
         return []
     groups = []
-    for m in matches:
-        if _invalid_name(m["name"]):
-            continue
-        end = _counsel_bounds(text, m)
-        if end is None:
-            continue
-        start = m.start("cue")
-        # Separate nonadjacent caption listings, even when the same counsel
-        # or party role is printed on the page for another proceeding.
+    for cue in cues:
+        m = _COUNSEL.match(text, cue.start())
+        end, complete = _counsel_bounds(text, cue)
+        if m is None or _invalid_name(m["name"]) or not complete:
+            m = None
+        start = cue.start("cue")
+        entry = (cue, m, start, end)
+        # Do not join across nonadjacent or unrelated proceeding text.
         if groups:
-            gap = text[groups[-1][-1][2]:start]
+            gap = text[groups[-1][-1][3]:start]
             if 0 < gap.count("\n") <= 2 and len(gap) <= 1024 and not gap.strip():
-                groups[-1].append((m, start, end))
+                groups[-1].append(entry)
                 continue
-        groups.append([(m, start, end)])
+        groups.append([entry])
     rows = []
     for group in groups:
-        # Reuse one contiguous printed block for directly adjacent distinct
-        # role cues. A multi-listing or duplicate-role block is ambiguous
-        # without actual proceeding scope and therefore withheld.
-        if len(group) > 2 or len({m["party"] for m, _, _ in group}) != len(group):
+        # Every adjacent cue must be complete and unique in role. An
+        # incomplete, duplicate or larger block is ambiguous as a whole.
+        if (len(group) > 2 or any(m is None for _, m, _, _ in group)
+                or len({cue["party"] for cue, _, _, _ in group}) != len(group)):
             continue
-        for m, _, _ in group:
+        for _, m, _, _ in group:
             row = _row(binding, page, m, "LISTED_COUNSEL_FOR", "party",
-                       "PROCEEDING_PARTY", group[0][1], group[-1][2], scope_missing=True)
+                       "PROCEEDING_PARTY", group[0][2], group[-1][3], scope_missing=True)
             if row is not None:
                 rows.append(row)
     return rows
+
 
 def observations(binding, eligible):
     """Only the existing atomic-discovery validated page roster is supplied here."""

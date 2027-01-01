@@ -225,3 +225,28 @@ def test_same_line_counsel_designation_not_a_person_name(designation):
     text = "For Appellant : Mr. A. Cedar " + designation + "\n    for B.Forest"
     m, p = inputs((text, "extracted_unverified"))
     assert observed(discover(m, p, legal_caption_relationships=True)) == []
+
+
+@pytest.mark.parametrize("text", [
+    COUNSEL_A + "\n    For Appellant : Mr. B. Forest",
+    "For Appellant : Mr. B. Forest\n    " + COUNSEL_A,
+    COUNSEL_A + "\n    For Appellant : Mr. B. Unknown\n    Senior Advocate",
+    COUNSEL_A + "\n    For Appellant :",
+    COUNSEL_A + "\n    For Appellant : Mr. B. Forest Senior Advocate\n    for D.Rowan",
+    COUNSEL_A + "\n    For Respondent : Mr. B. Forest",
+])
+def test_adjacent_incomplete_or_invalid_role_cue_withholds_whole_block(text):
+    m, p = inputs((text, "extracted_unverified"))
+    assert observed(discover(m, p, legal_caption_relationships=True)) == []
+
+
+@pytest.mark.parametrize("text", [
+    COUNSEL_A + "\n\nCrl A(MD) Nos. 11 of 2024\n\nFor Appellant : Mr. B. Forest",
+    "For Appellant : Mr. B. Forest\n\nCrl A(MD) Nos. 11 of 2024\n\n" + COUNSEL_A,
+])
+def test_nonadjacent_incomplete_role_does_not_suppress_other_case_listing(text):
+    m, p = inputs((text, "extracted_unverified"))
+    rows = observed(discover(m, p, legal_caption_relationships=True))
+    assert len(rows) == 1 and rows[0]["subject"]["literal"] == "A. Cedar"
+    assert rows[0]["evidence"]["literal"] == COUNSEL_A
+    assert rows[0]["scope_missing"] is True
