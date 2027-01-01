@@ -1223,6 +1223,25 @@ class CanonicalMachineJwtTests(TestCase):
                     count=len(packet_calls)
                     self.assertEqual(post(port,delayed)[0],503)
                     self.assertEqual(len(packet_calls),count)
+                    # Deterministically expire between durable receive and
+                    # the HTTP handler's pre-ACK check. The pending job must
+                    # be invisible before ACK and withdrawn after timeout.
+                    pending=dispatch(); original_receive=receiver.receive
+                    def delay_after_seal(*args,**kwargs):
+                        reply=original_receive(*args,**kwargs)
+                        with self.assertRaises(EvidenceError):receiver.take()
+                        remaining=kwargs["deadline"]-time.monotonic()
+                        time.sleep(max(0,remaining)+.02)
+                        return reply
+                    with patch.object(receiver,"receive",side_effect=delay_after_seal), \
+                         patch.object(CanonicalDispatchAdmission,"ACK_BUDGET_SECONDS",.5):
+                        self.assertEqual(post(port,pending)[0],503)
+                    pending_dir=checkpoints/pending["binding"]["jobId"]
+                    self.assertTrue((pending_dir/("stage-"+sha256(b"DISPATCH_ADMITTED").hexdigest())).is_file())
+                    with self.assertRaises(EvidenceError):receiver.take()
+                    prior=(len(grants),len(packet_calls))
+                    self.assertEqual(post(port,pending)[0],503)
+                    self.assertEqual((len(grants),len(packet_calls)),prior)
                     mismatch=dispatch();mismatch["binding"]["extractionConfigSha256"]="0"*64
                     self.assertEqual(post(port,mismatch)[0],503)
                     self.assertFalse((checkpoints/mismatch["binding"]["jobId"]).exists())

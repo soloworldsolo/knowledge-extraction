@@ -221,7 +221,7 @@ def create_server(address, workspace, verify_token, *, poll_interval=None, revie
                     or length is None or re.fullmatch(r"[1-9][0-9]{0,4}",length) is None or int(length)>16384):
                 self._send(403, {"error":"Canonical dispatch withheld"})
                 return
-            response_started = False
+            response_started, result = False, None
             try:
                 size = int(length)
                 raw = bytearray()
@@ -240,6 +240,7 @@ def create_server(address, workspace, verify_token, *, poll_interval=None, revie
                 if remaining <= 0:
                     raise TimeoutError
                 self.connection.settimeout(remaining)
+                protected_dispatch.authorize_ack(result,deadline=deadline)
                 response_started = True
                 self._send(202,result)
             except (EvidenceError, ValueError, OSError):
@@ -247,6 +248,10 @@ def create_server(address, workspace, verify_token, *, poll_interval=None, revie
                 # response leaves the exact durable admission without replay.
                 if response_started:
                     return
+                if result is not None:
+                    # The exact durable pending intent remains sealed, but
+                    # no worker may take an admission whose ACK never began.
+                    protected_dispatch.withdraw_pending_ack(result)
                 # No private error, credential, job ID or packet in held response.
                 try:
                     self.connection.settimeout(0.1)

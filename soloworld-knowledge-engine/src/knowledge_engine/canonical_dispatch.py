@@ -263,7 +263,7 @@ class CanonicalDispatchAdmission:
         self._root, self._identity = root, (info.st_dev, info.st_ino)
         self._sender, self._grant, self._packet = sender, grant, packet_transport
         self._config = config
-        self._lock, self._job, self._taken, self._closed = Lock(), None, False, False
+        self._lock, self._job, self._taken, self._ready, self._closed = Lock(), None, False, False, False
 
     def _reserve(self, job):
         import os
@@ -315,9 +315,11 @@ class CanonicalDispatchAdmission:
                 cp.stage("DISPATCH_ADMITTED", {"jobId":binding["jobId"],"attemptId":value["attemptId"],
                     "leaseExpiresAt":value["leaseExpiresAt"],"pageCount":len(pages)})
                 cp.require_stage("DISPATCH_ADMITTED")
-            session.admitted()
+            # Keep the durable admission pending with its sender and ACK
+            # deadline intact. A worker cannot take it until the HTTP handler
+            # has successfully checked the remaining pre-ACK budget.
             self._job = AdmittedCanonicalJob(session,capture,pages,cp)
-            self._taken = False
+            self._taken, self._ready = False, False
             return {"schema":"KE_PRIVATE_CANONICAL_DISPATCH_ACK_V2","jobId":binding["jobId"],
                     "attemptId":value["attemptId"],"outcome":"ACKNOWLEDGED"}
         except Exception:
@@ -327,14 +329,36 @@ class CanonicalDispatchAdmission:
             self._lock.release()
         raise EvidenceError("Canonical dispatch withheld") from None
 
+    def _match_ack(self, ack):
+        _need(self._job is not None and not self._ready and not self._taken
+              and type(ack) is dict and ack == {
+                "schema":"KE_PRIVATE_CANONICAL_DISPATCH_ACK_V2",
+                "jobId":_decode(self._job.session._binding_json,_MAX_BINDING)["jobId"],
+                "attemptId":self._job.session._attempt_id,"outcome":"ACKNOWLEDGED"})
+
+    def authorize_ack(self, ack, *, deadline):
+        """After the handler verifies its remaining budget, publish once."""
+        with self._lock:
+            self._match_ack(ack)
+            _need(not self._closed and deadline == self._job.session._deadline)
+            self._job.session.admitted()  # Rechecks sender, lease and deadline.
+            self._ready = True
+
+    def withdraw_pending_ack(self, ack):
+        """No ACK started: preserve intent but withhold the handoff."""
+        with self._lock:
+            self._match_ack(ack)
+            self._job.session.close()
+            self._job, self._taken, self._ready = None, False, False
+
     def take(self):
         with self._lock:
-            _need(not self._closed and self._job is not None and not self._taken)
+            _need(not self._closed and self._job is not None and self._ready and not self._taken)
             try:
                 self._job.session.reconcile_checkpoint("inspect")
             except Exception:
                 self._job.session.close()
-                self._job, self._taken = None, False
+                self._job, self._taken, self._ready = None, False, False
                 raise EvidenceError("Canonical dispatch withheld") from None
             self._taken = True
             return self._job
@@ -343,7 +367,7 @@ class CanonicalDispatchAdmission:
         with self._lock:
             _need(job is self._job and self._taken)
             job.session.close()
-            self._job, self._taken = None, False
+            self._job, self._taken, self._ready = None, False, False
 
     def close(self):
         with self._lock:
