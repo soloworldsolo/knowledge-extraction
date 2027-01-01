@@ -1,0 +1,4 @@
+# Optional quality tooling for the existing CPython 3.14 macOS ARM64 test interpreter.
+# Official release wheel hashes; no runtime dependency, transitive installs, or default CI.
+ruff==0.17.8 --hash=sha256:c868910abb6414d441e2fd2107c26ab535f54989c9801db3779b15a4a35f92df
+coverage==7.18.1 --hash=sha256:7a76ec6e3b8d414cd14d47a7d2e4fe016af556a5b0b16e6a21d8fb4d67626769

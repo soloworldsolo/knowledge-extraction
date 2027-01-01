@@ -1,0 +1,88 @@
+# Opt-in Python code quality
+
+Use the existing **development test interpreter**, not the application Python
+environment or a new disposable environment. The Mac ARM64/CPython 3.14 wheel
+pins are from the official [Ruff 0.17.8 release](https://pypi.org/project/ruff/0.17.8/)
+and [coverage.py 7.18.1 release](https://pypi.org/project/coverage/7.18.1/).
+Neither is a production dependency. No CI job, default test gate, model,
+provider, database or vector-store registration is added. Other platforms
+require their own verified release hashes; do not bypass hash checking.
+
+With the existing reviewed test interpreter selected as `PY`, acquire these
+tools only when the developer elects to run the local audit:
+
+```sh
+"$PY" -m pip install --require-hashes --no-deps --only-binary=:all: -r requirements-quality-macos-arm64.txt
+"$PY" -m ruff --version
+"$PY" -m coverage --version
+```
+
+Use a new, durable report directory outside the checkout, with no private
+inputs. From the package root:
+
+```sh
+REPORT="$HOME/Developer/quality-reports/$(basename "$PWD")-$(git rev-parse --short HEAD)-$(date +%Y%m%dT%H%M%S)"
+mkdir -p "$(dirname "$REPORT")"
+mkdir "$REPORT"
+"$PY" -m ruff check --isolated --no-cache --select F401 --output-format json src tests > "$REPORT/ruff-f401.json"
+```
+
+Ruff exit 1 means findings, not a broken runtime. Keep the result for review;
+exit 2 means tool/configuration failure and provides no scan credit. No
+`--fix`, broad ignores or automatic removals. Unused imports are candidates,
+not evidence that a module or function is unreachable. In particular,
+reexports, dynamic lookup, plugin/route registration, type annotation and
+import side effects need explicit review.
+
+Branch coverage is opt-in, measured on named local model-free tests only.
+Use the established test profile with its isolated synthetic fixtures; do not
+run provider, live DB or integration tests merely to raise coverage. Retain
+exact source commit, selected tests, pass/skip/fail counts and both statement and
+branch coverage; report unexecuted lanes separately. Do not call coverage of
+this selected lane full application coverage. Never use 0% coverage alone
+to delete code. See [branch coverage documentation](https://coverage.readthedocs.io/en/7.18.1/branch.html).
+
+## Knowledge Extraction local qualification
+
+From the `soloworld-knowledge-engine` package root, run the same named
+synthetic unittest lanes as the installed `swi-ops test ke` profile.
+Set the source path to this checkout, not an unrelated installed package.
+Stop and retain the failed report if a test fails.
+
+```sh
+(
+  set -e
+  export COVERAGE_FILE="$REPORT/.coverage"
+  export PYTHONPATH="$PWD/src"
+  for name in \
+    test_evidence_origin_validation.py test_collaborative_read_only.py \
+    test_legacy_review_witness.py test_local_provider_configuration.py \
+    test_collaborative_configuration.py test_private_case_timeout_binding.py \
+    test_private_canonical_evidence.py test_ollama_transport.py test_tls_trust.py \
+    test_introspection_wire.py test_cli_output_custody.py test_report_attribution.py \
+    test_canonical_benchmark_adapter.py test_benchmark_occurrence_capture.py; do
+    "$PY" -B -m coverage run --branch --parallel-mode --source=knowledge_engine \
+      -m unittest discover -s tests -p "$name" -v
+  done
+  "$PY" -m coverage combine --keep "$REPORT"
+  "$PY" -m coverage json -o "$REPORT/coverage.json"
+  "$PY" -m coverage report
+)
+```
+
+The KE extraction benchmark and actual protected provider dispatch are
+different test lanes and remain outside this coverage profile.
+
+## Initial source-only audit
+
+At main `daefeff4520f11b36f068a29cc93453f583ac934`, Python 3.14 AST
+inspection of all 40 tracked `src/**/*.py` modules found one top-level
+imported name without a local syntactic load:
+`knowledge_engine/collaborative_http.py: COLLABORATIVE_DISCOVERY_TIMEOUT_SECONDS`.
+The actual constant remains used in `collaborative.py` and defined and
+validated by `discovery_configuration.py`; only the HTTP-module import
+is a candidate for review, not deletion of the timeout or its bounds.
+No tracked qualified use was found, but external compatibility remains
+unverified. This is not a Ruff result or runtime reachability proof, and
+no product code was removed. No baseline coverage result is asserted
+before actual opt-in tests.
