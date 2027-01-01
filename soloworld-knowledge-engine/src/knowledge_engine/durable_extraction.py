@@ -126,7 +126,7 @@ class DurableExtraction:
     def _predecessor(name):
         if name.startswith("B_INPUT_PLAN/"):
             return "B_INPUT_PLAN"
-        return {"EVIDENCE_BOUND":"BINDING", "INPUT_BOUND":"BINDING", "PARSED_GROUPED":"INPUT_BOUND",
+        return {"EVIDENCE_BOUND":"BINDING", "DISPATCH_ADMITTED":"EVIDENCE_BOUND", "INPUT_BOUND":"BINDING", "PARSED_GROUPED":"INPUT_BOUND",
                 "ORDERED_A_COMMITTED":"PARSED_GROUPED", "B_INPUT_PLAN":"ORDERED_A_COMMITTED",
                 "B_OUTPUTS":"B_INPUT_PLAN", "NATIVE_FINAL_PREPARED":"B_OUTPUTS"}.get(name)
 

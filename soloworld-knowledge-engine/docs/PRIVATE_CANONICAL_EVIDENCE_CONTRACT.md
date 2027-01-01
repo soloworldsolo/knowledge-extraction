@@ -80,3 +80,93 @@ native execution limits, independently prove materialized point identity,
 or authorize evidence admission, storage verification, extraction or release.
 The exact typed KE-purpose workload/database/observer mapping and independent
 eligibility source remain HOLD; no route or grant is implemented.
+
+
+## Closed protected dispatch admission source successor
+
+The separately configured typed protected mode of the existing collaborative
+HTTP server exposes exactly the BFF v2 dispatch POST and a liveness-only
+health route over isolated loopback TLS1.3. Existing default read-only and
+legacy Workspace routes are unchanged; the usual CLI still rejects
+`KE_CANONICAL_MACHINE_DISPATCH=1` until actual owner enrollment and the
+native worker are composed. The admission mode cannot be combined with
+legacy human Workspace, polling or approved receipt APIs.
+
+The protected receiver independently verifies the fixed BFF sender JWT and
+uses a separately configured KE client-credential grant (fixed pinned
+issuer token endpoint and independently signed KE JWT; never forwards the
+sender bearer). It validates exact dispatch/publication/config/lease, creates
+one exclusive durable nonsecret job intent before packet consumption, fetches
+the one exact packet and fresh nonce-bound observe via the existing protected
+transport, and uses the existing native DurableExtraction binding and immutable
+EVIDENCE_BOUND/DISPATCH_ADMITTED stages before returning the four-field 202 ACK.
+All acknowledgement activity is within a 3.5-second monotonic receiver budget;
+each outbound call is capped by the remaining deadline. The job's own current
+lease and machine scope govern a subsequent single in-memory handoff. A
+duplicate, uncertain packet, interrupted or expired admission retains its
+intent without automatic dispatch, replay, secret persistence or fallback.
+The source handoff does not execute inference, expose native candidate
+review, publish assertions, or claim completion. Actual worker scheduling,
+enrollment, supported model and canonical human review/publication remain
+separate prerequisites.
+
+Actual isolated source qualification at `5e91d06929002865d8d4d0d59be199ebb0fc1646`
+used existing pinned PyJWT/cryptography and aiohttp3.14.1 with real synthetic
+RS256 and loopback TLS issuer/BFF/receiver servers. Exact authenticated grant,
+one packet, independent observe, durable ACK-before-handoff, wrong sender,
+malformed capability, stale observation, interrupted/slow observation and
+duplicate/no replay controls passed. Existing 15 named unittest groups:
+147 tests total, 146 passed, one optional LangExtract-dependent native
+provider test skipped. Prior focused actual TLS test 1/1 passed.
+Full aggregate log SHA-256 `c19aa9eb43bbe6095df96c3bc274f3942a0924801375749ddcd51f45dc3edbd8`;
+focused log SHA-256 `faf653375f311b3f4d0692c03e1c5461b9d9a91f8a4573cf02b468e1979295bd`.
+No actual credential, protected model, database, live document or production
+activation was used.
+
+
+Independent review additionally required the receiver deadline to start at
+socket acceptance, not after TLS and header parsing. The exact correction
+`7afd8b0cfe1cefb61e9b9f0ec6010afafed48a24` applies that same monotonic
+budget to accepted TLS handshake, each header/body read, authenticated
+admission and ACK. Real synthetic loopback controls confirmed an incomplete
+TCP/TLS handshake and dripped HTTPS request header both expire, a third
+valid HTTPS health connection remains available, and a subsequent full
+admission succeeds with unchanged stale/interrupted/no-replay controls.
+Actual corrected focused test 1/1 and all 15 named relevant unittest
+groups: 147 total, 146 passed, one expected optional LangExtract-dependent
+provider test skipped. Actual TLS tests did not skip. Corrected focused
+log SHA-256 `9c86bfcee1b3bddcfac8fd8a54ca90c7da090ed571b4b1a8991ee18ea754edb7`;
+full relevant log SHA-256 `79cafb59b49acdb15025906bab34df9adc7a1022912914e6037d846ec0a3ce67`.
+The earlier receipts are retained; no provider or actual runtime enrollment
+was inferred from any of these tests.
+
+
+Ordinary source review also identified a race between completed durable
+admission and the handler's final pre-ACK budget check. Pending handoffs now
+remain unavailable to the worker until the exact same job/attempt and
+deadline are revalidated by the handler. An expiry before ACK starts closes
+and withdraws the pending handoff, preserving the durable no-replay intent.
+A lost/partial ACK after authorized start remains ambiguous and never
+replayed. The actual synthetic TLS fixture forces that interleaving,
+observes HTTP 503 and durable intent, and proves take/duplicate denial.
+
+The corrected focused test (source `815dbca0cce9d5fbf2f785b27a6c57db6c14dd79`)
+passed; log SHA-256
+`a3de04403565ce6478e91b7ac06d38462ce2cbce674310536600f88c64f875ca`.
+Its first full relevant run retained a genuinely failing existing
+signed-token test when the +31-second iat negative crossed a wall-clock
+second and became +30, the allowed policy boundary. Full failed log
+SHA-256 `27736b18af7738b6737675c2f74f10d156d8423104486bed7c9f73e93bc05ca0`.
+No production validation was weakened: the test clock was made exact.
+At final source `8030137a02e253d8b4d4ce7253dd276c5f024225` the affected
+33-test group passed in full, including the actual TLS P2 interleaving and
+frozen negative. Log SHA-256
+`7839a1be0429d0f8dd79a58cba53d84e58fe47ad88a34377cb1acaa0a4549826`.
+The other 14 unchanged groups previously passed (one optional
+LangExtract-dependent test skipped). Combined current applicable evidence:
+147 tests, 146 passed, one expected optional skip. Intermittent asyncio
+transport-finalization ResourceWarnings appeared in both earlier and final
+TLS fixture logs; the fixture server threads and owned listeners terminated
+and the stalled peer closure control passed. This does not establish zero
+transport warnings or a persistent production leak. No speculative manual
+socket lifecycle change accompanies the P2 fix.

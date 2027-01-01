@@ -173,13 +173,50 @@ class MachineJwtVerifier:
             return
         raise EvidenceError("Canonical machine authentication withheld") from None
 
-    def _fetch_jwks(self):
-        return self._transport.jwks()
+    def _fetch_jwks(self, deadline=None):
+        return self._transport.jwks() if deadline is None else self._transport.jwks(deadline=deadline)
 
-    def verify(self, token):
+    def verify(self, token, *, deadline=None):
         try:
             _need(type(token) is str and 0 < len(token) <= _MAX_JWT)
-            return _verify_signed(token, self._fetch_jwks(), self._profile)
+            return _verify_signed(token, self._fetch_jwks() if deadline is None else self._fetch_jwks(deadline), self._profile)
         except Exception:
             pass
         raise EvidenceError("Canonical machine authentication withheld") from None
+
+
+class MachineClientGrant:
+    """One fixed client-credential acquisition, separately verified by signed JWT."""
+    def __init__(self, profile, *, secret, ca_pem, ca_sha256):
+        _need(type(profile) is MachineJwtProfile and type(secret) is str and
+              0 < len(secret) <= 512 and all(32 < ord(c) < 127 for c in secret))
+        self._verifier = MachineJwtVerifier(profile, ca_pem=ca_pem, ca_sha256=ca_sha256)
+        endpoint = urlsplit(profile.issuer)
+        self._transport = ProtectedHttps("https://" + endpoint.netloc, ca_pem=ca_pem,
+            ca_sha256=ca_sha256, token_path=endpoint.path + "/protocol/openid-connect/token")
+        self._profile, self._secret = profile, secret
+
+    def __repr__(self):
+        return "MachineClientGrant [redacted]"
+
+    def __reduce_ex__(self, protocol):
+        raise TypeError("Machine grant cannot be serialized")
+
+    def acquire(self, *, deadline):
+        try:
+            raw = self._transport.client_credentials(self._profile.client, self._secret, deadline=deadline)
+            value = _json(raw)
+            _need(type(value) is dict and {"access_token", "token_type", "expires_in"} <= value.keys()
+                  and value.keys() <= {"access_token", "token_type", "expires_in", "refresh_expires_in",
+                                       "not-before-policy", "scope", "session_state"}
+                  and value["token_type"].lower() == "bearer" and type(value["expires_in"]) is int
+                  and value["expires_in"] > 0 and type(value["access_token"]) is str)
+            token = value["access_token"]
+            identity = self._verifier.verify(token, deadline=deadline)
+            return token, identity
+        except Exception:
+            pass
+        raise EvidenceError("Canonical machine grant withheld") from None
+
+    def close(self):
+        self._secret = None

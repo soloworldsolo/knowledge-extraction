@@ -1,7 +1,8 @@
 """Bounded fixed-origin HTTPS transport; no enrollment or dispatch authority.
 
-Only the existing dedicated JWKS and canonical packet/observe wire paths are
-supported. An authenticated runtime must separately authorize every request.
+Only dedicated fixed issuer JWKS/client-credential and canonical packet/observe
+wire paths are supported. An authenticated runtime must separately authorize
+every request.
 The optional aiohttp client owns one connection per request, no fallback.
 """
 import asyncio
@@ -9,7 +10,8 @@ from hashlib import sha256
 from importlib.metadata import version
 import re
 import ssl
-from urllib.parse import urlsplit
+from urllib.parse import urlencode, urlsplit
+import time
 
 from knowledge_engine.evidence_client import EvidenceError
 from knowledge_engine.private_canonical_evidence import _digest, _uuid
@@ -21,6 +23,7 @@ _MAX_JWKS = 65536
 _MAX_HEADERS = 32
 _MAX_HEADER_BYTES = 32768
 _JWKS_SUFFIX = "/protocol/openid-connect/certs"
+_TOKEN_SUFFIX = "/protocol/openid-connect/token"
 _PATHS = {"packet": "/internal/private-ke/v2/packet", "observe": "/internal/private-ke/v2/observe"}
 _BEARER = re.compile(r"[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+")
 
@@ -51,19 +54,20 @@ class ProtectedHttps:
     No job/actor enrollment is implied by TLS, JWT or successful response.
     """
 
-    def __init__(self, origin, *, ca_pem, ca_sha256, jwks_path=None):
+    def __init__(self, origin, *, ca_pem, ca_sha256, jwks_path=None, token_path=None):
         try:
             self._server_name, self._host, self._numeric_origin = _origin(origin)
             _need(type(ca_pem) is bytes and 0 < len(ca_pem) <= 65536
                   and _digest(ca_sha256) and sha256(ca_pem).hexdigest() == ca_sha256)
-            _need(jwks_path is None or (type(jwks_path) is str and len(jwks_path) <= 520
-                  and jwks_path.endswith(_JWKS_SUFFIX) and
-                  re.fullmatch(r"/[A-Za-z0-9._~/-]+", jwks_path) is not None
-                  and all(part not in ("", ".", "..") for part in jwks_path.split("/")[1:])))
+            _need(jwks_path is None or token_path is None)
+            for path, suffix in ((jwks_path, _JWKS_SUFFIX), (token_path, _TOKEN_SUFFIX)):
+                _need(path is None or (type(path) is str and len(path) <= 520
+                      and path.endswith(suffix) and re.fullmatch(r"/[A-Za-z0-9._~/-]+", path) is not None
+                      and all(part not in ("", ".", "..") for part in path.split("/")[1:])))
             _need(version("aiohttp") == "3.14.1")
             import aiohttp
             self._aiohttp = aiohttp
-            self._jwks_path = jwks_path
+            self._jwks_path, self._token_path = jwks_path, token_path
             self._context = client_tls_context(pinned_ca=ca_pem.decode("ascii"))
             self._context.minimum_version = ssl.TLSVersion.TLSv1_3
         except Exception:
@@ -75,28 +79,41 @@ class ProtectedHttps:
     def __repr__(self):
         return "ProtectedHttps [fixed origin; redacted]"
 
-    def jwks(self):
+    def jwks(self, *, deadline=None):
         _need(self._jwks_path is not None)
-        return self._run("GET", self._jwks_path, None, {}, _MAX_JWKS)
+        if deadline is None:
+            return self._run("GET", self._jwks_path, None, {}, _MAX_JWKS)
+        return self._run("GET", self._jwks_path, None, {}, _MAX_JWKS, deadline=deadline)
 
-    def job(self, operation, request, *, bearer, capability):
+    def client_credentials(self, client, secret, *, deadline):
+        _need(self._token_path is not None and type(client) is str
+              and re.fullmatch(r"[A-Za-z0-9_-]{1,128}", client) is not None
+              and type(secret) is str and 0 < len(secret) <= 512
+              and all(32 < ord(c) < 127 for c in secret))
+        body = urlencode({"grant_type": "client_credentials", "client_id": client,
+                          "client_secret": secret}).encode("ascii")
+        return self._run("POST", self._token_path, body,
+            {"Content-Type": "application/x-www-form-urlencoded"}, _MAX_METADATA, deadline=deadline)
+
+    def job(self, operation, request, *, bearer, capability, deadline=None):
         try:
-            _need(self._jwks_path is None and operation in _PATHS and type(request) is bytes
+            _need(self._jwks_path is None and self._token_path is None and operation in _PATHS and type(request) is bytes
                   and 0 < len(request) <= 4096 and type(bearer) is str and 0 < len(bearer) <= 16384
                   and _BEARER.fullmatch(bearer) is not None and _digest(capability))
             value = _decode(request, 4096)
             _need(type(value) is dict and set(value) == {"jobId", "attemptId", "nonce"}
                   and _uuid(value["jobId"]) and _uuid(value["attemptId"]) and _digest(value["nonce"]))
-            response = self._run("POST", _PATHS[operation], request,
+            arguments = ("POST", _PATHS[operation], request,
                 {"Authorization": "Bearer " + bearer, "X-KE-Job-Capability": capability,
                  "Content-Type": "application/json"}, _MAX_WIRE if operation == "packet" else _MAX_METADATA)
+            response = self._run(*arguments) if deadline is None else self._run(*arguments, deadline=deadline)
         except Exception:
             pass
         else:
             return response
         raise EvidenceError("Protected HTTPS withheld") from None
 
-    def _run(self, method, path, body, headers, maximum):
+    def _run(self, method, path, body, headers, maximum, *, deadline=None):
         try:
             # This is the existing synchronous server/provider boundary.
             # Never nest a loop or spawn a worker/thread for request cleanup.
@@ -106,15 +123,18 @@ class ProtectedHttps:
                 pass
             else:
                 raise EvidenceError("Protected HTTPS withheld")
-            return asyncio.run(self._request(method, path, body, headers, maximum))
+            _need(deadline is None or type(deadline) is float and time.monotonic() < deadline)
+            return asyncio.run(self._request(method, path, body, headers, maximum, deadline=deadline))
         except Exception:
             pass
         raise EvidenceError("Protected HTTPS withheld") from None
 
-    async def _request(self, method, path, body, headers, maximum):
+    async def _request(self, method, path, body, headers, maximum, *, deadline=None):
         aiohttp = self._aiohttp
         loop = asyncio.get_running_loop()
-        deadline = loop.time() + _DEADLINE
+        remaining = _DEADLINE if deadline is None else min(_DEADLINE, deadline - time.monotonic())
+        _need(remaining > 0)
+        deadline = loop.time() + remaining
         trace = aiohttp.TraceConfig()
         opened = False
 
@@ -133,7 +153,7 @@ class ProtectedHttps:
             async with asyncio.timeout_at(deadline):
                 # Connector ownership remains here for explicit abort in finally.
                 async with aiohttp.ClientSession(connector=connector, connector_owner=False,
-                        timeout=aiohttp.ClientTimeout(total=_DEADLINE), trust_env=False,
+                        timeout=aiohttp.ClientTimeout(total=remaining), trust_env=False,
                         cookie_jar=aiohttp.DummyCookieJar(), auto_decompress=False,
                         max_line_size=2048, max_field_size=8192, max_headers=_MAX_HEADERS,
                         read_bufsize=8192, trace_configs=[trace]) as client:
