@@ -229,3 +229,128 @@ def test_printed_legal_name_preserves_incumbent_overlap(monkeypatch):
     binding=tuple(page[name] for name in ("document_id","revision_id","physical_page","text_sha256"))
     persons=[r for r in atomic_literal.derive(page,expected_binding=binding) if r["category"]=="person"]
     assert [(r["char_start"],r["char_end"],r["rule_id"]) for r in persons]==[(begin,end,"synthetic.incumbent")]
+
+
+def test_numbered_witness_printed_names_no_type_or_identity_admission():
+    # Fictional names only. These exercise explicit printed role/name
+    # adjacency and extracted page layout, not a general NER rule.
+    text=("P.W-11\n\n    Marlow, the Assistant Commissioner of Police, appeared.\n"
+          "P.W-12 Sub Inspector -\n\n    Ashwin, was examined.\n"
+          "P.W-13 Cedar - Head Constable and another officer.\n"
+          "P.W-14 Mr.Rowan stated that he arrived.\n"
+          "P.W-15 Ms. A. Forest deposed.\n")
+    negatives=("P.W-16 Inspector of Police.\n"
+               "P.W-17 Head Constable -\n\n    Unknown,\n"
+               "P.W-18 Officer - Head Constable.\n"
+               "P.W-19 Mr. Justice stated.\n"
+               "P.W-20 A. was absent.\n"
+               "P.W-21 Cedar and Rowan were examined.\n"
+               "P.W-22 Cedar.Forest was examined.\n"
+               "P.W-23 Sub Inspector -\n\n\n    Willow,\n"
+               "P.W-24 Marlow - unrelated department.\n"
+               "Ex.P.W-25 Mr.Hazel stated.\n"
+               "P.W-26 Mr. and Mrs. Forest appeared.\n")
+    manifest,pages=inputs((text,"extracted_unverified"),(negatives,"extracted_unverified"),
+                          ("P.W-27 Mr.Alder stated.","partial"))
+    result=discover(manifest,pages)
+    rows=[row for row in result["discovery"] if row["category"]=="person"]
+    assert {r["literal"] for r in rows}=={"Marlow","Ashwin","Cedar","Rowan","A. Forest"}
+    assert len(rows)==5
+    assert result["pages_withheld"]=={"partial":1}
+    from knowledge_engine import atomic_literal
+    binding=tuple(pages[0][name] for name in ("document_id","revision_id","physical_page","text_sha256"))
+    raw=atomic_literal.derive(pages[0],expected_binding=binding)
+    raw_by_span={(r["char_start"],r["char_end"]):r for r in raw if r["category"]=="person"}
+    for row in rows:
+        assert row["physical_page"]==1
+        assert text[row["char_start"]:row["char_end"]]==row["literal"]
+        witness=raw_by_span[(row["char_start"],row["char_end"])]
+        assert text[witness["quote_start"]:witness["quote_end"]]==witness["exact_quote"]
+        assert witness["exact_quote"].startswith("P.W-")
+        assert row["text_sha256"]==pages[0]["text_sha256"]
+        assert row["methods"]["deterministic"]["rules"]==["ke013.printed_witness_name"]
+        assert row["context_binding"] is None and row["identity_scope"] is None
+        assert not row["approved"] and not row["eligible_for_consolidation"]
+        assert row["id"] not in result["priority_review_ids"]
+
+
+def test_numbered_witness_preserves_nonidentical_incumbent_overlap(monkeypatch):
+    from knowledge_engine import atomic_literal
+    _,(page,)=inputs(("P.W-14 Mr.Rowan stated.","extracted_unverified"))
+    start=page["text"].index("Mr.")
+    incumbent=atomic_literal.literal_evidence(page,start,start+len("Mr.Rowan"),"person","synthetic.incumbent")
+    monkeypatch.setattr(atomic_literal.old,"_bilingual_and_base",lambda *args,**kwargs:([incumbent],[]))
+    binding=tuple(page[name] for name in ("document_id","revision_id","physical_page","text_sha256"))
+    rows=[r for r in atomic_literal.derive(page,expected_binding=binding) if r["category"]=="person"]
+    assert [(r["literal"],r["rule_id"]) for r in rows]==[("Mr.Rowan","synthetic.incumbent")]
+
+
+def test_witness_name_particles_are_complete_or_withheld():
+    text=("P.W-31 Mr. Ashwin de Silva stated that.\n"
+          "P.W-32 Ms. A. Cedar van der Brook deposed.\n"
+          "P.W-33 Mr. Ashwin de silva stated that.\n"
+          "P.W-34 Mr. Cedar van der stated that.\n")
+    manifest,pages=inputs((text,"extracted_unverified"))
+    rows=[r for r in discover(manifest,pages)["discovery"] if r["category"]=="person"]
+    assert {row["literal"] for row in rows}=={"Ashwin de Silva","A. Cedar van der Brook"}
+    assert len(rows)==2
+    assert all(text[r["char_start"]:r["char_end"]]==r["literal"] for r in rows)
+
+
+def test_witness_possessive_is_withheld_but_internal_apostrophes_remain():
+    text=("P.W-31 Mr. Ashwin's statement.\n"
+          "P.W-32 Mr. Ashwin’s statement.\n"
+          "P.W-33 Mr. O'Connor stated that.\n"
+          "P.W-34 Ms. D’Silva deposed.\n"
+          "P.W-35 Mr. O'Connor's statement.\n"
+          "P.W-36 Mr. Ashwin’s Statement, the Assistant Commissioner of Police.\n")
+    manifest,pages=inputs((text,"extracted_unverified"))
+    rows=[r for r in discover(manifest,pages)["discovery"] if r["category"]=="person"]
+    assert {row["literal"] for row in rows}=={"O'Connor","D’Silva"}
+    assert len(rows)==2
+    assert all(text[r["char_start"]:r["char_end"]]==r["literal"] for r in rows)
+
+
+def test_witness_gap_does_not_backtrack_across_long_pdf_indentation():
+    # An adversarial but page-size-compliant whitespace run is deterministically
+    # absent. Isolate the parser in a child so a regression cannot indefinitely
+    # hold the test runner; generous deadline versus normal subsecond execution.
+    import os
+    from pathlib import Path
+    import subprocess
+    import sys
+
+    code="""from knowledge_engine.atomic_literal import printed_witness_names
+for tail in ("notaname", "Mr. Unknown stated.", "\\n\\n    Rowan,"):
+    assert list(printed_witness_names("P.W-41\\n" + " " * 16000 + tail)) == []
+assert list(printed_witness_names("P.W." + " " * 16000 + "notanumber")) == []
+"""
+    root=Path(__file__).resolve().parents[1]
+    env=dict(os.environ,PYTHONPATH=str(root/"src"),PYTHONDONTWRITEBYTECODE="1")
+    subprocess.run([sys.executable,"-B","-c",code],cwd=root,env=env,check=True,timeout=4)
+
+
+def test_witness_discovery_does_not_expand_native_explicit_roster():
+    from knowledge_engine.atomic_literal import explicit_legal_proposals, printed_witness_names
+
+    text="Judge: Justice A. Cedar\nP.W-41 Mr. Willow stated that.\nFIR Number: 14/2024"
+    assert {text[a:b] for a,b,_ in printed_witness_names(text)}=={"Willow"}
+    assert {(kind,text[a:b],rule) for kind,a,b,rule,_,_ in explicit_legal_proposals(text)}=={
+        ("person","A. Cedar","ke013.printed_judge_slot"),
+        ("fir_crime","FIR Number: 14/2024","ke013.explicit_fir_number")}
+
+
+def test_witness_line_end_abstains_on_possible_multiline_name_continuation():
+    text=("P.W-51 Mr. Ashwin\nSilva stated that.\n"
+          "P.W-52 Sub Inspector - Ashwin\nSilva, was examined.\n"
+          "P.W-53 Mr. Ashwin\r\n    de Silva deposed.\n"
+          "P.W-54 Mr. Ashwin\n\n    SILVA stated that.\n"
+          "P.W-55 Mr. Ashwin\n    A. Silva stated that.\n"
+          "P.W-56 Mr. Rowan\n    stated that he arrived.\n"
+          "P.W-57 Sub Inspector - Forest,\n    Silva also appeared.\n"
+          "P.W-58 Mr. Cedar\nP.W-59 Mr. Marlow stated that.\n")
+    manifest,pages=inputs((text,"extracted_unverified"))
+    rows=[r for r in discover(manifest,pages)["discovery"] if r["category"]=="person"]
+    assert {row["literal"] for row in rows}=={"Rowan","Forest","Cedar","Marlow"}
+    assert len(rows)==4
+    assert all(text[r["char_start"]:r["char_end"]]==r["literal"] for r in rows)

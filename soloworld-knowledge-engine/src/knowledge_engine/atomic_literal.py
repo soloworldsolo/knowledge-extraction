@@ -208,6 +208,71 @@ def legacy_adjust(items,page):
     return _legacy_adjust(items,page)
 
 
+# A bare numbered-witness marker or title is not a name. Permit a single
+# Latin token only with an explicit honorific or a printed police-title
+# delimiter. Bounded in-page line breaks handle extracted PDF layout; no
+# arbitrary narrative joining or name splitting at punctuation.
+_WITNESS_MARK=r"(?<![\w./-])(?i:P\.?W\.?)[ \t]*+(?:-[ \t]*+)?[0-9]{1,4}(?![\w/-])"
+# Possessive horizontal runs remove overlapping whitespace backtracking:
+# each PDF line boundary is consumed at most twice, with no split ambiguity.
+_WITNESS_GAP=r"(?:(?:[ \t]*+\r?\n){1,2}[ \t]++|[ \t]++)"
+_WITNESS_WORD=r"[A-Z](?:[a-z]+|(?=['’]))(?:[-'’][A-Z]?[a-z]+)*"
+# Exact lowercase particles may occur only before another proper name word.
+# A partial match before an unmatched particle is withheld below.
+_WITNESS_PARTICLE=r"(?:de|da|del|della|di|du|la|le|des|van|von|der|den|ten|ter|dos|das|al|bin|ibn|binti)"
+_WITNESS_NAME_PART=r"(?:[A-Z]\.[ \t]*+){0,4}"+_WITNESS_WORD
+_WITNESS_NAME=(r"(?P<name>"+_WITNESS_NAME_PART
+               +r"(?:[ \t]++(?:"+_WITNESS_PARTICLE+r"[ \t]++){0,2}"
+               +_WITNESS_NAME_PART+r"){0,5})")
+_WITNESS_PARTICLE_TAIL=re.compile(r"[ \t]++"+_WITNESS_PARTICLE+r"(?![\w'’-])")
+# A physical line end is not reliable name punctuation in a PDF text
+# layer. Withhold before a plausible capitalized continuation or lowercase
+# particle on the next nonblank line; do not manufacture a joined name.
+# Possessive whitespace scanning preserves the bounded linear gap behavior.
+_WITNESS_LINE_CONTINUATION=re.compile(
+    r"[ \t]*+\r?\n(?:[ \t]*+\r?\n)*[ \t]*+"
+    r"(?:[A-Z][A-Za-z'’]+|[A-Z]\.(?:[ \t]++|(?=[A-Z][A-Za-z]))|"
+    +_WITNESS_PARTICLE+r"(?![\w'’-]))"
+)
+# Terminal possessives are ambiguous as printed designations; abstain
+# rather than returning the possessive or manufacturing a trimmed name.
+_WITNESS_POSSESSIVE=re.compile(r"['’]s(?=[ \t]|$)")
+_WITNESS_TITLE=(r"(?i:(?:(?:Assistant|Deputy)[ \t]+(?:Commissioner|Superintendent)"
+                r"[ \t]+of[ \t]+Police|(?:Sub[ -])?Inspector(?:[ \t]+of[ \t]+Police)?"
+                r"|Head[ \t]+Constable|Police[ \t]+Constable|Investigat(?:ing|ion)[ \t]+Officer))")
+_WITNESS_NAME_PATTERNS=(
+    re.compile(_WITNESS_MARK+_WITNESS_GAP+_WITNESS_NAME
+               +r"(?:[ \t]*,[ \t]*(?i:the)[ \t]+|[ \t]+[-–—][ \t]+)"
+               +_WITNESS_TITLE+r"(?![\w-])"),
+    re.compile(_WITNESS_MARK+_WITNESS_GAP+_WITNESS_TITLE
+               +r"[ \t]*+[-–—][ \t]*+(?:\r?\n[ \t]*+){0,2}"+_WITNESS_NAME
+               +r"(?=[ \t]*(?:[,;]|$))",re.M),
+    re.compile(_WITNESS_MARK+_WITNESS_GAP+r"(?i:Mr|Mrs|Ms|Dr)\.[ \t]*"+_WITNESS_NAME
+               +r"(?=(?:[ \t]+[a-z]|[ \t]*[,;)]|[ \t]*$))",re.M),
+)
+_WITNESS_NONNAME=re.compile(r"(?i)\b(?:witness|officer|police|inspector|constable|"
+                             r"commissioner|superintendent|head|assistant|deputy|"
+                             r"prosecution|accused|justice|honourable|unknown|"
+                             r"unnamed|anonymous|unidentified|nil|missing)\b")
+
+
+def printed_witness_names(text):
+    """Literal person span and its printed witness context; never a relation."""
+    seen=set()
+    for pattern in _WITNESS_NAME_PATTERNS:
+        for m in pattern.finditer(text):
+            a,b=m.span("name")
+            value=m["name"]
+            if ((a,b) in seen or not valid_text(value,"person")
+                    or LEGAL_NONNAME.search(value) or _WITNESS_NONNAME.search(value)
+                    or _WITNESS_POSSESSIVE.search(value)
+                    or _WITNESS_PARTICLE_TAIL.match(text,b)
+                    or _WITNESS_LINE_CONTINUATION.match(text,b)):
+                continue
+            seen.add((a,b))
+            yield a,b,m.span()
+
+
 def _legacy_adjust(items,page,base=None):
     s=page["text"]
     adjusted=[]
@@ -261,6 +326,12 @@ def derive(page, *, expected_binding):
                                   for u,w,c in findings):
             continue
         add(x,y,kind,rule,quote,{"normalized":normalized} if normalized is not None else None)
+    for a,b,quote in printed_witness_names(s):
+        # A witness label/title describes the printed context only. Preserve
+        # incumbent nonidentical overlapping person spans, as with legal slots.
+        if not any(c=="person" and (u,w)!=(a,b) and u<b and a<w
+                   for u,w,c in findings):
+            add(a,b,"person","ke013.printed_witness_name",quote)
     # Field grammar for literal discovery is deliberately distinct from role/edge admission.
     for a,z,_,_,fields in rows:
         for f in fields:
