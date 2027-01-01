@@ -444,8 +444,9 @@ def _active_options(env):
             raise ValueError("Invalid collaborative feature configuration")
         flags[name] = value == "1"
     if flags["KE_CANONICAL_MACHINE_DISPATCH"]:
-        # No enrolled dedicated issuer/receiver, native UUID Workspace or
-        # committed dispatch admission exists yet. Never fall back to V1.
+        # The explicit protected admission server seam is source-qualified
+        # separately. Actual owner enrollment and native worker composition
+        # remain unavailable; never fall back to V1.
         raise ValueError("Canonical machine dispatch is not qualified")
     guarded = flags["KE_GUARDED_EVIDENCE_ADMISSION"]
     reconcile = flags["KE_RAG_ACTIVATION_RECONCILIATION"]

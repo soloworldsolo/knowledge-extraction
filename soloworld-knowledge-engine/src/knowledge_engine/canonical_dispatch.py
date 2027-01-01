@@ -1,10 +1,10 @@
-"""Fixture-only scoped canonical dispatch preparation, NOT an enrolled runtime.
+"""Canonical dispatch wire, fixture and closed protected admission source.
 
-The actual dedicated BFF dispatch/capability and authenticated machine
-connector are not enrolled. No route, credential source, provider call,
-Workspace registration or durable dispatch is implemented here. A synthetic
-transport can characterize the exact future wire and checkpoint observations;
-its responses never establish real authority. Never use live tokens here.
+Standalone fixture responses never establish real authority. The separate
+typed protected admission uses signed sender and machine identities, exact
+packet/observe, and the existing durable checkpoint before acknowledging.
+No actual issuer/role, worker, provider or native Workspace is enrolled.
+The default collaborative launcher remains withheld.
 """
 from datetime import datetime, timezone
 import re

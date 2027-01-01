@@ -80,3 +80,45 @@ native execution limits, independently prove materialized point identity,
 or authorize evidence admission, storage verification, extraction or release.
 The exact typed KE-purpose workload/database/observer mapping and independent
 eligibility source remain HOLD; no route or grant is implemented.
+
+
+## Closed protected dispatch admission source successor
+
+The separately configured typed protected mode of the existing collaborative
+HTTP server exposes exactly the BFF v2 dispatch POST and a liveness-only
+health route over isolated loopback TLS1.3. Existing default read-only and
+legacy Workspace routes are unchanged; the usual CLI still rejects
+`KE_CANONICAL_MACHINE_DISPATCH=1` until actual owner enrollment and the
+native worker are composed. The admission mode cannot be combined with
+legacy human Workspace, polling or approved receipt APIs.
+
+The protected receiver independently verifies the fixed BFF sender JWT and
+uses a separately configured KE client-credential grant (fixed pinned
+issuer token endpoint and independently signed KE JWT; never forwards the
+sender bearer). It validates exact dispatch/publication/config/lease, creates
+one exclusive durable nonsecret job intent before packet consumption, fetches
+the one exact packet and fresh nonce-bound observe via the existing protected
+transport, and uses the existing native DurableExtraction binding and immutable
+EVIDENCE_BOUND/DISPATCH_ADMITTED stages before returning the four-field 202 ACK.
+All acknowledgement activity is within a 3.5-second monotonic receiver budget;
+each outbound call is capped by the remaining deadline. The job's own current
+lease and machine scope govern a subsequent single in-memory handoff. A
+duplicate, uncertain packet, interrupted or expired admission retains its
+intent without automatic dispatch, replay, secret persistence or fallback.
+The source handoff does not execute inference, expose native candidate
+review, publish assertions, or claim completion. Actual worker scheduling,
+enrollment, supported model and canonical human review/publication remain
+separate prerequisites.
+
+Actual isolated source qualification at `5e91d06929002865d8d4d0d59be199ebb0fc1646`
+used existing pinned PyJWT/cryptography and aiohttp3.14.1 with real synthetic
+RS256 and loopback TLS issuer/BFF/receiver servers. Exact authenticated grant,
+one packet, independent observe, durable ACK-before-handoff, wrong sender,
+malformed capability, stale observation, interrupted/slow observation and
+duplicate/no replay controls passed. Existing 15 named unittest groups:
+147 tests total, 146 passed, one optional LangExtract-dependent native
+provider test skipped. Prior focused actual TLS test 1/1 passed.
+Full aggregate log SHA-256 `c19aa9eb43bbe6095df96c3bc274f3942a0924801375749ddcd51f45dc3edbd8`;
+focused log SHA-256 `faf653375f311b3f4d0692c03e1c5461b9d9a91f8a4573cf02b468e1979295bd`.
+No actual credential, protected model, database, live document or production
+activation was used.

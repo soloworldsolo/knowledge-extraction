@@ -1,7 +1,8 @@
 """Bounded fixed-origin HTTPS transport; no enrollment or dispatch authority.
 
-Only the existing dedicated JWKS and canonical packet/observe wire paths are
-supported. An authenticated runtime must separately authorize every request.
+Only dedicated fixed issuer JWKS/client-credential and canonical packet/observe
+wire paths are supported. An authenticated runtime must separately authorize
+every request.
 The optional aiohttp client owns one connection per request, no fallback.
 """
 import asyncio
