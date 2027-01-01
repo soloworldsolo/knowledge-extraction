@@ -59,11 +59,19 @@ class LocalProviderConfigurationTests(TestCase):
         import sys
         source = Path(pipeline.__file__).resolve().parents[1]
         code = """import sys
+from types import ModuleType, SimpleNamespace
 sys.modules["langextract"] = None
+# The mandatory hosted model-free job installs no third-party requests.
+# Construction needs only the exception namespace; missing Session ensures no I/O.
+requests = ModuleType("requests")
+requests.exceptions = SimpleNamespace()
+sys.modules["requests"] = requests
 from knowledge_engine.ollama_transport import ScopedOllamaTransport
 assert "knowledge_engine.pipeline" not in sys.modules
 transport = ScopedOllamaTransport("http://127.0.0.1:11434/", "gemma3:4b", 120)
 assert (transport.origin, transport.model, transport.timeout) == ("http://127.0.0.1:11434", "gemma3:4b", 120)
+assert transport._requests is requests and transport.exceptions is requests.exceptions
+assert not hasattr(requests, "Session") and not hasattr(requests, "post")
 assert "knowledge_engine.pipeline" not in sys.modules
 """
         env = {key: os.environ[key] for key in ("HOME", "PATH") if key in os.environ}
