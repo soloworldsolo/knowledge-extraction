@@ -86,6 +86,10 @@ def test_caption_relation_opt_in_exact_endpoints_source_attribution_and_offsets(
     CAPTION.replace("A.CEDAR", "A. UNKNOWN"),
     CAPTION.replace("A.CEDAR", "A."),
     CAPTION.replace("A.CEDAR", "A. CEDAR AND B. WILLOW"),
+    CAPTION.replace("A.CEDAR", "A. Cedar's"),
+    CAPTION.replace("A.CEDAR", "A. Cedar’s"),
+    CAPTION + "\n    Silva stated that.",
+    CAPTION + "\n\n    de Silva stated that.",
     CAPTION + "\n\n" + CAPTION,
 ])
 def test_unsupported_or_ambiguous_caption_withheld(text):
@@ -179,6 +183,8 @@ def test_counsel_scope_missing_exact_adjacent_block_and_no_secondary_inference()
     "For Appellant : Mr. A. Cedar\n    Senior Advocate\n\n" + COUNSEL_A,
     "For Appellants : Mr. A. Cedar\n    Senior Advocate",
     "For Appellant : Mr. A. UNKNOWN\n    Senior Advocate",
+    "For Appellant : Mr. A. Cedar's\n    Senior Advocate",
+    "For Appellant : Mr. A. Cedar’s\n    Senior Advocate",
 ])
 def test_incomplete_or_ambiguous_counsel_does_not_claim_relationship(text):
     m, p = inputs((text, "extracted_unverified"))
@@ -192,3 +198,13 @@ def test_single_complete_counsel_listing_keeps_scope_missing():
     assert rows[0]["evidence"]["literal"] == COUNSEL_A
     assert rows[0]["subject"]["literal"] == "A. Cedar"
     assert rows[0]["scope_missing"] is True
+
+
+def test_internal_apostrophes_retained_with_explicit_caption_boundary():
+    text = (CAPTION.replace("A.CEDAR", "A. O'Connor")
+            + "\nCrl A(MD) Nos. 11 of 2024\n\n"
+            + COUNSEL_A.replace("A. Cedar", "A. D’Silva"))
+    m, p = inputs((text, "extracted_unverified"))
+    rows = observed(discover(m, p, legal_caption_relationships=True))
+    assert {(r["relation"], r["subject"]["literal"]) for r in rows} == {
+        ("NAMED_IN_CORAM_OF", "A. O'Connor"), ("LISTED_COUNSEL_FOR", "A. D’Silva")}

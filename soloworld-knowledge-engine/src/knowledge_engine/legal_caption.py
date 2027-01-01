@@ -12,7 +12,7 @@ SCHEMA = "swi.legal-caption-relationships.v1"
 # and blank lines are the only intervening material.
 _INDENT = r"[ \t]{0,256}+"
 _SPACE = r"[ \t]{1,8}+"
-_WORD = r"(?:[A-Z]{2,48}|[A-Z][a-z]{1,47})(?:[-'’][A-Z]?[A-Za-z]{1,32}){0,2}"
+_WORD = r"(?:[A-Z]{2,48}|[A-Z][a-z]{1,47}|[A-Z](?=['’]))(?:[-'’][A-Z]?[A-Za-z]{1,32}){0,2}"
 _NAME = (r"(?P<name>(?:(?:[A-Z]\.[ \t]{0,3}+){1,4}" + _WORD
          + r"(?:[ \t]{1,3}+" + _WORD + r"){0,5}|" + _WORD
          + r"(?:[ \t]{1,3}+" + _WORD + r"){1,5}))")
@@ -38,6 +38,10 @@ _NONNAME = re.compile(
     r"pending|unavailable|present|not|none|judge|justice|court|honourable|"
     r"honble|mr|mrs|ms|dr|bench|member)\b"
 )
+# As in printed witness names, a terminal possessive is ambiguous:
+# withhold rather than manufacturing a trimmed name. An internal
+# apostrophe (O'Connor, D’Silva) is not a possessive suffix.
+_POSSESSIVE = re.compile(r"['’]s(?=[ \t]|$)")
 _GENERIC_COURT = re.compile(
     r"THE[ \t]+(?:THIS|SAID|HONOURABLE|HONBLE|AFOREMENTIONED)[ \t]+HIGH[ \t]+COURT"
 )
@@ -60,6 +64,29 @@ _COUNSEL_CONTEXT = re.compile(
     r"|Legal Aid Advocate)|for[ \t]{1,8}+[A-Z][A-Za-z.'’ -]{1,94})"
     + _INDENT
 )
+
+
+_CASE_HEADING = re.compile(
+    r"(?i)(?:Crl\.?[ \t]{0,8}A\.?[ \t]{0,8}(?:\(MD\))?|Criminal Appeal|Case)"
+    r"[ \t]{1,8}Nos?\.?[ \t]{1,8}[0-9]{1,9}"
+    r"(?:[ \t,]{1,8}(?:and[ \t]{1,8})?[0-9]{1,9}){0,4}"
+    r"[ \t]{0,8}(?:/|of[ \t]{1,8})[ \t]{0,8}[0-9]{4}"
+)
+_JUDGMENT_HEADING = re.compile(r"(?:COMMON[ \t]+)?JUDGMENT")
+
+
+def _coram_boundary(text, end):
+    """Do not treat a PDF line end as proof that a printed name is complete."""
+    for line in text[end:].splitlines():
+        line = line.strip()
+        if not line:
+            continue
+        # Require an explicit new caption/case heading or the page end.
+        # A plausible wrapped surname, role continuation or arbitrary prose
+        # must not become evidence of a shorter judge name.
+        return bool(_CASE_HEADING.fullmatch(line) or _JUDGMENT_HEADING.fullmatch(line)
+                    or _COUNSEL.fullmatch(line))
+    return True
 
 
 def _counsel_bounds(text, match):
@@ -127,7 +154,8 @@ def _counsel_rows(binding, page):
         return []
     groups = []
     for m in matches:
-        if _NONNAME.search(m["name"]) or len(m["name"]) > 100:
+        if (_NONNAME.search(m["name"]) or _POSSESSIVE.search(m["name"])
+                or len(m["name"]) > 100):
             continue
         end = _counsel_bounds(text, m)
         if end is None:
@@ -164,8 +192,9 @@ def observations(binding, eligible):
         # A repeated/ambiguous caption is not silently turned into a relation.
         if len(matches) == 1:
             m = matches[0]
-            if (not _NONNAME.search(m["name"]) and len(m["name"]) <= 100
-                    and not _GENERIC_COURT.fullmatch(m["court"])):
+            if (not _NONNAME.search(m["name"]) and not _POSSESSIVE.search(m["name"])
+                    and len(m["name"]) <= 100 and not _GENERIC_COURT.fullmatch(m["court"])
+                    and _coram_boundary(text, m.end())):
                 row = _row(binding, page, m, "NAMED_IN_CORAM_OF", "court", "COURT",
                            m.start("heading"), m.end("name"), scope_missing=False)
                 if row is not None:
