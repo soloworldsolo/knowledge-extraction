@@ -98,6 +98,11 @@ def native_legal_literals(binding, pages, selected):
     for page in pages:
         text = page["text"]
         proposals = list(explicit_legal_proposals(text))
+        if binding["schema"] == LITERAL_CHECKPOINT_SCHEMA:
+            # Reuse the existing bounded caption/counsel recognizers, but
+            # emit only exact printed person slots, not relationship rows.
+            from knowledge_engine.legal_caption import printed_role_literals
+            proposals.extend(printed_role_literals(binding, page))
         # Same existing legacy exact FIR/CNR recognizers, with whole token
         # boundary on FIR labels for the native observation.
         for kind in ("fir_crime","cnr"):

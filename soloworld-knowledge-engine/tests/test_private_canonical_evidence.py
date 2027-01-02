@@ -1258,6 +1258,11 @@ class CanonicalMachineJwtTests(TestCase):
                                             "நீதிபதி: திரு. அ. மலர்\n"
                                             "முதல் தகவல் அறிக்கை எண்: ௧௨/௨௦௨௪\n"
                                             "P.W-41 Mr. Willow stated that.\n",))
+                        if launcher_only:
+                            from test_legal_caption_relationships import CAPTION, COUNSEL_A, COUNSEL_B
+                            caption = ("தமிழ் ⚖️\n" + CAPTION + "\nCase No. 11 of 2024\n\n"
+                                       + COUNSEL_A + "\n\n" + COUNSEL_B)
+                            packet,pub=fixture((packet["pages"][0]["text"],caption))
                         before["binding"]["publication"]=pub
                         before["packet"]=packet
                     binding=before["binding"];binding.update(jobId=str(uuid4()),issuer=issuer,
@@ -1367,13 +1372,24 @@ class CanonicalMachineJwtTests(TestCase):
                             self.assertIn("PENDING",outcomes)
                             code,response,_=pull(port,requested);self.assertEqual(code,200)
                             material=encode(response["material"])
-                            self.assertEqual(len(response["material"]["proposals"]),7)
+                            proposals=response["material"]["proposals"]
+                            self.assertEqual(len(proposals),10)
+                            page_two=[p for p in proposals if p["physicalPage"]==2]
+                            self.assertEqual({(p["literal"],p["ruleId"]) for p in page_two},{
+                                ("A.CEDAR","ke013.printed_judge_slot"),
+                                ("A. Cedar","ke013.printed_advocate_slot"),
+                                ("D.Rowan","ke013.printed_advocate_slot")})
+                            caption=scopes[actual["binding"]["jobId"]][1]["pages"][1]["text"]
+                            for p in page_two:
+                                self.assertEqual(caption[p["start"]:p["end"]],p["literal"])
+                                self.assertEqual(caption.encode()[p["utf8Start"]:p["utf8End"]].decode(),p["literal"])
+                                self.assertEqual(sha256(caption[p["quoteStart"]:p["quoteEnd"]].encode()).hexdigest(),p["quoteSha256"])
                             self.assertEqual(response["material"]["binding"],actual["binding"])
                             self.assertFalse(marker.exists())
                             self.assertFalse((checkpoints/actual["binding"]["jobId"]/"stock").exists())
                             self.assertEqual(pull(port,requested)[0],503)
                             self.assertEqual(post(port,actual)[0],503)
-                            print("LITERAL_LAUNCHER_PASS",sha256(material).hexdigest(),len(material),"7 proposals; 0 provider calls")
+                            print("LITERAL_LAUNCHER_PASS",sha256(material).hexdigest(),len(material),"10 proposals; 0 provider calls")
                         finally:
                             if process.poll() is None:
                                 process.send_signal(signal.SIGINT)

@@ -8,7 +8,7 @@ import pytest
 from knowledge_engine import cli
 from knowledge_engine.atomic_discovery import discover
 from knowledge_engine.evidence_client import EvidenceError
-from knowledge_engine.legal_caption import SCHEMA
+from knowledge_engine.legal_caption import SCHEMA, printed_role_literals
 
 
 def sha(text):
@@ -95,6 +95,7 @@ def test_caption_relation_opt_in_exact_endpoints_source_attribution_and_offsets(
 def test_unsupported_or_ambiguous_caption_withheld(text):
     m, p = inputs((text, "extracted_unverified"))
     assert observed(discover(m, p, legal_caption_relationships=True)) == []
+    assert list(printed_role_literals(m, p[0])) == []
 
 
 def test_caption_never_joins_physical_pages_or_admits_partial_or_tampered():
@@ -189,6 +190,7 @@ def test_counsel_scope_missing_exact_adjacent_block_and_no_secondary_inference()
 def test_incomplete_or_ambiguous_counsel_does_not_claim_relationship(text):
     m, p = inputs((text, "extracted_unverified"))
     assert observed(discover(m, p, legal_caption_relationships=True)) == []
+    assert list(printed_role_literals(m, p[0])) == []
 
 
 def test_single_complete_counsel_listing_keeps_scope_missing():
@@ -451,3 +453,18 @@ def test_fir_exhibit_sentence_period_does_not_extend_identifier():
     assert len(rows)==1
     assert rows[0]["object"]["literal"]=="Crime No. 17/2024"
     assert rows[0]["evidence"]["literal"]==FIR_EXHIBIT
+
+
+def test_caption_literal_slots_reuse_exact_observations_without_relationship_output():
+    text = "தமிழ் ⚖️\n" + CAPTION + "\nCase No. 11 of 2024\n\n" + COUNSEL_A + "\n\n" + COUNSEL_B
+    binding, pages = inputs((text, "extracted_unverified"))
+    roles = list(printed_role_literals(binding, pages[0]))
+    assert {(text[a:b], rule) for kind, a, b, rule, quote, value in roles} == {
+        ("A.CEDAR", "ke013.printed_judge_slot"),
+        ("A. Cedar", "ke013.printed_advocate_slot"),
+        ("D.Rowan", "ke013.printed_advocate_slot")}
+    for kind, a, b, rule, (qa, qb), value in roles:
+        assert kind == "person" and value is None
+        assert qa <= a < b <= qb
+        assert text[a:b] in text[qa:qb]
+    assert not any(text[a:b] == "B.Forest" for _, a, b, _, _, _ in roles)

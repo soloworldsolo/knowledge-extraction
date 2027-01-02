@@ -191,3 +191,25 @@ claim. The latest aggregate receipt SHA-256 is
 comparison replay script SHA-256
 e06ef6a110fe3132829e5bcf3d090f8893c388dec49e5c370ec8b67bf774afc0.
 Prior receipts and the earlier test failure remain preserved.
+
+### Native provider-free judge and counsel literals
+
+The provider-free native path also projects the existing bounded, exact printed
+CORAM and counsel-listing observations as person literals with the existing
+judge/advocate slot rule IDs. It does not project a relationship, infer secondary
+counsel, resolve identities or accept facts. The legacy discovery and stock
+checkpoint paths retain their previous behavior. The observed literal-launcher
+rule digest includes the caption recognizer, so a changed rule set requires a new
+reviewed configuration digest rather than silently reusing a prior enrollment.
+
+On the same private frozen 22-page evaluation input (36 labeled designations,
+69 labeled evidence spans), the previous provider-free path covered 4/36 exact
+designations and 4/69 evidence spans. The caption projection covers 7/36 and
+10/69: judge 0/1 to 1/1, advocate 0/4 to 2/4, FIR and CNR unchanged at 2/2 each.
+One additional exact printed counsel occurrence matches a labeled name at a
+different page-local location; two pre-existing FIR mentions are outside the
+nonexhaustive gold roster. These are not adjudicated false positives. This is a
+private offline evaluation using synthetic binding identifiers, not live
+admission, model quality or accepted graph accuracy. A synthetic signed CLI
+fixture also verifies exact codepoint/UTF-8 role literals and quote digests,
+with no provider invocation.

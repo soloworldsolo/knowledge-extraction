@@ -311,23 +311,38 @@ def _fir_exhibit_rows(binding, page):
             yield row
 
 
+def _caption_rows(binding, page):
+    text = page["text"]
+    matches = list(_CAPTION.finditer(text))
+    # A repeated/ambiguous caption is not silently turned into a relation.
+    if (len(matches) == 1
+            and sum(1 for _ in _COURT_HEADING_CUE.finditer(text)) == 1
+            and sum(1 for _ in _CORAM_CUE.finditer(text)) == 1):
+        m = matches[0]
+        if (not _invalid_name(m["name"]) and not _GENERIC_COURT.fullmatch(m["court"])
+                and _coram_boundary(text, m.end())):
+            row = _row(binding, page, m, "NAMED_IN_CORAM_OF", "court", "COURT",
+                       m.start("heading"), m.end("name"), scope_missing=False)
+            if row is not None:
+                yield row
+
+
+def printed_role_literals(binding, page):
+    """Project existing exact caption/name observations as literal slots only."""
+    for role, rows in (("judge", _caption_rows(binding, page)),
+                       ("advocate", _counsel_rows(binding, page))):
+        for row in rows:
+            name, quote = row["subject"], row["evidence"]
+            yield ("person", name["char_start"], name["char_end"],
+                   "ke013.printed_" + role + "_slot",
+                   (quote["char_start"], quote["char_end"]), None)
+
+
 def observations(binding, eligible):
     """Only the existing atomic-discovery validated page roster is supplied here."""
     rows = []
     for page in eligible.values():
-        text = page["text"]
-        matches = list(_CAPTION.finditer(text))
-        # A repeated/ambiguous caption is not silently turned into a relation.
-        if (len(matches) == 1
-                and sum(1 for _ in _COURT_HEADING_CUE.finditer(text)) == 1
-                and sum(1 for _ in _CORAM_CUE.finditer(text)) == 1):
-            m = matches[0]
-            if (not _invalid_name(m["name"]) and not _GENERIC_COURT.fullmatch(m["court"])
-                    and _coram_boundary(text, m.end())):
-                row = _row(binding, page, m, "NAMED_IN_CORAM_OF", "court", "COURT",
-                           m.start("heading"), m.end("name"), scope_missing=False)
-                if row is not None:
-                    rows.append(row)
+        rows.extend(_caption_rows(binding, page))
         rows.extend(_counsel_rows(binding, page))
         rows.extend(_witness_rows(binding, page))
         rows.extend(_fir_exhibit_rows(binding, page))
