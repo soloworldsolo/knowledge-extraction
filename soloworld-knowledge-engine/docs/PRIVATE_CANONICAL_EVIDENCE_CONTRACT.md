@@ -376,11 +376,11 @@ V1/V2 and the stock-environment hold remain separately preserved.
 
 ### Existing CLI literal launcher
 
-The existing  command may explicitly select
-the already reserved  mode with a private
- and independently pinned .
-The existing explicit  is required. The manifest
- contains exactly: schema, configSha256,
+The existing `knowledge-engine-collaborative` command may explicitly select
+the already reserved `KE_CANONICAL_MACHINE_DISPATCH=1` mode with a private
+`KE_LITERAL_LAUNCH_FILE` and independently pinned `KE_LITERAL_LAUNCH_SHA256`.
+The existing explicit `KE_COLLABORATIVE_PORT` is required. The manifest
+`KE_PRIVATE_LITERAL_LAUNCH_V1` contains exactly: schema, configSha256,
 packetOrigin, issuer, sender, worker, issuerCa, packetCa, tlsCert, tlsKey,
 workerSecretFile, checkpointRoot. Sender/worker each contain subject, client,
 audience and distinct resultAudience. TLS file entries contain path and SHA-256;
@@ -390,7 +390,7 @@ is initialized in this mode; mixed legacy feature switches are refused.
 The previous active and read-only launcher paths are unchanged.
 
 The independently reviewed BFF extraction configuration digest must equal
-the digest calculated by  on the
+the digest calculated by `observe_literal_config(packetOrigin)` on the
 selected installed package and interpreter. It covers the deterministic
 rules, parser, package Python source bytes, executable bytes/version and
 installed signed HTTPS dependency RECORD byte hashes and module origins.
