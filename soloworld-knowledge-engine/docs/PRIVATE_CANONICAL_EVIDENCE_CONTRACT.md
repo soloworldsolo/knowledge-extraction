@@ -222,3 +222,19 @@ SQL50 remains NOLOGIN-owner-only, with independent SQL readback and
 authority checks required. There is no machine invocation, new route,
 grant, automatic review or graph publication. The ordinary launcher
 remains disabled.
+
+### Internal acknowledged native final custody
+
+The existing live `NativeAdmittedWorkspace` can internally derive a
+`KE_NATIVE_FINAL_CUSTODY_V1` digest of the exact binding, ordered stage
+record bytes (both admission and stock branches, including per-page B
+input plans), and acknowledged committed Workspace item. The existing
+private checkpoint lock and live packet/lease/runtime checks are required
+before and after the read. The stage payloads must match the admitted
+canonical pages, observed stock association, original A/B plan and output,
+and the recomputed sealed final. Prepared-only, ACK-pending, modified,
+missing or stale material is withheld. The digest alone is not independently
+verified result-purpose authority or proof of stock model accuracy. It is
+available only internally while the current admission remains open; file-only
+reopening after worker finish is not supported. No public method, result
+transport, default worker behavior, grant or graph publication is added.

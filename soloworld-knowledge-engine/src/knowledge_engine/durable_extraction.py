@@ -152,6 +152,49 @@ class DurableExtraction:
         encoded = _encode(payload)
         self._put(filename, _encode({"binding": self.binding, "name": name, "sha256": _digest(encoded), "predecessor": previous, "payload": payload}))
 
+    def _native_final_records(self):
+        """Read exact ordered original stage bytes under the active native lock."""
+        if self.fd is None or self._native_config is None or self._provider_current is None:
+            raise DurableHold("Native checkpoint scope withheld")
+        self._assert_custody()
+        records, payloads, hashes = [], {}, {}
+
+        def read(name):
+            raw = self._read("stage-" + _digest(name.encode()))
+            if raw is None:
+                raise DurableHold("Native checkpoint record missing")
+            data = json.loads(raw)
+            predecessor = self._predecessor(name)
+            if (type(data) is not dict or set(data) != {"binding","name","sha256","predecessor","payload"}
+                    or data["binding"] != self.binding or data["name"] != name
+                    or (predecessor is not None and predecessor not in hashes)
+                    or data["predecessor"] != hashes.get(predecessor)
+                    or data["sha256"] != _digest(_encode(data["payload"])) or _encode(data) != raw):
+                raise DurableHold("Native checkpoint record mismatch")
+            hashes[name] = data["sha256"]
+            payloads[name] = data["payload"]
+            records.append([name,_digest(raw)])
+
+        for name in ("BINDING","EVIDENCE_BOUND","DISPATCH_ADMITTED","INPUT_BOUND",
+                     "PARSED_GROUPED","ORDERED_A_COMMITTED","B_INPUT_PLAN"):
+            read(name)
+        plan = payloads["B_INPUT_PLAN"]
+        if (type(plan) is not list or not 1 <= len(plan) <= 32
+                or any(type(row) is not dict or type(row.get("page")) is not int
+                       or type(row.get("chosen")) is not list for row in plan)
+                or [r["page"] for r in plan] != list(range(1,len(plan)+1))):
+            raise DurableHold("Native checkpoint plan mismatch")
+        for row in plan:
+            if row["chosen"]:
+                read(f"B_INPUT_PLAN/{row['page']}")
+        for name in ("B_OUTPUTS","NATIVE_FINAL_PREPARED"):
+            read(name)
+        if {name for name in os.listdir(self.fd) if name.startswith("stage-")} != {
+                "stage-"+_digest(name.encode()) for name in hashes}:
+            raise DurableHold("Unexpected native checkpoint records")
+        self._assert_custody()
+        return records,payloads
+
     def raw_groups(self):
         return [dict(group) for group in self._groups]
 

@@ -1286,11 +1286,68 @@ class CanonicalMachineJwtTests(TestCase):
                             extraction_class=label,attributes=attrs,char_interval=None)])
                     worker_dispatch=dispatch(legal=True)
                     self.assertEqual(post(port,worker_dispatch)[0],202)
+                    from knowledge_engine.collaborative import Workspace
+                    from knowledge_engine.durable_extraction import DurableHold
+                    from knowledge_engine.occurrence_compatibility import encode,digest as raw_digest
+                    original_stage=Workspace.stage_admitted_native
+                    original_commit=Workspace._commit_occurrence_final
+                    original_ack=Workspace._ack_occurrence_final
+                    witnessed=[]
+                    def check_prepared(workspace,key,item):
+                        with self.assertRaises(DurableHold):workspace._native_final_custody()
+                        return original_commit(workspace,key,item)
+                    def check_ack_pending(workspace,key,item):
+                        with self.assertRaises(DurableHold):workspace._native_final_custody()
+                        return original_ack(workspace,key,item)
+                    def check_custody(workspace,capture):
+                        result=original_stage(workspace,capture)
+                        self.assertEqual(result,"incomplete")
+                        custody=workspace._native_final_custody()
+                        self.assertRegex(custody,r"^[a-f0-9]{64}$")
+                        self.assertEqual(workspace._native_final_custody(),custody)
+                        # Coherently rehashed admission sibling is not in the
+                        # old final-payload predecessor branch; must deny.
+                        cp=workspace._native_fixture.checkpoint
+                        path=cp.directory/("stage-"+sha256(b"DISPATCH_ADMITTED").hexdigest())
+                        original=path.read_bytes();broken=json.loads(original)
+                        broken["payload"]["pageCount"]+=1;broken["sha256"]=raw_digest(encode(broken["payload"]))
+                        try:
+                            path.write_bytes(encode(broken))
+                            with self.assertRaises(DurableHold):workspace._native_final_custody()
+                        finally:path.write_bytes(original)
+                        path=cp.directory/("stage-"+sha256(b"B_INPUT_PLAN/1").hexdigest())
+                        original=path.read_bytes();broken=json.loads(original);broken["predecessor"]="0"*64
+                        try:
+                            path.write_bytes(encode(broken))
+                            with self.assertRaises(DurableHold):workspace._native_final_custody()
+                        finally:path.write_bytes(original)
+                        # Changed committed candidate and a forged workspace
+                        # digest cannot substitute for the original sealed final.
+                        original=workspace._state.read_bytes();broken=json.loads(original)
+                        item=next(iter(broken["revisions"].values()));item["candidates"]={}
+                        item["occurrence_final"]["candidate_sha256"]=canonical_sha256({})
+                        try:
+                            workspace._state.write_bytes(encode(broken))
+                            with self.assertRaises(DurableHold):workspace._native_final_custody()
+                        finally:workspace._state.write_bytes(original)
+                        self.assertEqual(workspace._native_final_custody(),custody)
+                        # Same active signed observe must still be current.
+                        statuses[worker_dispatch["binding"]["jobId"]]["stale"]=True
+                        try:
+                            with self.assertRaises(DurableHold):workspace._native_final_custody()
+                        finally:statuses[worker_dispatch["binding"]["jobId"]]["stale"]=False
+                        witnessed.append(workspace)
+                        return result
                     with patch.dict(sys.modules,{"langextract":SimpleNamespace()}), \
                          patch.object(pipeline,"synthetic_examples",list), \
-                         patch.object(DurableExtraction,"extract",fake_extract):
+                         patch.object(DurableExtraction,"extract",fake_extract), \
+                         patch.object(Workspace,"stage_admitted_native",check_custody), \
+                         patch.object(Workspace,"_commit_occurrence_final",check_prepared), \
+                         patch.object(Workspace,"_ack_occurrence_final",check_ack_pending):
                         worker=CanonicalNativeWorker(receiver,lambda:dict(config))
                         self.assertEqual(worker.run_once(),"incomplete")
+                        self.assertEqual(len(witnessed),1)
+                        with self.assertRaises(DurableHold):witnessed[0]._native_final_custody()
                         self.assertEqual(calls,[("A",1),("B",1)])
                         worker_path=checkpoints/worker_dispatch["binding"]["jobId"]
                         state=json.loads((worker_path/"workspace.json").read_text())
