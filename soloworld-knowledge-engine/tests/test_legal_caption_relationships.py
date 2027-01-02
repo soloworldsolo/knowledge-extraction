@@ -369,3 +369,52 @@ def test_printed_witness_designation_rejects_ineligible_or_split_page():
                ("Mr. A. Willow stated that.","extracted_unverified"),
                ("P.W-2 Mr. B. Rowan stated that.","partial"))
     assert observed(discover(m,p,legal_caption_relationships=True))==[]
+
+
+FIR_EXHIBIT = "registered Ex.P-7 First\n\n   Information Report in Crime No. 17/2024"
+
+
+def test_printed_fir_exhibit_relationship_is_provisional_exact_and_scope_missing():
+    text = "தமிழ்\nThe officer " + FIR_EXHIBIT + " under the cited provision."
+    m,p = inputs((text,"extracted_unverified"))
+    baseline = discover(m,p)
+    result = discover(m,p,legal_caption_relationships=True)
+    assert {k:v for k,v in result.items() if k!="legal_caption_relationships"} == baseline
+    rows=observed(result)
+    assert len(rows)==1
+    row=rows[0]
+    assert (row["relation"],row["subject"]["type"],row["object"]["type"]) == (
+        "FIR_EXHIBIT_REFERENCES_CRIME","EXHIBIT","CRIME_REFERENCE")
+    assert row["evidence"]["literal"]==FIR_EXHIBIT
+    assert row["cue"]["literal"]=="registered"
+    assert row["source_attribution"]=="judgment_recites_investigation_record_not_independent_finding"
+    assert row["scope_missing"] and row["scope"] is None and row["identity_scope"] is None
+    assert row["status"]=="provisional" and row["fact_validation_status"]=="not_verified"
+    assert not row["approved"] and not row["eligible_for_consolidation"]
+    for field in ("subject","object","cue","evidence"):
+        span=row[field]; a,b=span["char_start"],span["char_end"]
+        assert text[a:b]==span["literal"] and sha(span["literal"])==span["sha256"]
+        assert len(text[:a].encode())==span["utf8_start"]
+        assert len(text[:b].encode())==span["utf8_end"]
+        assert text.encode()[span["utf8_start"]:span["utf8_end"]]==span["literal"].encode()
+
+
+@pytest.mark.parametrize("text", [
+    "He had not "+FIR_EXHIBIT, "Whether he "+FIR_EXHIBIT, FIR_EXHIBIT+" was disputed.",
+    FIR_EXHIBIT+"\n"+FIR_EXHIBIT,
+    FIR_EXHIBIT+"\n"+FIR_EXHIBIT.replace("17/2024","18/2024"),
+    FIR_EXHIBIT+"\n"+FIR_EXHIBIT.replace("Ex.P-7","Ex.P8"),
+    FIR_EXHIBIT.replace("17/2024","17/2024/1"),
+    FIR_EXHIBIT.replace("registered","unregistered"),
+    FIR_EXHIBIT.replace("First\n\n   Information","First\n\n\nInformation"),
+])
+def test_fir_exhibit_ambiguous_or_malformed_withheld(text):
+    m,p=inputs((text,"extracted_unverified"))
+    assert observed(discover(m,p,legal_caption_relationships=True))==[]
+
+
+def test_fir_exhibit_never_joins_pages_or_emits_partial():
+    a,b=FIR_EXHIBIT.split("Information")
+    m,p=inputs((a,"extracted_unverified"),("Information"+b,"extracted_unverified"),
+               (FIR_EXHIBIT,"partial"))
+    assert observed(discover(m,p,legal_caption_relationships=True))==[]
