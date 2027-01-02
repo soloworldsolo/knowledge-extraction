@@ -14,7 +14,7 @@ from knowledge_engine.native_extraction_configuration import derive_literal_conf
 
 _SCHEMA = "KE_PRIVATE_LITERAL_LAUNCH_V1"
 _RULES = ("atomic_literal.py", "structured_bilingual_rules.py", "structured_probe.py",
-          "structured_probe_v2.py", "occurrence_compatibility.py")
+          "structured_probe_v2.py", "occurrence_compatibility.py", "legal_caption.py")
 # The explicit signed HTTPS dependency closure, not the legacy provider stack.
 _DEPENDENCIES = ("PyJWT", "cryptography", "cffi", "pycparser", "aiohttp", "aiohappyeyeballs",
                  "aiosignal", "attrs", "frozenlist", "multidict", "propcache", "yarl", "idna",
