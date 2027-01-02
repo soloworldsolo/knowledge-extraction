@@ -311,3 +311,16 @@ def test_explicit_printed_portal_footer_ends_complete_listing():
 def test_unrecognized_separator_does_not_validate_counsel_block(suffix):
     m, p = inputs((COUNSEL_A + suffix, "extracted_unverified"))
     assert observed(discover(m, p, legal_caption_relationships=True)) == []
+
+
+@pytest.mark.parametrize("second", [
+    CAPTION.replace("A.CEDAR", "B.FOREST AND C.ROWAN"),
+    CAPTION.replace("A.CEDAR", "B."),
+    CAPTION.replace("RESERVED ON : 15-01-2024", "Unrecognized layout"),
+    "CORAM :\nTHE HON'BLE MR.JUSTICE B.FOREST",
+    "BEFORE THE HIGH COURT",
+])
+def test_second_structural_caption_cue_withholds_singular_coram(second):
+    text = CAPTION + "\nCrl A(MD) Nos. 11 of 2024\n\n" + second
+    m, p = inputs((text, "extracted_unverified"))
+    assert observed(discover(m, p, legal_caption_relationships=True)) == []

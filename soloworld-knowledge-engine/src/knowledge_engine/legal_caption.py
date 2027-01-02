@@ -25,6 +25,16 @@ _BLANK = _INDENT + _LINE
 _DATE_LINE = _INDENT + _DATE + _INDENT + _LINE
 _COURT = (r"(?P<court>THE" + _SPACE + r"[A-Z][A-Z &'.-]{0,94}[A-Z]"
           + _SPACE + r"HIGH" + _SPACE + r"COURT)")
+# Structural cardinality is independent of the accepted name/layout.
+# A second incomplete or unsupported court/CORAM caption must not make
+# the first successful regex match appear to be the only printed cue.
+_COURT_HEADING_CUE = re.compile(
+    r"(?mi)^" + _INDENT + r"BEFORE[ \t]{1,256}+(?:[^\r\n]{1,128}[ \t]{1,256}+)?"
+    r"HIGH[ \t]{1,256}+COURT" + _INDENT + r":?" + _INDENT + r"\r?$"
+)
+_CORAM_CUE = re.compile(
+    r"(?mi)^" + _INDENT + r"CORAM" + _INDENT + r":?" + _INDENT + r"\r?$"
+)
 _CAPTION = re.compile(
     r"(?m)^" + _INDENT + r"(?P<heading>BEFORE" + _SPACE + _COURT + r")"
     + _INDENT + _LINE + r"(?:" + _DATE_LINE + r"|" + _BLANK + r"){0,4}"
@@ -240,7 +250,9 @@ def observations(binding, eligible):
         text = page["text"]
         matches = list(_CAPTION.finditer(text))
         # A repeated/ambiguous caption is not silently turned into a relation.
-        if len(matches) == 1:
+        if (len(matches) == 1
+                and sum(1 for _ in _COURT_HEADING_CUE.finditer(text)) == 1
+                and sum(1 for _ in _CORAM_CUE.finditer(text)) == 1):
             m = matches[0]
             if (not _invalid_name(m["name"]) and not _GENERIC_COURT.fullmatch(m["court"])
                     and _coram_boundary(text, m.end())):
