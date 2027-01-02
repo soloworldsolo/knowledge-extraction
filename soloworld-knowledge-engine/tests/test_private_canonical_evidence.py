@@ -1405,6 +1405,17 @@ class CanonicalMachineJwtTests(TestCase):
                     self.assertEqual(post(port,worker_dispatch)[0],202)
                     requested=challenge(worker_dispatch)
                     self.assertEqual(pull(port,requested)[0],503)  # not finalized
+                    ready={**requested,"schema":"KE_PRIVATE_CANONICAL_RESULT_READY_V1","nonce":str(uuid4())}
+                    code,metadata,auth=pull(port,ready)
+                    self.assertEqual(code,200)
+                    self.assertEqual(metadata,{**ready,"schema":"KE_PRIVATE_CANONICAL_RESULT_READY_RESPONSE_V1","outcome":"PENDING"})
+                    self.assertEqual(len(auth),1)
+                    self.assertEqual(pull(port,{**ready,"jobId":str(uuid4())})[0],503)
+                    self.assertEqual(pull(port,{**ready,"attemptId":str(uuid4())})[0],503)
+                    self.assertEqual(pull(port,{**ready,"leaseExpiresAt":"2020-01-01T00:00:00.000000Z"})[0],503)
+                    self.assertEqual(pull(port,ready,bearer=sender_token)[0],503)
+                    self.assertEqual(pull(port,ready,bearer=credentials["machine"])[0],503)
+                    self.assertEqual(pull(port,ready,cap=capability)[0],403)
                     from knowledge_engine.collaborative import Workspace
                     from knowledge_engine.durable_extraction import DurableHold
                     from knowledge_engine.occurrence_compatibility import encode,digest as raw_digest
@@ -1510,6 +1521,12 @@ class CanonicalMachineJwtTests(TestCase):
                         # Real pinned TLS, distinct signed pull and response
                         # audiences, exact one-shot material scope. Wrong
                         # audience/capability/lease/attempt must not consume.
+                        code,metadata,auth=pull(port,{**ready,"nonce":str(uuid4())})
+                        self.assertEqual(code,200)
+                        self.assertEqual(set(metadata),{"schema","jobId","attemptId","leaseExpiresAt","nonce","outcome"})
+                        self.assertEqual(metadata["outcome"],"READY")
+                        self.assertEqual(metadata["schema"],"KE_PRIVATE_CANONICAL_RESULT_READY_RESPONSE_V1")
+                        self.assertEqual(len(auth),1)
                         before_grants=len(grants);before_packets=len(packet_calls)
                         for bad in ({**requested,"jobId":str(uuid4())},
                                     {**requested,"attemptId":str(uuid4())},
@@ -1539,6 +1556,7 @@ class CanonicalMachineJwtTests(TestCase):
                              result_work_profile.audience))
                         self.assertEqual(pull(port,requested)[0],503)
                         self.assertEqual(pull(port,{**requested,"nonce":str(uuid4())})[0],503)
+                        self.assertEqual(pull(port,ready)[0],503)
                         self.assertEqual(len(grants),before_grants+1)
                         self.assertEqual(len(packet_calls),before_packets)
                         worker_path=checkpoints/worker_dispatch["binding"]["jobId"]
@@ -1834,14 +1852,14 @@ class CanonicalMachineJwtTests(TestCase):
                                     ready_tmp.rename(interop_dir/"ready.json")
                                     self.assertEqual(proc.wait(timeout=35),0,java_log.read_text()[-12000:])
                                     print(java_log.read_text()[-12000:],flush=True)
-                                    self.assertEqual(bff_forms,["dispatch","result"])
-                                    self.assertEqual(len(grants),before_grants+4)
+                                    self.assertEqual(bff_forms,["dispatch","result","result","result"])
+                                    self.assertEqual(len(grants),before_grants+8)
                                     if sql_bridge:
                                         verified=json.loads((interop_dir/"result-verified.json").read_bytes())
                                         assert set(verified)=={"nonce","materialSha256"} and _uuid(verified["nonce"])
                                         assert verified["materialSha256"]==sha256(actual_material).hexdigest()
                                     self.assertEqual(pull(port,challenge(actual_dispatch))[0],503)
-                                    self.assertEqual(len(grants),before_grants+4)
+                                    self.assertEqual(len(grants),before_grants+8)
                                     print("CROSS_LANGUAGE_RESULT_PASS",sha256(actual_material).hexdigest(),
                                           "bytes",len(actual_material),"proposals",len(json.loads(actual_material)["proposals"]),flush=True)
                                 finally:

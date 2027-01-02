@@ -295,3 +295,29 @@ signed RESULT response subject/audience and exact material against those
 observations. TLS and capture alone do not confer SQL51 RESULT authority.
 Actual distinct issuer audience enrollment, independently verified custody and
 the SQL51 closed issue/consume/observe and human review remain prerequisites.
+
+### Signed result readiness (source-only #240)
+
+Existing protected RESULT endpoint accepts the distinct bounded
+`KE_PRIVATE_CANONICAL_RESULT_READY_V1` request using the same separately
+signed RESULT-only audience/scope, exact job/attempt/lease and nonce. The
+response is a separately signed `KE_PRIVATE_CANONICAL_RESULT_READY_RESPONSE_V1`
+metadata object: exact job/attempt/lease/nonce and PENDING or READY, never
+material or packet credentials. PENDING exists only for an exact acknowledged
+current live job; READY only for its exact unconsumed completed slot. Expired,
+unknown, stale or wrong signed scopes are withheld. This does not clear,
+consume or transfer result material; the existing one-shot RESULT pull still
+consumes exclusively before response. No actual enrollment or runtime change.
+
+Paired existing signed loopback TLS fixture passed Python 1/1 + 12 subtests,
+Java 1/1 no skips. PENDING before worker release, READY after final, one exact
+6383-byte seven-proposal result (SHA-256
+`cf3310edcf5a118d3b6f60d1b2e8ae21bd59c337a3835e1f3b787749767b9bef`), eight
+expected signed grants and denied second take. Exact paired log SHA-256
+`fac9d59b33ddb34799cf5475e7a9dbac0b10ae34263df84234916f11f999e728`.
+Initial ambient Python dependency preflight withheld before receiver
+construction; zero test credit, log
+`7a12903ba264e393d42c4c40d2fdad1b4c3030b5cb69254b630d261c23c78b24`.
+Corrected run reused existing pinned PyJWT2.15.1, cryptography51.0.1,
+aiohttp3.14.1, cffi2.0.0, pycparser3.0. No actual database, model, human
+authority or SQL51 custody in this paired run.
