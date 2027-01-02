@@ -212,10 +212,13 @@ class _ProtectedDispatchSession(_CanonicalDispatchSession):
         return now
 
     def checkpoint_binding(self):
-        from knowledge_engine.native_extraction_configuration import CHECKPOINT_SCHEMA, require_native_config
+        from knowledge_engine.native_extraction_configuration import (CHECKPOINT_SCHEMA, LITERAL_SCHEMA,
+            LITERAL_CHECKPOINT_SCHEMA, require_dispatch_config)
         from knowledge_engine.evidence_wire import canonical_sha256
         data = super().checkpoint_binding()
-        config = require_native_config(self._config, expected_sha256=canonical_sha256(self._config))
+        config = require_dispatch_config(self._config, expected_sha256=canonical_sha256(self._config))
+        if config["schema"] == LITERAL_SCHEMA:
+            return {**data, "schema": LITERAL_CHECKPOINT_SCHEMA, "literalExtractionConfig": config}
         return {**data, "schema": CHECKPOINT_SCHEMA, "model": config["model"],
                 "nativeExtractionConfig": config}
 
@@ -260,7 +263,7 @@ class CanonicalDispatchAdmission:
         from threading import Lock
         from knowledge_engine.canonical_machine_auth import MachineJwtVerifier, MachineClientGrant
         from knowledge_engine.protected_https import ProtectedHttps
-        from knowledge_engine.native_extraction_configuration import require_native_config
+        from knowledge_engine.native_extraction_configuration import require_dispatch_config
         from knowledge_engine.evidence_wire import canonical_sha256
         _need(type(sender) is MachineJwtVerifier and type(grant) is MachineClientGrant
               and type(packet_transport) is ProtectedHttps)
@@ -277,7 +280,7 @@ class CanonicalDispatchAdmission:
                   and result_sender is not sender and result_grant is not grant)
         self._result_sender,self._result_grant = result_sender,result_grant
         self._pending_result = None
-        config = require_native_config(native_config, expected_sha256=canonical_sha256(native_config))
+        config = require_dispatch_config(native_config, expected_sha256=canonical_sha256(native_config))
         from urllib.parse import urlsplit
         _need(config["packetOrigin"] == "https://" + packet_transport._host
               and config["packetOrigin"] != "https://" + urlsplit(a.issuer).netloc
@@ -315,7 +318,7 @@ class CanonicalDispatchAdmission:
     def receive(self, raw, *, sender_bearer, capability, deadline):
         import time
         from knowledge_engine.durable_extraction import DurableExtraction
-        from knowledge_engine.native_extraction_configuration import require_native_config
+        from knowledge_engine.native_extraction_configuration import require_dispatch_config
         if not self._lock.acquire(blocking=False):
             raise EvidenceError("Canonical dispatch withheld")
         session = None
@@ -334,7 +337,7 @@ class CanonicalDispatchAdmission:
             _binding(binding)
             _need(binding["issuer"] == self._sender._profile.issuer
                   and datetime.now(timezone.utc) < _expiry(value["leaseExpiresAt"]))
-            require_native_config(self._config, expected_sha256=binding["extractionConfigSha256"])
+            require_dispatch_config(self._config, expected_sha256=binding["extractionConfigSha256"])
             path = self._reserve(binding["jobId"])
             bearer, machine = self._grant.acquire(deadline=deadline)
             session = _ProtectedDispatchSession(dispatch=raw,value=value,capability=capability,

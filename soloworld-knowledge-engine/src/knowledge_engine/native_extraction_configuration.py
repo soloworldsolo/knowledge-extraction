@@ -13,6 +13,11 @@ from knowledge_engine.evidence_wire import EvidenceError, canonical_sha256
 
 SCHEMA = "KE_PRIVATE_NATIVE_EXTRACTION_CONFIG_V1"
 CHECKPOINT_SCHEMA = "KE_PRIVATE_NATIVE_EXTRACTION_CHECKPOINT_V1"
+LITERAL_SCHEMA = "KE_PRIVATE_NATIVE_LITERAL_CONFIG_V1"
+LITERAL_CHECKPOINT_SCHEMA = "KE_PRIVATE_NATIVE_LITERAL_CHECKPOINT_V1"
+_LITERAL_FIXED = {"schema": LITERAL_SCHEMA, "pageLimit": 32, "pageUtf8Limit": 65536,
+                  "textUtf8Limit": 2097152, "mode": "DETERMINISTIC_LITERAL_ONLY"}
+_LITERAL_DYNAMIC = {"packetOrigin", "rulesSha256", "parserSha256", "runtimeClosureSha256"}
 _FIXED = {
     "schema": SCHEMA, "pageLimit": 32, "pageUtf8Limit": 65536,
     "textUtf8Limit": 2097152, "langextract": "1.7.2",
@@ -76,6 +81,35 @@ def require_native_config(config, *, expected_sha256):
     actual = derive_native_config({k: config[k] for k in _DYNAMIC})
     _need(_digest(expected_sha256) and canonical_sha256(actual) == expected_sha256)
     return actual
+
+
+def derive_literal_config(material):
+    _need(type(material) is dict and set(material) == _LITERAL_DYNAMIC)
+    _need(_origin(material["packetOrigin"], https_only=True)
+          and all(_digest(material[k]) for k in _LITERAL_DYNAMIC - {"packetOrigin"}))
+    return {**_LITERAL_FIXED, **material}
+
+
+def require_dispatch_config(config, *, expected_sha256):
+    if type(config) is dict and config.get("schema") == LITERAL_SCHEMA:
+        _need(set(config) == set(_LITERAL_FIXED) | _LITERAL_DYNAMIC
+              and all(type(config[k]) is type(v) and config[k] == v for k,v in _LITERAL_FIXED.items()))
+        actual = derive_literal_config({k:config[k] for k in _LITERAL_DYNAMIC})
+        _need(_digest(expected_sha256) and canonical_sha256(actual) == expected_sha256)
+        return actual
+    return require_native_config(config, expected_sha256=expected_sha256)
+
+
+def checkpoint_literal_config(binding):
+    if binding.get("schema") != LITERAL_CHECKPOINT_SCHEMA:
+        _need("literalExtractionConfig" not in binding)
+        return None
+    _need(set(binding) == {"schema","job_binding","attemptId","leaseExpiresAt","literalExtractionConfig"}
+          and type(binding.get("job_binding")) is dict)
+    config = require_dispatch_config(binding["literalExtractionConfig"],
+        expected_sha256=binding["job_binding"].get("extractionConfigSha256"))
+    _need(config["schema"] == LITERAL_SCHEMA)
+    return config
 
 
 def checkpoint_native_config(binding):

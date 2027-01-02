@@ -990,7 +990,10 @@ class CanonicalMachineJwtTests(TestCase):
                     thread.join(2);self.assertFalse(thread.is_alive())
 
 
-    def test_actual_protected_dispatch_rest_admits_once_before_ack_and_withholds_stale(self):
+    def test_actual_provider_free_literal_dispatch_result(self):
+        self.test_actual_protected_dispatch_rest_admits_once_before_ack_and_withholds_stale(literal_only=True)
+
+    def test_actual_protected_dispatch_rest_admits_once_before_ack_and_withholds_stale(self, literal_only=False):
         from contextlib import contextmanager
         from datetime import datetime, timedelta, timezone
         from cryptography import x509
@@ -1049,6 +1052,7 @@ class CanonicalMachineJwtTests(TestCase):
         interop_state={}
         sql_bridge=os.environ.get("KE_RESULT_SQL_BRIDGE_DIR")
         assert not sql_bridge or interop_command
+        assert not (literal_only and sql_bridge), "Existing native paired SQL fixture uses stock config"
         bff_forms=[]
         def native_packet(value,presented,op):
             # Only the one owned synthetic TLS PostgreSQL role from the exact
@@ -1230,6 +1234,14 @@ class CanonicalMachineJwtTests(TestCase):
                     "packetOrigin":origin,"modelManifestSha256":"a"*64,"modelRuntimeSha256":"b"*64,
                     "parserSha256":"c"*64,"runtimeClosureSha256":"d"*64,"timeoutSeconds":90,
                     "passAMaxOutputTokens":768,"passBMaxOutputTokens":1536})
+                if literal_only:
+                    from knowledge_engine.native_extraction_configuration import derive_literal_config
+                    source=Path(__file__).resolve().parent.parent/"src/knowledge_engine"
+                    hashes=lambda names:canonical_sha256([sha256((source/n).read_bytes()).hexdigest() for n in names])
+                    config=derive_literal_config({"packetOrigin":origin,
+                        "rulesSha256":hashes(["atomic_literal.py","structured_probe.py","occurrence_compatibility.py"]),
+                        "parserSha256":sha256((source/"private_canonical_evidence.py").read_bytes()).hexdigest(),
+                        "runtimeClosureSha256":hashes(["canonical_dispatch.py","canonical_worker.py","durable_extraction.py","native_extraction_configuration.py"])})
                 def dispatch(stale=False,interrupt=False,slow=False,legal=False):
                     before,_,_=CanonicalJobPacketTests().setup_wire()
                     if legal:
@@ -1281,6 +1293,99 @@ class CanonicalMachineJwtTests(TestCase):
                             "leaseExpiresAt":dispatch["leaseExpiresAt"],"nonce":str(uuid4())}
                 with serving(create_server(("127.0.0.1",0),None,None,
                     protected_dispatch=receiver,dispatch_tls=ctx)) as port:
+                    if literal_only:
+                        from knowledge_engine.canonical_worker import CanonicalNativeWorker
+                        from knowledge_engine.durable_extraction import DurableExtraction
+                        from knowledge_engine import pipeline
+                        from knowledge_engine.occurrence_compatibility import encode
+                        with patch.object(DurableExtraction,"extract",side_effect=AssertionError("provider forbidden")) as provider, \
+                             patch.object(pipeline,"run_pass_a",side_effect=AssertionError("model forbidden")) as pass_a, \
+                             patch.object(pipeline,"run_pass_b",side_effect=AssertionError("model forbidden")) as pass_b:
+                            actual=dispatch(legal=True); requested=challenge(actual)
+                            self.assertEqual(post(port,actual)[0],202)
+                            ready={**requested,"schema":"KE_PRIVATE_CANONICAL_RESULT_READY_V1","nonce":str(uuid4())}
+                            self.assertEqual(pull(port,ready)[1]["outcome"],"PENDING")
+                            result,material=CanonicalNativeWorker(receiver,lambda:dict(config))._run_once_pending()
+                            self.assertEqual(result,"incomplete")
+                            value=json.loads(material)
+                            self.assertEqual(value["binding"],actual["binding"])
+                            expected={"A. Cedar","Rowan Field","FIR Number: 143/2024","Crime No. 9/2023","TNMD000000012024","அ. மலர்","முதல் தகவல் அறிக்கை எண்: ௧௨/௨௦௨௪"}
+                            self.assertEqual({p["literal"] for p in value["proposals"]},expected)
+                            packet=scopes[actual["binding"]["jobId"]][1]
+                            for p in value["proposals"]:
+                                pg=packet["pages"][p["physicalPage"]-1]; text=pg["text"]
+                                self.assertEqual(p["revisionId"],pg["revisionId"])
+                                self.assertEqual(p["pageTextSha256"],pg["textSha256"])
+                                self.assertEqual(text[p["start"]:p["end"]],p["literal"])
+                                self.assertEqual(text.encode()[p["utf8Start"]:p["utf8End"]].decode(),p["literal"])
+                            directory=checkpoints/actual["binding"]["jobId"]
+                            self.assertFalse((directory/"stock").exists())
+                            self.assertEqual(pull(port,{**ready,"nonce":str(uuid4())})[1]["outcome"],"READY")
+                            self.assertEqual(pull(port,{**requested,"attemptId":str(uuid4())})[0],503)
+                            code,response,auth=pull(port,requested)
+                            self.assertEqual(code,200);self.assertEqual(encode(response["material"]),material)
+                            self.assertEqual(len(auth),1)
+                            self.assertEqual(pull(port,requested)[0],503)
+                            with self.assertRaises(EvidenceError):CanonicalNativeWorker(receiver,lambda:dict(config)).run_once()
+                            # Actual signed scope with changed runtime proof must never stage a result.
+                            bad=dispatch(legal=True);self.assertEqual(post(port,bad)[0],202)
+                            self.assertEqual(CanonicalNativeWorker(receiver,lambda:{**config,"rulesSha256":"0"*64}).run_once(),"withheld")
+                            self.assertEqual(pull(port,challenge(bad))[0],503)
+                            mismatched=dispatch(legal=True)
+                            mismatched["binding"]["extractionConfigSha256"]="0"*64
+                            self.assertEqual(post(port,mismatched)[0],503)
+                            self.assertFalse((checkpoints/mismatched["binding"]["jobId"]).exists())
+                            tampered=dispatch(legal=True);self.assertEqual(post(port,tampered)[0],202)
+                            admission_file=checkpoints/tampered["binding"]["jobId"]/"checkpoint"/("stage-"+sha256(b"DISPATCH_ADMITTED").hexdigest())
+                            original=admission_file.read_bytes(); altered=json.loads(original)
+                            altered["payload"]["pageCount"]+=1
+                            altered["sha256"]=sha256(encode(altered["payload"])).hexdigest()
+                            admission_file.write_bytes(encode(altered))
+                            self.assertEqual(CanonicalNativeWorker(receiver,lambda:dict(config)).run_once(),"withheld")
+                            self.assertEqual(pull(port,challenge(tampered))[0],503)
+                            for extra_name in ("INPUT_BOUND","UNRECOGNIZED_STAGE"):
+                                extra=dispatch(legal=True);self.assertEqual(post(port,extra)[0],202)
+                                extra_dir=checkpoints/extra["binding"]["jobId"]/"checkpoint"
+                                predecessor=json.loads((extra_dir/("stage-"+sha256(b"BINDING").hexdigest())).read_bytes())
+                                payload={"unexpected":True}
+                                extra_file=extra_dir/("stage-"+sha256(extra_name.encode()).hexdigest())
+                                extra_file.write_bytes(encode({"binding":predecessor["binding"],"name":extra_name,
+                                    "sha256":sha256(encode(payload)).hexdigest(),"predecessor":predecessor["sha256"],
+                                    "payload":payload}));extra_file.chmod(0o600)
+                                self.assertEqual(CanonicalNativeWorker(receiver,lambda:dict(config)).run_once(),"withheld")
+                                self.assertEqual(pull(port,challenge(extra))[0],503)
+                            if interop_command:
+                                import subprocess
+                                seeded=dispatch(legal=True);seeded_job=seeded["binding"]["jobId"]
+                                _,seeded_packet=scopes.pop(seeded_job);statuses.pop(seeded_job)
+                                interop_dir=base/"literal-interop";interop_dir.mkdir(mode=0o700)
+                                ca_file=interop_dir/"ca.pem";ca_file.write_bytes(ca_pem);ca_file.chmod(0o600)
+                                manifest=interop_dir/"interop.json"
+                                manifest.write_bytes(encode({"issuer":issuer,"origin":f"https://127.0.0.1:{port}",
+                                    "caPem":str(ca_file),"caSha256":sha,"binding":seeded["binding"]}));manifest.chmod(0o600)
+                                interop_state.update(base=interop_dir,binding=seeded["binding"],packet=seeded_packet)
+                                env={**os.environ,"SWI_KE_CROSS_LANGUAGE_FIXTURE":str(manifest)}
+                                with (interop_dir/"java.log").open("wb") as output:
+                                    proc=subprocess.Popen(interop_command,env=env,stdout=output,stderr=subprocess.STDOUT)
+                                    try:
+                                        end=time.monotonic()+40
+                                        while not (interop_dir/"acked").exists() and proc.poll() is None and time.monotonic()<end:time.sleep(.03)
+                                        self.assertTrue((interop_dir/"acked").exists(),(interop_dir/"java.log").read_text()[-12000:])
+                                        reserve=json.loads((interop_dir/"reserve.json").read_bytes())
+                                        result,paired=CanonicalNativeWorker(receiver,lambda:dict(config))._run_once_pending()
+                                        self.assertEqual(result,"incomplete")
+                                        self.assertEqual({p["literal"] for p in json.loads(paired)["proposals"]},expected)
+                                        tmp=interop_dir/"ready.tmp";tmp.write_bytes(paired);tmp.chmod(0o600);tmp.rename(interop_dir/"ready.json")
+                                        self.assertEqual(proc.wait(timeout=35),0,(interop_dir/"java.log").read_text()[-12000:])
+                                        print((interop_dir/"java.log").read_text()[-12000:],flush=True)
+                                        self.assertEqual(bff_forms,["dispatch","result","result","result"])
+                                        self.assertEqual(pull(port,challenge(reserve["dispatch"]))[0],503)
+                                        print("PROVIDER_FREE_CROSS_LANGUAGE_PASS",sha256(paired).hexdigest(),len(paired),flush=True)
+                                    finally:
+                                        if proc.poll() is None:proc.terminate();proc.wait(timeout=5)
+                            provider.assert_not_called();pass_a.assert_not_called();pass_b.assert_not_called()
+                            print("PROVIDER_FREE_LITERAL_PASS",sha256(material).hexdigest(),len(material),"7 proposals; 0 provider calls",flush=True)
+                        return
                     # One incomplete TCP/TLS handshake and one dripped
                     # request header must both expire on their accepted
                     # deadline, not an indefinitely renewed inactivity clock.

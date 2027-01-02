@@ -321,3 +321,55 @@ construction; zero test credit, log
 Corrected run reused existing pinned PyJWT2.15.1, cryptography51.0.1,
 aiohttp3.14.1, cffi2.0.0, pycparser3.0. No actual database, model, human
 authority or SQL51 custody in this paired run.
+
+### Explicit provider-free canonical literal mode (#240)
+
+The separately typed `KE_PRIVATE_NATIVE_LITERAL_CONFIG_V1` /
+`DETERMINISTIC_LITERAL_ONLY` configuration binds the packet origin, the existing
+page/byte bounds, deterministic rule/parser identity and runtime closure digest.
+It does not claim a stock model, provider response, selected provider row,
+relationship, or model-quality result. Its distinct checkpoint requires the
+existing authoritative packet and current signed dispatch/session proof, then
+seals and independently reconstructs the four-stage literal chain before using
+the existing pending-result material contract. The stock configuration and
+provider path remain separate. The actual launcher's enrollment remains held;
+the new mode is not an automatically enabled feature or a production role grant.
+
+Source qualification: commit 637cf321f9b73f4acc91b2d5dacb56cefaa1b160
+(tree f4009d1d5159c8024678dfbac8c97ff790d8f2b7), based on
+adfe2dfb426fcf93d728488ceeabd34d83db7d1f. The synthetic signed loopback TLS
+fixture exercised PENDING, READY without consumption, then one consuming result
+in Python and the unchanged Java decoder independently; each passed one test.
+Seven fictional literal proposals carried exact source revision, physical page,
+Unicode character and UTF-8 byte offsets. Provider/stock calls were zero.
+Wrong configuration digest, wrong attempt/current runtime proof, a coherently
+rehashed admission stage with the wrong page count and duplicate consumption
+were denied. The V2 paired result was 6383 bytes,
+SHA-256 719958b9439e2b5839ccf31242aab9944c01bc99695d25d91587b1a957061e74;
+V2 direct result SHA-256
+2205b4d856bf80f0d4e99762edc2b617df90bb61b6dfb713d3fc216b08dadee8.
+V1 and V2 log SHA-256:
+46afaf4f6124f255beba0afa4f429c64e8fcda2559bd6331a404eb38f898f71c and
+639442eb926b8c241b0f76fe0bff1a21622657e77b8653204289670ed20d9688.
+
+The additional stock-focused suite in the existing Python 3.14 environment
+reported 13 passed, 12 skipped, 42 passing subtests, and three failures due to
+missing LangExtract 1.7.2 (two child-exit failures followed that missing import).
+Its log SHA-256 is
+d4932c91f37f69470e6ed9f4711c5fc44f26cc0eba79e8d8b7c8b7929f5975a0.
+The only located LangExtract installation was a separate Python 3.13 benchmark
+environment without pytest. No packages were installed or mixed; the three stock
+tests remain held, not credited. The synthetic TLS qualification is not a live
+database/Keycloak/model/human-review or graph publication qualification.
+
+Independent-review correction: exact ordered four-stage roster now also rejects
+all extra stage-prefixed records, including canonically encoded stock INPUT_BOUND
+and an unrecognized stage with a valid binding, predecessor and payload digest.
+V3 reran the same signed TLS Python and Java pair (one pass each, no skip);
+seven proposals and zero provider calls, 6383 bytes. Paired SHA-256
+7ba1f117708fa37d42ebe4029d5c0058d52dd10c1d33c4b7fd8f43eb7c9280ec,
+direct SHA-256
+40f5f3625c2754e389421faf15d1e29c8db99e5459b8edcd2f1cd1e7b9e6027a.
+Exact V3 executed source commit 84bf326169049ad972fced2840ccd647204cac6c, tree 55e119182e576f67964ebbbaa097e584b875abb3,
+log SHA-256 8dfd0b6facb43b5dcd7d9e635afa62ecf99fa8954bdd1789bd789478173ddf56.
+V1/V2 and the stock-environment hold remain separately preserved.
