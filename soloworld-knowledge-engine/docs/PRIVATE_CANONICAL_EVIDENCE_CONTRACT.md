@@ -373,3 +373,48 @@ direct SHA-256
 Exact V3 executed source commit 84bf326169049ad972fced2840ccd647204cac6c, tree 55e119182e576f67964ebbbaa097e584b875abb3,
 log SHA-256 8dfd0b6facb43b5dcd7d9e635afa62ecf99fa8954bdd1789bd789478173ddf56.
 V1/V2 and the stock-environment hold remain separately preserved.
+
+### Existing CLI literal launcher
+
+The existing  command may explicitly select
+the already reserved  mode with a private
+ and independently pinned .
+The existing explicit  is required. The manifest
+ contains exactly: schema, configSha256,
+packetOrigin, issuer, sender, worker, issuerCa, packetCa, tlsCert, tlsKey,
+workerSecretFile, checkpointRoot. Sender/worker each contain subject, client,
+audience and distinct resultAudience. TLS file entries contain path and SHA-256;
+the worker secret remains in its separate owner-private file. No legacy
+workspace, model, evidence API credential, polling or human introspection
+is initialized in this mode; mixed legacy feature switches are refused.
+The previous active and read-only launcher paths are unchanged.
+
+The independently reviewed BFF extraction configuration digest must equal
+the digest calculated by  on the
+selected installed package and interpreter. It covers the deterministic
+rules, parser, package Python source bytes, executable bytes/version and
+installed signed HTTPS dependency RECORD byte hashes and module origins.
+The proof is observed again during each literal worker phase. This is a
+bounded local package/interpreter/transport observation, not full OS
+attestation or independent proof of actual role/machine enrollment.
+The existing one-time ACK authorization wakes exactly one worker; stopping
+prevents another take and joins in-flight work before closing admission.
+A restart preserves the existing durable job directory and never replays it.
+No provider or stock model path is used.
+
+Exact executed source 681e89b5061d34b47b6b8e5db81c0dde4f291133 (tree 2e0fbd7308017680589048677fd0a131f2f33a8c), base
+00e592f0cf63af4f8b88099141f3696f5a192cdd. Actual synthetic child process
+called the existing CLI main and used real TLS/signed fixture JWT and actual
+packet transport; seven fictional exact evidence-linked proposals, zero
+provider calls (forbidden sentinel), PENDING then READY, one consuming pull,
+six bad-manifest/config/CA/identity/root/mixed-mode startup denials before
+listener, graceful stop and fresh-process durable replay refusal without
+additional packet requests. V3: 25 tests and 268 subtests passed; result
+SHA-256 bfd02a9f50bfb22c621317fcc7918ef89691e846e3914cf3ef30354c74dad68a,
+6383 bytes, log SHA-256 e4deb4c718b455f72015f01d330dac33981637c0f4e74ad4524aeddf7ef9632a.
+V1 had two failed tests (fixture command syntax and legacy early timeout
+environment-read ordering); no process qualification credit. V2 corrected
+both and passed; V3 additionally tested process restart and stop behavior.
+The earlier paired Java/SQL integration proofs remain separate and were not
+rerun here. No actual catalog/Keycloak credentials, role, migration, deploy,
+model, human review or graph publication was performed.
