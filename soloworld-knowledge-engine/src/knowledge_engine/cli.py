@@ -94,7 +94,7 @@ def main(argv: list[str] | None = None) -> int:
                           help="Owner-private pinned specialist receipt bundle; validated before evidence read")
     discover.add_argument("--receipts-sha256", help="Exact SHA-256 of the receipt bundle bytes")
     discover.add_argument("--legal-caption-relationships", action="store_true",
-                          help="Include separate provisional printed CORAM/counsel observations without inference")
+                          help="Include separate provisional printed CORAM/counsel/witness observations without inference")
 
     args = parser.parse_args(argv)
     try:

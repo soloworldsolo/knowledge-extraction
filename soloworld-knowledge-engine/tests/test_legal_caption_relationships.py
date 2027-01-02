@@ -324,3 +324,48 @@ def test_second_structural_caption_cue_withholds_singular_coram(second):
     text = CAPTION + "\nCrl A(MD) Nos. 11 of 2024\n\n" + second
     m, p = inputs((text, "extracted_unverified"))
     assert observed(discover(m, p, legal_caption_relationships=True)) == []
+
+
+def test_printed_witness_designation_is_literal_provisional_edge():
+    text = ("தமிழ்\nThe record states P.W-5\n\n    A. Willow, the Assistant Commissioner of Police.\n"
+            "P.W-1 Sub Inspector -\n    B. Rowan, another officer.")
+    m,p=inputs((text,"extracted_unverified"))
+    baseline=discover(m,p)
+    result=discover(m,p,legal_caption_relationships=True)
+    assert {k:v for k,v in result.items() if k!="legal_caption_relationships"}==baseline
+    rows=observed(result)
+    assert {(r["relation"],r["subject"]["literal"],r["object"]["literal"]) for r in rows}=={
+        ("DESIGNATED_AS","A. Willow","P.W-5"),("DESIGNATED_AS","B. Rowan","P.W-1")}
+    for row in rows:
+        assert row["subject"]["type"]=="PERSON" and row["object"]["type"]=="WITNESS_DESIGNATION"
+        assert row["source_attribution"]=="judgment_printed_witness_designation"
+        assert row["scope_missing"] is True
+        assert row["scope"] is None and row["context_binding"] is None and row["identity_scope"] is None
+        assert not row["approved"] and not row["eligible_for_consolidation"] and row["status"]=="provisional"
+        assert row["id"] not in result["priority_review_ids"]
+        for key in ("subject","object","cue","evidence"):
+            span=row[key]; a,b=span["char_start"],span["char_end"]
+            assert text[a:b]==span["literal"] and sha(span["literal"])==span["sha256"]
+            assert text.encode()[span["utf8_start"]:span["utf8_end"]]==span["literal"].encode()
+        assert row["cue"]=={k:v for k,v in row["object"].items() if k!="type"}
+    assert observed(discover(m,p,legal_caption_relationships=True))==rows
+
+
+@pytest.mark.parametrize("text",[
+    "P.W-1 testified without a printed name.",
+    "P.W-1 Police Inspector stated that.",
+    "P.W-1 Mr. Unknown stated that.",
+    "P.W-1 Mr. A. Willow's account.",
+    "P.W-1 Mr. A. Willow stated that.\nPW 1 Mr. B. Rowan stated that.",
+    "P.W-1 Mr. A. Willow stated that.\nP.W-1 Mr. A. Willow stated that.",
+])
+def test_printed_witness_designation_never_resolves_ambiguous_people_or_quote(text):
+    m,p=inputs((text,"extracted_unverified"))
+    assert observed(discover(m,p,legal_caption_relationships=True))==[]
+
+
+def test_printed_witness_designation_rejects_ineligible_or_split_page():
+    m,p=inputs(("P.W-1", "extracted_unverified"),
+               ("Mr. A. Willow stated that.","extracted_unverified"),
+               ("P.W-2 Mr. B. Rowan stated that.","partial"))
+    assert observed(discover(m,p,legal_caption_relationships=True))==[]
