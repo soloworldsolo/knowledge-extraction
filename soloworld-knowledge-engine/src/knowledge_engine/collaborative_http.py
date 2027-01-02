@@ -68,7 +68,7 @@ def _receipt_version(query):
 
 def create_server(address, workspace, verify_token, *, poll_interval=None, review_catalogue=False,
                   approved_receipts=False, lifecycle_key=None, read_only=False,
-                  protected_dispatch=None, dispatch_tls=None):
+                  protected_dispatch=None, dispatch_tls=None, canonical_worker=None):
     """Bind loopback; poll_interval=None leaves scheduling to explicit poll_once."""
     if isinstance(workspace, Workspace) and workspace._native_fixture is not None:
         raise ValueError("Native fixture cannot be exposed by HTTP")
@@ -82,7 +82,11 @@ def create_server(address, workspace, verify_token, *, poll_interval=None, revie
                 or workspace is not None or verify_token is not None or poll_interval is not None
                 or read_only or review_catalogue or approved_receipts or lifecycle_key is not None):
             raise ValueError("Protected KE dispatch mode requires exact isolated TLS admission")
-    elif dispatch_tls is not None:
+        if canonical_worker is not None:
+            from knowledge_engine.canonical_worker import CanonicalNativeWorker
+            if type(canonical_worker) is not CanonicalNativeWorker or canonical_worker._admission is not protected_dispatch:
+                raise ValueError("Protected worker admission mismatch")
+    elif dispatch_tls is not None or canonical_worker is not None:
         raise ValueError("Protected KE dispatch TLS is not independently enabled")
     if address[0] != "127.0.0.1":
         raise ValueError("Bind collaborative API only to 127.0.0.1")
@@ -447,6 +451,7 @@ def create_server(address, workspace, verify_token, *, poll_interval=None, revie
             self._slots = threading.BoundedSemaphore(8)
             self._stop_poll = threading.Event()
             self._poll = None
+            self._worker = None
             super().__init__(address, Handler)
             if protected_dispatch is not None:
                 try:
@@ -498,7 +503,19 @@ def create_server(address, workspace, verify_token, *, poll_interval=None, revie
                     pass
                 self._stop_poll.wait(poll_interval)
 
+        def _canonical_loop(self):
+            from knowledge_engine.evidence_client import EvidenceError
+            while protected_dispatch.wait_ready(self._stop_poll):
+                try:
+                    canonical_worker.run_once()
+                except EvidenceError:
+                    # A stale or withheld take is terminal, never replayed.
+                    pass
+
         def serve_forever(self, poll_interval=0.5):
+            if canonical_worker is not None:
+                self._worker = threading.Thread(target=self._canonical_loop)
+                self._worker.start()
             if discovery_interval is not None:
                 self._poll = threading.Thread(target=self._poll_loop, daemon=True)
                 self._poll.start()
@@ -511,6 +528,9 @@ def create_server(address, workspace, verify_token, *, poll_interval=None, revie
             if self._poll is not None:
                 self._poll.join()
             if protected_dispatch is not None:
+                protected_dispatch.stop_worker()
+                if self._worker is not None:
+                    self._worker.join()
                 protected_dispatch.close()
             return super().server_close()
 
@@ -587,6 +607,9 @@ def _active_options(env):
 def main():
     """Explicit startup configuration; no public listener or implicit endpoints."""
     env = os.environ
+    if "KE_CANONICAL_MACHINE_DISPATCH" in env and env.get("KE_CANONICAL_MACHINE_DISPATCH") == "1":
+        from knowledge_engine.literal_launcher import run_literal_launcher
+        return run_literal_launcher(env, create_server)
     try:
         # Active service credentials must never leave this process over the
         # standalone client's intentionally supported disposable loopback HTTP.

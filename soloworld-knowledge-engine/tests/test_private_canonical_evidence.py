@@ -993,7 +993,10 @@ class CanonicalMachineJwtTests(TestCase):
     def test_actual_provider_free_literal_dispatch_result(self):
         self.test_actual_protected_dispatch_rest_admits_once_before_ack_and_withholds_stale(literal_only=True)
 
-    def test_actual_protected_dispatch_rest_admits_once_before_ack_and_withholds_stale(self, literal_only=False):
+    def test_actual_literal_launcher(self):
+        self.test_actual_protected_dispatch_rest_admits_once_before_ack_and_withholds_stale(literal_only=True,launcher_only=True)
+
+    def test_actual_protected_dispatch_rest_admits_once_before_ack_and_withholds_stale(self, literal_only=False,launcher_only=False):
         from contextlib import contextmanager
         from datetime import datetime, timedelta, timezone
         from cryptography import x509
@@ -1242,6 +1245,9 @@ class CanonicalMachineJwtTests(TestCase):
                         "rulesSha256":hashes(["atomic_literal.py","structured_probe.py","occurrence_compatibility.py"]),
                         "parserSha256":sha256((source/"private_canonical_evidence.py").read_bytes()).hexdigest(),
                         "runtimeClosureSha256":hashes(["canonical_dispatch.py","canonical_worker.py","durable_extraction.py","native_extraction_configuration.py"])})
+                if launcher_only:
+                    from knowledge_engine.literal_launcher import observe_literal_config
+                    config=observe_literal_config(origin)
                 def dispatch(stale=False,interrupt=False,slow=False,legal=False):
                     before,_,_=CanonicalJobPacketTests().setup_wire()
                     if legal:
@@ -1291,6 +1297,113 @@ class CanonicalMachineJwtTests(TestCase):
                     return {"schema":"KE_PRIVATE_CANONICAL_RESULT_PULL_V1",
                             "jobId":dispatch["binding"]["jobId"],"attemptId":dispatch["attemptId"],
                             "leaseExpiresAt":dispatch["leaseExpiresAt"],"nonce":str(uuid4())}
+                if launcher_only:
+                    import signal, subprocess, sys
+                    from knowledge_engine.occurrence_compatibility import encode
+                    ca_file=base/"ca.pem";ca_file.write_bytes(ca_pem);ca_file.chmod(0o600)
+                    cert.chmod(0o600)
+                    secret_file=base/"worker-secret";secret_file.write_text(secret);secret_file.chmod(0o600)
+                    launcher_manifest=base/"literal-launch.json"
+                    pinned=lambda path: {"path":str(path),"sha256":sha256(path.read_bytes()).hexdigest()}
+                    profile=lambda a,b: {"subject":a.subject,"client":a.client,"audience":a.audience,"resultAudience":b.audience}
+                    manifest={"schema":"KE_PRIVATE_LITERAL_LAUNCH_V1","configSha256":canonical_sha256(config),
+                        "packetOrigin":origin,"issuer":issuer,"sender":profile(send_profile,result_send_profile),
+                        "worker":profile(work_profile,result_work_profile),"issuerCa":pinned(ca_file),
+                        "packetCa":pinned(ca_file),"tlsCert":pinned(cert),"tlsKey":pinned(key),
+                        "workerSecretFile":str(secret_file),"checkpointRoot":str(checkpoints)}
+                    with socket.socket() as reserved:
+                        reserved.bind(("127.0.0.1",0));port=reserved.getsockname()[1]
+                    env={k:v for k,v in os.environ.items() if k in ("PATH","HOME","PYTHONPATH","PYTHONDONTWRITEBYTECODE")}
+                    env.update(KE_CANONICAL_MACHINE_DISPATCH="1",KE_COLLABORATIVE_PORT=str(port),
+                               KE_LITERAL_LAUNCH_FILE=str(launcher_manifest))
+                    marker=base/"forbidden-provider"
+                    command=[sys.executable,"-B","-c",
+                        "from pathlib import Path\nfrom knowledge_engine import pipeline\n"
+                        "from knowledge_engine.durable_extraction import DurableExtraction\n"
+                        "from knowledge_engine.collaborative_http import main\n"
+                        f"def forbidden(*a,**k):\n Path({str(marker)!r}).touch()\n raise AssertionError()\n"
+                        "pipeline.run_pass_a=pipeline.run_pass_b=DurableExtraction.extract=forbidden\n"
+                        "raise SystemExit(main())"]
+                    def save_manifest(value):
+                        launcher_manifest.write_bytes(encode(value));launcher_manifest.chmod(0o600)
+                        return {**env,"KE_LITERAL_LAUNCH_SHA256":sha256(launcher_manifest.read_bytes()).hexdigest()}
+                    for invalid,overrides in ((manifest,{"KE_LITERAL_LAUNCH_SHA256":"0"*64}),
+                            ({**manifest,"configSha256":"0"*64},{}),
+                            ({**manifest,"packetCa":{**manifest["packetCa"],"sha256":"0"*64}},{}),
+                            ({**manifest,"worker":manifest["sender"]},{}),
+                            ({**manifest,"checkpointRoot":str(base/"absent")},{}),
+                            (manifest,{"KE_GUARDED_EVIDENCE_ADMISSION":"1"})):
+                        rejected=subprocess.run(command,env={**save_manifest(invalid),**overrides},capture_output=True,timeout=10)
+                        self.assertNotEqual(rejected.returncode,0)
+                        self.assertIn(b"Incomplete or invalid private Knowledge Extraction configuration",rejected.stderr)
+                        with socket.socket() as probe:
+                            probe.settimeout(.1);self.assertNotEqual(probe.connect_ex(("127.0.0.1",port)),0)
+                    actual=dispatch(legal=True);requested=challenge(actual)
+                    with (base/"launcher.log").open("wb") as output:
+                        process=subprocess.Popen(command,env=save_manifest(manifest),stdout=output,stderr=subprocess.STDOUT)
+                        try:
+                            deadline=time.monotonic()+10
+                            while process.poll() is None and time.monotonic()<deadline:
+                                try:
+                                    conn=HTTPSConnection("127.0.0.1",port,context=client_tls_context(pinned_ca=ca_pem.decode()),timeout=.5)
+                                    try:
+                                        conn.request("GET","/health")
+                                        status=conn.getresponse()
+                                        self.assertEqual(status.status,200);status.read()
+                                        break
+                                    finally:conn.close()
+                                except OSError:time.sleep(.03)
+                            else:self.fail((base/"launcher.log").read_text())
+                            self.assertEqual(post(port,actual)[0],202)
+                            deadline=time.monotonic()+12
+                            outcomes=[]
+                            while time.monotonic()<deadline:
+                                ready={**requested,"schema":"KE_PRIVATE_CANONICAL_RESULT_READY_V1","nonce":str(uuid4())}
+                                code,value,_=pull(port,ready)
+                                self.assertEqual(code,200);outcomes.append(value["outcome"])
+                                if value["outcome"]=="READY":break
+                                time.sleep(.05)
+                            self.assertEqual(outcomes[-1],"READY")
+                            self.assertIn("PENDING",outcomes)
+                            code,response,_=pull(port,requested);self.assertEqual(code,200)
+                            material=encode(response["material"])
+                            self.assertEqual(len(response["material"]["proposals"]),7)
+                            self.assertEqual(response["material"]["binding"],actual["binding"])
+                            self.assertFalse(marker.exists())
+                            self.assertFalse((checkpoints/actual["binding"]["jobId"]/"stock").exists())
+                            self.assertEqual(pull(port,requested)[0],503)
+                            self.assertEqual(post(port,actual)[0],503)
+                            print("LITERAL_LAUNCHER_PASS",sha256(material).hexdigest(),len(material),"7 proposals; 0 provider calls")
+                        finally:
+                            if process.poll() is None:
+                                process.send_signal(signal.SIGINT)
+                            process.wait(timeout=15)
+                            self.assertEqual(process.returncode,0,(base/"launcher.log").read_text())
+                    # New process observes the same reviewed configuration,
+                    # but the durable job directory forbids automatic replay.
+                    observed_calls=list(packet_calls)
+                    with (base/"launcher-restart.log").open("wb") as output:
+                        process=subprocess.Popen(command,env=save_manifest(manifest),stdout=output,stderr=subprocess.STDOUT)
+                        try:
+                            deadline=time.monotonic()+10
+                            while process.poll() is None and time.monotonic()<deadline:
+                                try:
+                                    conn=HTTPSConnection("127.0.0.1",port,context=client_tls_context(pinned_ca=ca_pem.decode()),timeout=.5)
+                                    try:
+                                        conn.request("GET","/health");status=conn.getresponse()
+                                        self.assertEqual(status.status,200);status.read();break
+                                    finally:conn.close()
+                                except OSError:time.sleep(.03)
+                            else:self.fail((base/"launcher-restart.log").read_text())
+                            self.assertEqual(post(port,actual)[0],503)
+                            self.assertEqual(pull(port,requested)[0],503)
+                            self.assertEqual(packet_calls,observed_calls)
+                        finally:
+                            if process.poll() is None:process.send_signal(signal.SIGINT)
+                            process.wait(timeout=15)
+                            self.assertEqual(process.returncode,0,(base/"launcher-restart.log").read_text())
+                    self.assertFalse(marker.exists())
+                    return
                 with serving(create_server(("127.0.0.1",0),None,None,
                     protected_dispatch=receiver,dispatch_tls=ctx)) as port:
                     if literal_only:
