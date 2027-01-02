@@ -160,3 +160,19 @@ sample rather than an end-to-end latency benchmark. Aggregate receipt
 SHA-256 9fba4e1bb75808bd4bfc43414326e8c4b943ef137ebac99bfd289ba50d6d1537;
 replay comparison script SHA-256 42d4d65f6204c5d178f8ccff4d60885a698c1f63cb451037b62b69412169cee8.
 The private frozen material and local receipts remain outside Git.
+
+Superseding correction and comparison: source
+43f08fd31ce39f418136270f27d6571da98ffe44 on merged main
+13c11b85c6342cfa273a18821a4b51576708836f. Horizontal whitespace runs
+are nonoverlapping and possessive; the ambiguity scan uses only surrounding
+text, excluding the matched Crime No. Narrator identity remains unspecified.
+The first narrow correction exposed two self-rejection regressions, which
+are corrected; final 113 focused tests pass, including long malformed
+whitespace and explicit counsel context. Exact frozen counts above are
+unchanged (scope remains missing; no strict gain). New warmed alternating
+21-call medians 79.068 → 78.812 ms; ranges 77.205–101.344 and
+77.163–82.391 ms. No meaningful latency improvement is claimed. Corrected
+aggregate receipt SHA-256
+b3a7c1439c39bdaee5796e68f38f8e48cd9b0b6d216a3346dc9b1611ee66701b;
+comparison replay script SHA-256
+c5958924660cced761386bc0227eff9ed688c682e18a6ff11703c922a7b71b6e.
