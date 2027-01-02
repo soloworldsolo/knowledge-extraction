@@ -108,28 +108,53 @@ def _coram_boundary(text, end):
     return True
 
 
+# Recognize the printed court portal footer only as a complete structural
+# separator, never as counsel text. An underscore line or arbitrary URL
+# by itself is not a supported boundary.
+_COUNSEL_PAGE_FOOTER = re.compile(
+    r"[ \t]{0,256}_{3,64}[ \t]*\r?\n"
+    r"[ \t]{0,256}Page [0-9]{1,5} of [0-9]{1,5}[ \t]*\r?\n"
+    r"https://www\.mhc\.tn\.gov\.in/judis[ \t]+"
+    r"\([ \t]*Uploaded on:[ \t]*[0-9/]{8,10}[ \t]+"
+    r"[0-9:]{5,8}[ \t]+(?:AM|PM)[ \t]*\)[ \t]*\r?(?:\n|$)", re.I
+)
+
+
 def _counsel_bounds(text, cue):
-    """Extent and completeness of a printed role cue, even without a name."""
+    """Extent, completeness and next unseparated role cue."""
     cursor = text.find("\n", cue.end())
     if cursor < 0:
         cursor = len(text)
     end = cue.end() + len(text[cue.end():cursor].rstrip(" \t\r"))
     count = 0
-    # Keep all consecutive recognized context lines for adjacency, even
-    # when the listing is incomplete. Only one or two can be admitted;
-    # an overlong block is withheld rather than chopped before grouping.
+    # Only consecutive supported context lines may become evidence. Scan
+    # beyond them to prove a safe boundary. Unknown material invalidates
+    # this listing and does not separate adjacent roles into new blocks.
+    unsupported = False
+    blank = False
+    next_role = None
     while cursor < len(text):
         start = cursor + 1
         stop = text.find("\n", start)
         if stop < 0:
             stop = len(text)
         line = text[start:stop].removesuffix("\r")
-        if _COUNSEL_CONTEXT.fullmatch(line) is None:
+        stripped = line.strip()
+        if _COUNSEL_CUE.match(text, start):
+            next_role = start
             break
-        count += 1
-        end = start + len(line.rstrip(" \t"))
+        if (_CASE_HEADING.fullmatch(stripped) or _JUDGMENT_HEADING.fullmatch(stripped)
+                or _COUNSEL_PAGE_FOOTER.match(text, start)):
+            break
+        if not stripped:
+            blank = True
+        elif not blank and not unsupported and _COUNSEL_CONTEXT.fullmatch(line):
+            count += 1
+            end = start + len(line.rstrip(" \t"))
+        else:
+            unsupported = True
         cursor = stop
-    return end, 1 <= count <= 2
+    return end, 1 <= count <= 2 and not unsupported, next_role
 
 
 def _span(text, start, end):
@@ -178,26 +203,29 @@ def _counsel_rows(binding, page):
     groups = []
     for cue in cues:
         m = _COUNSEL.match(text, cue.start())
-        end, complete = _counsel_bounds(text, cue)
+        end, complete, next_role = _counsel_bounds(text, cue)
         if m is None or _invalid_name(m["name"]) or not complete:
             m = None
         start = cue.start("cue")
-        entry = (cue, m, start, end)
+        entry = (cue, m, start, end, next_role)
         # Do not join across nonadjacent or unrelated proceeding text.
-        if groups:
+        if groups and groups[-1][-1][4] == cue.start():
             gap = text[groups[-1][-1][3]:start]
-            if 0 < gap.count("\n") <= 2 and len(gap) <= 1024 and not gap.strip():
-                groups[-1].append(entry)
-                continue
+            if not (0 < gap.count("\n") <= 2 and len(gap) <= 1024 and not gap.strip()):
+                # An unsupported or excessive gap is not a legitimate
+                # case separator; keep both roles in the withheld block.
+                entry = (cue, None, start, end, next_role)
+            groups[-1].append(entry)
+            continue
         groups.append([entry])
     rows = []
     for group in groups:
         # Every adjacent cue must be complete and unique in role. An
         # incomplete, duplicate or larger block is ambiguous as a whole.
-        if (len(group) > 2 or any(m is None for _, m, _, _ in group)
-                or len({cue["party"] for cue, _, _, _ in group}) != len(group)):
+        if (len(group) > 2 or any(m is None for _, m, _, _, _ in group)
+                or len({cue["party"] for cue, _, _, _, _ in group}) != len(group)):
             continue
-        for _, m, _, _ in group:
+        for _, m, _, _, _ in group:
             row = _row(binding, page, m, "LISTED_COUNSEL_FOR", "party",
                        "PROCEEDING_PARTY", group[0][2], group[-1][3], scope_missing=True)
             if row is not None:

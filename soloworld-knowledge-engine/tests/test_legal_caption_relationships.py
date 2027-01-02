@@ -149,7 +149,7 @@ def test_counsel_scope_missing_exact_adjacent_block_and_no_secondary_inference()
     block = COUNSEL_A + "\n\n    " + COUNSEL_B
     # Earlier duplicate respondent listing is an ambiguous repeated quote:
     # no identity/scope is manufactured from that duplicate.
-    text = "தமிழ்\n" + COUNSEL_B + "\n\nUnrelated heading\n\n    " + block
+    text = "தமிழ்\n" + COUNSEL_B + "\n\nCrl A(MD) Nos. 11 of 2024\n\n    " + block
     m, p = inputs((text, "extracted_unverified"))
     result = discover(m, p, legal_caption_relationships=True)
     rows = observed(result)
@@ -272,4 +272,42 @@ def test_ambiguous_printed_caption_person_must_abstain(text):
 ])
 def test_terminal_uppercase_possessive_is_not_person_name(text):
     m, p = inputs((text, "extracted_unverified"))
+    assert observed(discover(m, p, legal_caption_relationships=True)) == []
+
+
+@pytest.mark.parametrize("continuation", [
+    "    with Ms. C. Rowan",
+    "    unknown continuation",
+    "    with Ms. C. Rowan\n\n",
+])
+def test_unsupported_counsel_continuation_withholds_duplicate_role_block(continuation):
+    text = ("For Appellant : Mr. A. Cedar\n    Senior Advocate\n" + continuation
+            + "\nFor Appellant : Mr. B. Forest\n    Senior Advocate")
+    m, p = inputs((text, "extracted_unverified"))
+    assert observed(discover(m, p, legal_caption_relationships=True)) == []
+
+
+@pytest.mark.parametrize("continuation", [
+    "    with Ms. C. Rowan",
+    "\n    de Silva",
+])
+def test_unsupported_counsel_continuation_withholds_single_listing(continuation):
+    text = "For Appellant : Mr. A. Cedar\n    Senior Advocate\n" + continuation
+    m, p = inputs((text, "extracted_unverified"))
+    assert observed(discover(m, p, legal_caption_relationships=True)) == []
+
+def test_explicit_printed_portal_footer_ends_complete_listing():
+    footer = ("\n    __________\n    Page 1 of 22\n"
+              "https://www.mhc.tn.gov.in/judis   ( Uploaded on: 01/01/2024 02:03:04 PM )")
+    m, p = inputs((COUNSEL_A + footer, "extracted_unverified"))
+    rows = observed(discover(m, p, legal_caption_relationships=True))
+    assert len(rows) == 1 and rows[0]["evidence"]["literal"] == COUNSEL_A
+
+
+@pytest.mark.parametrize("suffix", [
+    "\n    __________\n    with Ms. C. Rowan",
+    "\n\n    unknown heading\n" + COUNSEL_B,
+])
+def test_unrecognized_separator_does_not_validate_counsel_block(suffix):
+    m, p = inputs((COUNSEL_A + suffix, "extracted_unverified"))
     assert observed(discover(m, p, legal_caption_relationships=True)) == []
