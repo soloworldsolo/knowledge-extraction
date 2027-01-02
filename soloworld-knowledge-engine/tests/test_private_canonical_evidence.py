@@ -1330,6 +1330,19 @@ class CanonicalMachineJwtTests(TestCase):
                             workspace._state.write_bytes(encode(broken))
                             with self.assertRaises(DurableHold):workspace._native_final_custody()
                         finally:workspace._state.write_bytes(original)
+                        # A changed private roster cannot be hidden by the
+                        # unchanged original bundle and regenerated final.
+                        for roster in ("provisional_occurrence_ids","quarantined_occurrence_ids"):
+                            original=workspace._state.read_bytes();broken=json.loads(original)
+                            item=next(iter(broken["revisions"].values()))
+                            private=item["occurrence_final"]["private"]
+                            private[roster].append("forged-occurrence-id")
+                            try:
+                                workspace._state.write_bytes(encode(broken))
+                                with self.subTest(private_roster=roster),self.assertRaises(DurableHold):
+                                    workspace._native_final_custody()
+                            finally:workspace._state.write_bytes(original)
+                            self.assertEqual(workspace._native_final_custody(),custody)
                         self.assertEqual(workspace._native_final_custody(),custody)
                         # Same active signed observe must still be current.
                         statuses[worker_dispatch["binding"]["jobId"]]["stale"]=True

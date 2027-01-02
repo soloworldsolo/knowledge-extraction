@@ -1749,6 +1749,7 @@ class Workspace:
                         pins[f"B_INPUT_PLAN/{n}"]={"chosen":chosen,"text":context}
                 pins["B_INPUT_PLAN"]=plan
                 if (encode(pins)!=encode(payload) or encode(groups)!=encode(bundle["raw_provider_groups"])
+                        or encode(private)!=encode(final["private"])
                         or len(projected)!=len(selected) or encode(projected)!=encode(item["candidates"])
                         or canonical_sha256(projected)!=final["candidate_sha256"]
                         or canonical_sha256(expected)!=final["sha256"]):
