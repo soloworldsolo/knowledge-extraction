@@ -218,6 +218,9 @@ class DurableExtraction:
             records.append([name,_digest(raw)])
             payloads[name] = value["payload"]
             hashes[name] = digest
+        if {name for name in os.listdir(self.fd) if name.startswith("stage-")} != {
+                "stage-"+_digest(name.encode()) for name in hashes}:
+            raise DurableHold("Unexpected literal checkpoint records")
         self._assert_custody()
         return records,payloads
 

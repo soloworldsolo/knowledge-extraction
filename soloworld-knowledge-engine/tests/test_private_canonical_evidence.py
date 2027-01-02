@@ -1343,6 +1343,17 @@ class CanonicalMachineJwtTests(TestCase):
                             admission_file.write_bytes(encode(altered))
                             self.assertEqual(CanonicalNativeWorker(receiver,lambda:dict(config)).run_once(),"withheld")
                             self.assertEqual(pull(port,challenge(tampered))[0],503)
+                            for extra_name in ("INPUT_BOUND","UNRECOGNIZED_STAGE"):
+                                extra=dispatch(legal=True);self.assertEqual(post(port,extra)[0],202)
+                                extra_dir=checkpoints/extra["binding"]["jobId"]/"checkpoint"
+                                predecessor=json.loads((extra_dir/("stage-"+sha256(b"BINDING").hexdigest())).read_bytes())
+                                payload={"unexpected":True}
+                                extra_file=extra_dir/("stage-"+sha256(extra_name.encode()).hexdigest())
+                                extra_file.write_bytes(encode({"binding":predecessor["binding"],"name":extra_name,
+                                    "sha256":sha256(encode(payload)).hexdigest(),"predecessor":predecessor["sha256"],
+                                    "payload":payload}));extra_file.chmod(0o600)
+                                self.assertEqual(CanonicalNativeWorker(receiver,lambda:dict(config)).run_once(),"withheld")
+                                self.assertEqual(pull(port,challenge(extra))[0],503)
                             if interop_command:
                                 import subprocess
                                 seeded=dispatch(legal=True);seeded_job=seeded["binding"]["jobId"]
