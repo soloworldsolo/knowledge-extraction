@@ -1293,11 +1293,14 @@ class CanonicalMachineJwtTests(TestCase):
                     original_commit=Workspace._commit_occurrence_final
                     original_ack=Workspace._ack_occurrence_final
                     witnessed=[]
+                    material_pins=[]
                     def check_prepared(workspace,key,item):
                         with self.assertRaises(DurableHold):workspace._native_final_custody()
+                        with self.assertRaises(DurableHold):workspace._native_final_custody(pending_material=True)
                         return original_commit(workspace,key,item)
                     def check_ack_pending(workspace,key,item):
                         with self.assertRaises(DurableHold):workspace._native_final_custody()
+                        with self.assertRaises(DurableHold):workspace._native_final_custody(pending_material=True)
                         return original_ack(workspace,key,item)
                     def check_custody(workspace,capture):
                         result=original_stage(workspace,capture)
@@ -1308,6 +1311,8 @@ class CanonicalMachineJwtTests(TestCase):
                         # Coherently rehashed admission sibling is not in the
                         # old final-payload predecessor branch; must deny.
                         cp=workspace._native_fixture.checkpoint
+                        actual_records,_=cp._native_final_records()
+                        material_pins.append((custody,dict(actual_records)))
                         path=cp.directory/("stage-"+sha256(b"DISPATCH_ADMITTED").hexdigest())
                         original=path.read_bytes();broken=json.loads(original)
                         broken["payload"]["pageCount"]+=1;broken["sha256"]=raw_digest(encode(broken["payload"]))
@@ -1341,14 +1346,13 @@ class CanonicalMachineJwtTests(TestCase):
                                 workspace._state.write_bytes(encode(broken))
                                 with self.subTest(private_roster=roster),self.assertRaises(DurableHold):
                                     workspace._native_final_custody()
+                                with self.subTest(pending_roster=roster),self.assertRaises(DurableHold):
+                                    workspace._native_final_custody(pending_material=True)
                             finally:workspace._state.write_bytes(original)
                             self.assertEqual(workspace._native_final_custody(),custody)
                         self.assertEqual(workspace._native_final_custody(),custody)
-                        # Same active signed observe must still be current.
-                        statuses[worker_dispatch["binding"]["jobId"]]["stale"]=True
-                        try:
-                            with self.assertRaises(DurableHold):workspace._native_final_custody()
-                        finally:statuses[worker_dispatch["binding"]["jobId"]]["stale"]=False
+                        # Revocation closes the live session, so its negative
+                        # control uses a separate admitted job below.
                         witnessed.append(workspace)
                         return result
                     with patch.dict(sys.modules,{"langextract":SimpleNamespace()}), \
@@ -1358,9 +1362,31 @@ class CanonicalMachineJwtTests(TestCase):
                          patch.object(Workspace,"_commit_occurrence_final",check_prepared), \
                          patch.object(Workspace,"_ack_occurrence_final",check_ack_pending):
                         worker=CanonicalNativeWorker(receiver,lambda:dict(config))
-                        self.assertEqual(worker.run_once(),"incomplete")
+                        status,material=worker._run_once_pending()
+                        self.assertEqual(status,"incomplete")
+                        self.assertIs(type(material),bytes)
+                        handoff=json.loads(material)
+                        self.assertEqual(encode(handoff),material)
+                        self.assertEqual(set(handoff),{"schema","binding","attemptId","leaseExpiresAt","workload",
+                            "custodySha256","admissionSha256","checkpointSha256","proposals"})
+                        self.assertEqual(handoff["schema"],"KE_NATIVE_PENDING_RESULT_MATERIAL_V1")
+                        self.assertEqual(handoff["binding"],worker_dispatch["binding"])
+                        self.assertEqual(handoff["attemptId"],worker_dispatch["attemptId"])
+                        self.assertEqual(handoff["leaseExpiresAt"],worker_dispatch["leaseExpiresAt"])
+                        from knowledge_engine.canonical_case_read import canonical_subject_sha256
+                        self.assertEqual(handoff["workload"],{"issuer":work_profile.issuer,
+                            "subjectSha256":canonical_subject_sha256(work_profile.issuer,work_profile.subject),
+                            "client":work_profile.client,"audience":work_profile.audience})
+                        self.assertEqual(len(material_pins),1)
+                        custody,records=material_pins[0]
+                        self.assertEqual(handoff["custodySha256"],custody)
+                        self.assertEqual(handoff["admissionSha256"],records["DISPATCH_ADMITTED"])
+                        self.assertEqual(handoff["checkpointSha256"],records["NATIVE_FINAL_PREPARED"])
+                        for credential in (secret,capability,credentials["machine"],sender_token):
+                            self.assertNotIn(credential.encode(),material)
                         self.assertEqual(len(witnessed),1)
                         with self.assertRaises(DurableHold):witnessed[0]._native_final_custody()
+                        with self.assertRaises(DurableHold):witnessed[0]._native_final_custody(pending_material=True)
                         self.assertEqual(calls,[("A",1),("B",1)])
                         worker_path=checkpoints/worker_dispatch["binding"]["jobId"]
                         state=json.loads((worker_path/"workspace.json").read_text())
@@ -1424,6 +1450,7 @@ class CanonicalMachineJwtTests(TestCase):
                         native_binding=revision["native_binding"]
                         unchanged=deepcopy(private)
                         pending=pending_native_literal_proposals(native_binding,[native_page],private)
+                        self.assertEqual(handoff["proposals"],pending)
                         self.assertEqual(len(pending),7)
                         self.assertEqual(private,unchanged)
                         self.assertEqual(pending_native_literal_proposals(native_binding,[native_page],private),pending)
@@ -1463,8 +1490,24 @@ class CanonicalMachineJwtTests(TestCase):
                         # One persisted frame, hashed by existing final commit
                         # and ACK, not another persistence service.
                         before=len(calls)
-                        with self.assertRaises(EvidenceError):worker.run_once()
+                        with self.assertRaises(EvidenceError):worker._run_once_pending()
                         self.assertEqual(len(calls),before)
+                        # A separate signed real admission becomes stale only
+                        # after its Workspace final is acknowledged. The
+                        # worker must drop material, close, and never replay.
+                        stale_dispatch=dispatch(legal=True)
+                        self.assertEqual(post(port,stale_dispatch)[0],202)
+                        def revoke_after_final(workspace,capture):
+                            result=original_stage(workspace,capture)
+                            self.assertEqual(result,"incomplete")
+                            statuses[stale_dispatch["binding"]["jobId"]]["stale"]=True
+                            return result
+                        with patch.object(Workspace,"stage_admitted_native",revoke_after_final):
+                            stale_worker=CanonicalNativeWorker(receiver,lambda:dict(config))
+                            self.assertEqual(stale_worker._run_once_pending(),("withheld",None))
+                        self.assertEqual(len(calls),before+2)
+                        with self.assertRaises(EvidenceError):stale_worker._run_once_pending()
+                        before=len(calls)
                         withheld_dispatch=dispatch()
                         self.assertEqual(post(port,withheld_dispatch)[0],202)
                         withheld_worker=CanonicalNativeWorker(receiver,lambda:{**config,"model":"other"})
