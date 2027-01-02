@@ -213,3 +213,15 @@ private offline evaluation using synthetic binding identifiers, not live
 admission, model quality or accepted graph accuracy. A synthetic signed CLI
 fixture also verifies exact codepoint/UTF-8 role literals and quote digests,
 with no provider invocation.
+
+### Protected workload OAuth selection
+
+The existing protected receiver and worker use exact profile scopes for all
+four operations: `ke-dispatch`, `ke-packet`, `ke-result-pull` and
+`ke-result-response`. The client-credentials grant always requests the
+profile's sole standard OAuth scope; the returned signed token must have
+that exact scope and the independently enrolled singleton audience. The
+two workload clients can therefore have only the corresponding two ordinary
+optional scopes each, avoiding additive default-audience mapping. No
+default/combined scope or alternate token is accepted. This changes no
+literal or stock extraction logic and does not enroll a live issuer.

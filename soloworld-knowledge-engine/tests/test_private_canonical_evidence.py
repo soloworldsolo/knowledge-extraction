@@ -678,13 +678,13 @@ class CanonicalMachineJwtTests(TestCase):
         cls.private=rsa.generate_private_key(public_exponent=65537,key_size=2048)
         cls.other=rsa.generate_private_key(public_exponent=65537,key_size=2048)
         cls.profile=MachineJwtProfile("https://127.0.0.1:19448/realms/synthetic",
-                                      "synthetic-bff-subject","synthetic-bff-client","synthetic-ke-audience")
+                                      "synthetic-bff-subject","synthetic-bff-client","synthetic-ke-audience","ke-dispatch")
         cls.key=json.loads(jwt.algorithms.RSAAlgorithm.to_jwk(cls.private.public_key()))
         cls.key.update(alg="RS256",use="sig",kid="fixture-key")
         cls.jwks=json.dumps({"keys":[cls.key]}).encode()
         now=int(time.time())
         cls.claims=dict(iss=cls.profile.issuer,sub=cls.profile.subject,azp=cls.profile.client,
-                        aud=[cls.profile.audience],typ="Bearer",iat=now-1,exp=now+120,nbf=now-1)
+                        aud=[cls.profile.audience],typ="Bearer",scope=cls.profile.scope,iat=now-1,exp=now+120,nbf=now-1)
 
     def signed(self, claims=None, *, key=None, headers=None):
         return self.jwt.encode(self.claims if claims is None else claims,key or self.private,
@@ -707,7 +707,7 @@ class CanonicalMachineJwtTests(TestCase):
         for field,value in (("iss",self.profile.issuer+"-other"),("sub","other-machine"),
                             ("azp","other-client"),("aud","wrong-audience"),
                             ("aud",[self.profile.audience,"extra"]),("aud",[self.profile.audience]*2),
-                            ("typ","ID"),("soloworld_role","ADMINISTRATOR"),
+                            ("typ","ID"),("scope","ke-packet"),("scope","ke-dispatch ke-result-pull"),("scope",None),("soloworld_role","ADMINISTRATOR"),
                             ("client_id","wrong-client"),("grant_type","password"),
                             ("exp",now),("exp",str(now+100)),("exp",True),
                             ("iat",now+31),("iat",True),("nbf",now+10),("nbf",False)):
@@ -745,7 +745,7 @@ class CanonicalMachineJwtTests(TestCase):
                                   (identity.issuer+"/",identity.client,identity.audience),
                                   (identity.issuer,identity.client,identity.client)):
             with self.assertRaises(EvidenceError):
-                MachineJwtProfile(issuer,identity.subject,client,aud)
+                MachineJwtProfile(issuer,identity.subject,client,aud,identity.scope)
         now=datetime.now(timezone.utc)
         name=x509.Name([x509.NameAttribute(NameOID.COMMON_NAME,"Synthetic test CA")])
         ca=(x509.CertificateBuilder().subject_name(name).issuer_name(name).public_key(self.private.public_key())
@@ -877,7 +877,7 @@ class CanonicalMachineJwtTests(TestCase):
                 thread.start()
                 try:
                     profile=MachineJwtProfile(f"https://127.0.0.1:{server.server_port}/realms/fixture",
-                        self.profile.subject,self.profile.client,self.profile.audience)
+                        self.profile.subject,self.profile.client,self.profile.audience,self.profile.scope)
                     root_pem=root.public_bytes(serialization.Encoding.PEM)
                     verifier=MachineJwtVerifier(profile,ca_pem=root_pem,ca_sha256=sha256(root_pem).hexdigest())
                     token=self.signed({**self.claims,"iss":profile.issuer})
@@ -916,7 +916,7 @@ class CanonicalMachineJwtTests(TestCase):
                     # the socket connects to numeric loopback without DNS.
                     mode[0]="ok"
                     local=MachineJwtProfile(f"https://localhost:{server.server_port}/realms/fixture",
-                        self.profile.subject,self.profile.client,self.profile.audience)
+                        self.profile.subject,self.profile.client,self.profile.audience,self.profile.scope)
                     local_verifier=MachineJwtVerifier(local,ca_pem=root_pem,ca_sha256=sha256(root_pem).hexdigest())
                     with patch("socket.getaddrinfo",side_effect=AssertionError("DNS forbidden")):
                         self.assertEqual(local_verifier.verify(self.signed({**self.claims,"iss":local.issuer})).subject,local.subject)
@@ -954,7 +954,7 @@ class CanonicalMachineJwtTests(TestCase):
                 thread.start()
                 try:
                     profile=MachineJwtProfile(f"https://127.0.0.1:{server.server_port}/realms/fixture",
-                        self.profile.subject,self.profile.client,self.profile.audience)
+                        self.profile.subject,self.profile.client,self.profile.audience,self.profile.scope)
                     verifier=MachineJwtVerifier(profile,ca_pem=root_pem,ca_sha256=sha256(root_pem).hexdigest())
                     token=self.signed({**self.claims,"iss":profile.issuer})
                     with self.assertRaises(EvidenceError):verifier.verify(token)
@@ -1125,14 +1125,15 @@ class CanonicalMachineJwtTests(TestCase):
                     return self.reply(403,{})
                 bff={"grant_type":["client_credentials"],"client_id":["fixture-bff-client"],
                      "client_secret":["synthetic-bff-client-secret"]}
-                if interop_command and form==bff:
+                if interop_command and form=={**bff,"scope":["ke-dispatch"]}:
                     bff_forms.append("dispatch")
                     issued=token(send_profile)
                 elif interop_command and form=={**bff,"scope":["ke-result-pull"]}:
                     bff_forms.append("result")
                     issued=token(result_send_profile)
-                elif form==expected:
-                    issued=credentials["machine"]
+                elif form=={**expected,"scope":["ke-packet"]}:
+                    issued=(token(work_profile,scope_override="ke-result-response")
+                            if credentials.get("bad_packet_scope") else credentials["machine"])
                 elif form=={**expected,"scope":["ke-result-response"]}:
                     # The actual standard scope parameter selects the signed
                     # RESULT-only audience, never out-of-band fixture state.
@@ -1217,19 +1218,19 @@ class CanonicalMachineJwtTests(TestCase):
                         server.shutdown();thread.join(2);self.assertFalse(thread.is_alive())
             with serving(HTTPServer(("127.0.0.1",0),Issuer),wrap=True) as ip,                  serving(HTTPServer(("127.0.0.1",0),Packet),wrap=True) as bp:
                 issuer=f"https://127.0.0.1:{ip}/realms/fixture";origin=f"https://127.0.0.1:{bp}"
-                send_profile=MachineJwtProfile(issuer,"fixture-bff-subject","fixture-bff-client","fixture-ke-audience")
-                work_profile=MachineJwtProfile(issuer,"fixture-ke-subject","fixture-ke-client","fixture-bff-audience")
+                send_profile=MachineJwtProfile(issuer,"fixture-bff-subject","fixture-bff-client","fixture-ke-audience","ke-dispatch")
+                work_profile=MachineJwtProfile(issuer,"fixture-ke-subject","fixture-ke-client","fixture-bff-audience","ke-packet")
                 result_send_profile=MachineJwtProfile(issuer,send_profile.subject,send_profile.client,
-                                                      "fixture-ke-result-pull")
+                                                      "fixture-ke-result-pull","ke-result-pull")
                 result_work_profile=MachineJwtProfile(issuer,work_profile.subject,work_profile.client,
-                                                      "fixture-bff-result-response")
+                                                      "fixture-bff-result-response","ke-result-response")
                 def token(profile,*,scope_override=None):
                     claims={**self.claims,"iss":issuer,"sub":profile.subject,
                             "azp":profile.client,"aud":[profile.audience]}
-                    scope=("ke-result-pull" if profile is result_send_profile else
-                           "ke-result-response" if profile is result_work_profile else None)
+                    scope=profile.scope
                     if scope_override is not None:scope=scope_override
                     if scope:claims["scope"]=scope
+                    else:claims.pop("scope",None)
                     return self.signed(claims)
                 credentials.update(jwks=self.jwks,machine=token(work_profile))
                 sender_token=token(send_profile)
@@ -1430,6 +1431,19 @@ class CanonicalMachineJwtTests(TestCase):
                         with patch.object(DurableExtraction,"extract",side_effect=AssertionError("provider forbidden")) as provider, \
                              patch.object(pipeline,"run_pass_a",side_effect=AssertionError("model forbidden")) as pass_a, \
                              patch.object(pipeline,"run_pass_b",side_effect=AssertionError("model forbidden")) as pass_b:
+                            bad_sender=dispatch(legal=True)
+                            for invalid in (token(send_profile,scope_override=""),
+                                            token(send_profile,scope_override="ke-result-pull"),
+                                            token(send_profile,scope_override="ke-dispatch ke-result-pull"),
+                                            token(work_profile)):
+                                self.assertEqual(post(port,bad_sender,bearer=invalid)[0],503)
+                                self.assertFalse((checkpoints/bad_sender["binding"]["jobId"]).exists())
+                            self.assertFalse(grants);self.assertFalse(packet_calls)
+                            bad_worker=dispatch(legal=True)
+                            credentials["bad_packet_scope"]=True
+                            try:self.assertEqual(post(port,bad_worker)[0],503)
+                            finally:credentials.pop("bad_packet_scope",None)
+                            self.assertFalse(packet_calls)
                             actual=dispatch(legal=True); requested=challenge(actual)
                             self.assertEqual(post(port,actual)[0],202)
                             ready={**requested,"schema":"KE_PRIVATE_CANONICAL_RESULT_READY_V1","nonce":str(uuid4())}
@@ -1784,7 +1798,7 @@ class CanonicalMachineJwtTests(TestCase):
                         self.assertEqual(returned,credentials["result_response"])
                         self.assertNotEqual(returned,credentials["machine"])
                         identity=MachineJwtVerifier(result_work_profile,ca_pem=ca_pem,ca_sha256=sha).verify(
-                            returned,result_scope="ke-result-response")
+                            returned)
                         self.assertEqual((identity.issuer,identity.subject,identity.client,identity.audience),
                             (result_work_profile.issuer,result_work_profile.subject,result_work_profile.client,
                              result_work_profile.audience))
