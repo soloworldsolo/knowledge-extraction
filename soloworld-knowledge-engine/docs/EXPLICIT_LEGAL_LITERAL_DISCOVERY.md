@@ -83,24 +83,33 @@ Relevant log SHA-256
 2b2f978cd645c0b69de648fd2ed3acf28ed7d5f4a6366ce0765dbe79aeb348a8.
 
 
-## Opt-in printed CORAM relationship
+## Opt-in printed legal relationships
 
 The existing offline discover command accepts --legal-caption-relationships.
 The default atomic artifact is unchanged. With the flag, a separate
 legal_caption_relationships block in atomic_discovery.json observes a
 single explicit, uniquely quoted named high-court heading and CORAM judge,
-or a bounded printed singular "For Appellant/Respondent" counsel listing,
-on an eligible physical page. Each endpoint, the cue, and its containing
+a bounded printed singular "For Appellant/Respondent" counsel listing, or
+an explicit numbered witness designation with a name already admitted by
+the existing literal witness grammar on an eligible physical page. Each endpoint, the cue, and its containing
 quote retain exact codepoint/UTF-8 spans and hashes under the existing
 source/session-independent revision binding. NAMED_IN_CORAM_OF needs no
 proceeding identity. LISTED_COUNSEL_FOR identifies only the printed party
 role; its canonical proceeding scope is absent and expressly marked
 scope_missing. Secondary counsel lines are context, not another person.
 Nonadjacent caption blocks remain distinct; no identity resolution or
-scope inference occurs.
+scope inference occurs. DESIGNATED_AS relates a printed person span to the
+exact printed witness marker only, with attribution
+judgment_printed_witness_designation. The document/page and literal pairing
+are observed, but the canonical proceeding identity for a numbered witness
+is missing (scope_missing is true); it is not a statement about identity,
+testimony, investigating role or the truth of narrated events. Conflicting
+name pairings for the same witness number on one physical page abstain, as
+do nonunique quotes. The default discovery and native protected roster are
+unchanged.
 
 This is provisional literal evidence, not a judicial finding, stock model
 relationship, authenticated reviewer admission, or graph publication.
-Narrative references, ambiguous or multiple captions, partial pages and
+Unsupported narrative references, ambiguous or multiple captions, partial pages and
 unsupported layout abstain. No model call, protected result schema or
 publication authority is introduced.

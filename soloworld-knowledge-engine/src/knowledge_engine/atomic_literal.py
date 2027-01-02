@@ -212,7 +212,7 @@ def legacy_adjust(items,page):
 # Latin token only with an explicit honorific or a printed police-title
 # delimiter. Bounded in-page line breaks handle extracted PDF layout; no
 # arbitrary narrative joining or name splitting at punctuation.
-_WITNESS_MARK=r"(?<![\w./-])(?i:P\.?W\.?)[ \t]*+(?:-[ \t]*+)?[0-9]{1,4}(?![\w/-])"
+_WITNESS_MARK=r"(?<![\w./-])(?P<marker>(?i:P\.?W\.?)[ \t]*+(?:-[ \t]*+)?[0-9]{1,4})(?![\w/-])"
 # Possessive horizontal runs remove overlapping whitespace backtracking:
 # each PDF line boundary is consumed at most twice, with no split ambiguity.
 _WITNESS_GAP=r"(?:(?:[ \t]*+\r?\n){1,2}[ \t]++|[ \t]++)"
@@ -256,8 +256,8 @@ _WITNESS_NONNAME=re.compile(r"(?i)\b(?:witness|officer|police|inspector|constabl
                              r"unnamed|anonymous|unidentified|nil|missing)\b")
 
 
-def printed_witness_names(text):
-    """Literal person span and its printed witness context; never a relation."""
+def printed_witness_name_matches(text):
+    """Exact bounded named-witness matches; no identity resolution."""
     seen=set()
     for pattern in _WITNESS_NAME_PATTERNS:
         for m in pattern.finditer(text):
@@ -270,7 +270,13 @@ def printed_witness_names(text):
                     or _WITNESS_LINE_CONTINUATION.match(text,b)):
                 continue
             seen.add((a,b))
-            yield a,b,m.span()
+            yield m
+
+
+def printed_witness_names(text):
+    """Literal person span and its printed witness context; never a relation."""
+    for m in printed_witness_name_matches(text):
+        yield *m.span("name"),m.span()
 
 
 def _legacy_adjust(items,page,base=None):

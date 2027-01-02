@@ -1,9 +1,9 @@
-"""Opt-in literal court-caption observations, never accepted graph assertions."""
+"""Opt-in literal court-caption/witness observations, never accepted graph assertions."""
 
 import re
 from hashlib import sha256
 
-from .atomic_literal import LEGAL_NONNAME, valid_text
+from .atomic_literal import LEGAL_NONNAME, printed_witness_name_matches, valid_text
 from .evidence_wire import canonical_sha256
 from .extraction_anchors import exact_match
 
@@ -179,7 +179,8 @@ def _span(text, start, end):
     }
 
 
-def _row(binding, page, match, relation, object_group, object_type, quote_start, quote_end, *, scope_missing):
+def _row(binding, page, match, relation, object_group, object_type, quote_start, quote_end, *, scope_missing,
+         source_attribution="judgment_caption_explicit_role", cue_group="cue"):
     text = page["text"]
     if (quote_end - quote_start > 2048
             or exact_match(text, text[quote_start:quote_end]) != (quote_start, quote_end)):
@@ -187,14 +188,14 @@ def _row(binding, page, match, relation, object_group, object_type, quote_start,
     subject = {"type": "PERSON", **_span(text, *match.span("name"))}
     target = {"type": object_type, **_span(text, *match.span(object_group))}
     quote = _span(text, quote_start, quote_end)
-    cue = _span(text, *match.span("cue"))
+    cue = _span(text, *match.span(cue_group))
     identity = canonical_sha256([SCHEMA, binding, page["physical_page"],
                                  page["text_sha256"], relation, subject, target, quote, cue])
     return {
         **binding, "id": identity, "relation": relation,
         "subject": subject, "object": target, "evidence": quote, "cue": cue,
         "physical_page": page["physical_page"], "text_sha256": page["text_sha256"],
-        "source_attribution": "judgment_caption_explicit_role", "scope": None,
+        "source_attribution": source_attribution, "scope": None,
         "scope_missing": scope_missing,
         "offset_basis": "unicode_codepoint_v1", "status": "provisional",
         "fact_validation_status": "not_verified", "identity_scope": None,
@@ -243,6 +244,28 @@ def _counsel_rows(binding, page):
     return rows
 
 
+def _witness_rows(binding, page):
+    # Only an already admitted literal pairing identifies a printed witness
+    # designation. Never infer a speaker, title, proceeding or judicial fact.
+    matches = list(printed_witness_name_matches(page["text"]))
+    groups = {}
+    for match in matches:
+        number = int(re.search(r"[0-9]+$", match["marker"])[0])
+        groups.setdefault(number, []).append(match)
+    for group in groups.values():
+        # Different printed names for the same number on one physical page
+        # are ambiguous, not evidence that these names are equivalent.
+        if len({m["name"] for m in group}) != 1:
+            continue
+        for m in group:
+            row = _row(binding, page, m, "DESIGNATED_AS", "marker",
+                       "WITNESS_DESIGNATION", *m.span(), scope_missing=True,
+                       source_attribution="judgment_printed_witness_designation",
+                       cue_group="marker")
+            if row is not None:
+                yield row
+
+
 def observations(binding, eligible):
     """Only the existing atomic-discovery validated page roster is supplied here."""
     rows = []
@@ -261,4 +284,5 @@ def observations(binding, eligible):
                 if row is not None:
                     rows.append(row)
         rows.extend(_counsel_rows(binding, page))
+        rows.extend(_witness_rows(binding, page))
     return {"schema": SCHEMA, "observations": rows}
