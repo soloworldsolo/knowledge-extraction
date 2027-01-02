@@ -361,3 +361,15 @@ The only located LangExtract installation was a separate Python 3.13 benchmark
 environment without pytest. No packages were installed or mixed; the three stock
 tests remain held, not credited. The synthetic TLS qualification is not a live
 database/Keycloak/model/human-review or graph publication qualification.
+
+Independent-review correction: exact ordered four-stage roster now also rejects
+all extra stage-prefixed records, including canonically encoded stock INPUT_BOUND
+and an unrecognized stage with a valid binding, predecessor and payload digest.
+V3 reran the same signed TLS Python and Java pair (one pass each, no skip);
+seven proposals and zero provider calls, 6383 bytes. Paired SHA-256
+7ba1f117708fa37d42ebe4029d5c0058d52dd10c1d33c4b7fd8f43eb7c9280ec,
+direct SHA-256
+40f5f3625c2754e389421faf15d1e29c8db99e5459b8edcd2f1cd1e7b9e6027a.
+Exact V3 executed source commit 84bf326169049ad972fced2840ccd647204cac6c, tree 55e119182e576f67964ebbbaa097e584b875abb3,
+log SHA-256 8dfd0b6facb43b5dcd7d9e635afa62ecf99fa8954bdd1789bd789478173ddf56.
+V1/V2 and the stock-environment hold remain separately preserved.
