@@ -1692,7 +1692,7 @@ class Workspace:
         except (WorkspaceError,DurableHold,ValueError,EvidenceError,OSError,TypeError,KeyError):
             return "withheld"
 
-    def _native_final_custody(self):
+    def _native_final_custody(self, *, pending_material=False):
         """Internal digest of an acknowledged native final, not result authority.
 
         Only the existing live admitted scope can read it before worker
@@ -1754,10 +1754,40 @@ class Workspace:
                         or canonical_sha256(projected)!=final["candidate_sha256"]
                         or canonical_sha256(expected)!=final["sha256"]):
                     raise DurableHold("Native final custody withheld")
+                custody = canonical_sha256(["KE_NATIVE_FINAL_CUSTODY_V1",binding,records,item])
+                result = custody
+                if pending_material:
+                    # Still under the same active Workspace and checkpoint
+                    # locks. This is bounded local material, not an enrolled
+                    # RESULT sender, authorization nonce, or release proof.
+                    from knowledge_engine.occurrence_compatibility import pending_native_literal_proposals
+                    from knowledge_engine.canonical_case_read import canonical_subject_sha256
+                    machine = native._session._machine
+                    stage_bytes = dict(records)
+                    result = encode({
+                        "schema":"KE_NATIVE_PENDING_RESULT_MATERIAL_V1",
+                        "binding":binding["job_binding"],"attemptId":binding["attemptId"],
+                        "leaseExpiresAt":binding["leaseExpiresAt"],
+                        "workload":{"issuer":machine.issuer,
+                            "subjectSha256":canonical_subject_sha256(machine.issuer,machine.subject),
+                            "client":machine.client,"audience":machine.audience},
+                        "custodySha256":custody,
+                        "admissionSha256":stage_bytes["DISPATCH_ADMITTED"],
+                        "checkpointSha256":stage_bytes["NATIVE_FINAL_PREPARED"],
+                        "proposals":pending_native_literal_proposals(binding,pages,private),
+                    })
+                    # SQL50 already bounds proposals to 1 MiB. Allow only
+                    # the existing bounded binding/metadata overhead.
+                    if len(result) > 1048576 + 16384:
+                        raise DurableHold("Native final custody withheld")
                 # Recheck the current live packet/lease after every material
                 # read; the resulting digest does not confer a new purpose.
                 native.current("release")
-                return canonical_sha256(["KE_NATIVE_FINAL_CUSTODY_V1",binding,records,item])
+                # External runtime proof follows the authenticated observe
+                # and may outlast the lease or machine token. Recheck local
+                # expiry immediately after that proof, without another I/O.
+                native._session._now()
+                return result
         except (WorkspaceError,DurableHold,ValueError,EvidenceError,OSError,TypeError,KeyError,AttributeError):
             raise DurableHold("Native final custody withheld") from None
 

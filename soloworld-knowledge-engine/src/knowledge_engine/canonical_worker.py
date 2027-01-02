@@ -19,6 +19,18 @@ class CanonicalNativeWorker:
 
     def run_once(self):
         """Take exactly one durably admitted handoff; no scheduling or retry."""
+        return self._run_once(pending=False)[0]
+
+    def _run_once_pending(self):
+        """Opt-in internal capture of pending material, not RESULT authority.
+
+        One admission only, no network export, persistence, retry or bearer
+        retention. The ordinary worker keeps its original status-only API.
+        An independent enrolled result verifier is still required.
+        """
+        return self._run_once(pending=True)
+
+    def _run_once(self, *, pending):
         job = self._admission.take()
         try:
             from knowledge_engine.collaborative import Workspace
@@ -44,10 +56,12 @@ class CanonicalNativeWorker:
                 result = workspace.stage_admitted_native(job.capture)
                 if result != "incomplete":
                     raise DurableHold("Native provisional result withheld")
-                return result
+                material = (workspace._native_final_custody(pending_material=True)
+                            if pending else None)
+                return result,material
         except Exception:
             # Preserve the exact checkpoint/private evidence and do not
             # expose an upstream credential/model response or try again.
-            return "withheld"
+            return "withheld",None
         finally:
             self._admission.finish(job)

@@ -238,3 +238,26 @@ verified result-purpose authority or proof of stock model accuracy. It is
 available only internally while the current admission remains open; file-only
 reopening after worker finish is not supported. No public method, result
 transport, default worker behavior, grant or graph publication is added.
+
+### Internal pending final result material
+
+The explicit private worker opt-in captures one bounded canonical-encoded
+`KE_NATIVE_PENDING_RESULT_MATERIAL_V1` object before the existing admission
+closes. The default worker continues to return only its prior status.
+The immutable bytes are reconstructed under the same active Workspace and
+checkpoint locks, bind the exact job/attempt/lease and currently verified
+machine identity metadata, the existing custody digest, full admission
+and final-prepared stage-record byte digests, and the independently
+recomputed pending-only literal proposal list. Current scope is observed
+again after the entire material is formed. No bearer, capability, result
+nonce, SQL authorization, or result digest is included. Failure, stale
+scope, or missing/tampered evidence yields no material; the job is not
+replayed. The material itself does not confer RESULT-purpose authority.
+
+There is no result endpoint, persistence or network export in this slice.
+A future separate authenticated RESULT exchange must bind the exact bytes
+and independently fresh nonce to enrolled result-purpose workload and
+sender authority, recheck current job scope, independently verify custody,
+and invoke SQL51's closed issuer/consume/observe sequence. Packet/observe
+bearer/capability may not be retained, reused or widened for that purpose.
+No graph acceptance or live runtime activation occurs.
