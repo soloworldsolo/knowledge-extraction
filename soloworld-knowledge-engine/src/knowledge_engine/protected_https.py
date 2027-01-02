@@ -26,6 +26,11 @@ _JWKS_SUFFIX = "/protocol/openid-connect/certs"
 _TOKEN_SUFFIX = "/protocol/openid-connect/token"
 _PATHS = {"packet": "/internal/private-ke/v2/packet", "observe": "/internal/private-ke/v2/observe"}
 _BEARER = re.compile(r"[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+")
+_ISSUER_TLS12_CIPHERS = (
+    "ECDHE-RSA-AES256-GCM-SHA384:ECDHE-RSA-AES128-GCM-SHA256:"
+    "ECDHE-ECDSA-AES256-GCM-SHA384:ECDHE-ECDSA-AES128-GCM-SHA256:"
+    "ECDHE-RSA-CHACHA20-POLY1305:ECDHE-ECDSA-CHACHA20-POLY1305"
+)
 
 
 def _need(ok):
@@ -69,7 +74,13 @@ class ProtectedHttps:
             self._aiohttp = aiohttp
             self._jwks_path, self._token_path = jwks_path, token_path
             self._context = client_tls_context(pinned_ca=ca_pem.decode("ascii"))
-            self._context.minimum_version = ssl.TLSVersion.TLSv1_3
+            # Only the fixed, pinned issuer JWKS/token paths support existing
+            # local TLS1.2 relays, using forward-secret AEAD suites. Packet and
+            # observe retain TLS1.3. Negotiation is one handshake, never retry.
+            issuer = jwks_path is not None or token_path is not None
+            self._context.minimum_version = ssl.TLSVersion.TLSv1_2 if issuer else ssl.TLSVersion.TLSv1_3
+            if issuer:
+                self._context.set_ciphers(_ISSUER_TLS12_CIPHERS)
         except Exception:
             pass
         else:
