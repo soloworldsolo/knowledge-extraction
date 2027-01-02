@@ -272,11 +272,11 @@ def _witness_rows(binding, page):
 _FIR_EXHIBIT = re.compile(
     r"(?i)\b(?P<cue>registered)[ \t]+(?P<exhibit>Ex\.P-?[0-9]{1,4})[ \t]+"
     r"First[ \t]*+(?:\r?\n[ \t]*+){0,2}Information[ \t]+Report[ \t]+in[ \t]+"
-    r"(?P<crime>Crime[ \t]+No\.?[ \t]*[0-9]{1,8}/[0-9]{4})(?![\w/-])"
+    r"(?P<crime>Crime[ \t]+No\.?[ \t]*[0-9]{1,8}/[0-9]{4})(?![\w/-]|\.\d)"
 )
 _FIR_AMBIGUOUS = re.compile(
     r"(?i)\b(?:not|no|nor|never|cannot|without|if|whether|would|could|should|might|"
-    r"denied|disputed|disputes|alleged|claimed|instead|purported|hypothetical)\b"
+    r"denied|disputed|disputes|alleged|claimed|instead|purported|hypothetical|\w+n['’]t)\b"
 )
 
 

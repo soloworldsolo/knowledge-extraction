@@ -433,3 +433,21 @@ def test_fir_exhibit_long_malformed_whitespace_has_no_match():
     # The formerly overlapping whitespace runs backtracked quadratically.
     text = "registered Ex.P-7 First" + " " * 250_000 + "\n" + " " * 250_000 + "Invalid"
     assert _FIR_EXHIBIT.search(text) is None
+
+@pytest.mark.parametrize("prefix", ["He hasn't ", "He hasn’t ", "He didn't ", "He didn’t "])
+def test_fir_exhibit_contracted_negation_withheld(prefix):
+    m,p=inputs((prefix+FIR_EXHIBIT,"extracted_unverified"))
+    assert observed(discover(m,p,legal_caption_relationships=True))==[]
+
+
+def test_fir_exhibit_dotted_continuation_is_not_a_prefix():
+    m,p=inputs((FIR_EXHIBIT+".1","extracted_unverified"))
+    assert observed(discover(m,p,legal_caption_relationships=True))==[]
+
+
+def test_fir_exhibit_sentence_period_does_not_extend_identifier():
+    m,p=inputs(("The officer "+FIR_EXHIBIT+". Next sentence.","extracted_unverified"))
+    rows=observed(discover(m,p,legal_caption_relationships=True))
+    assert len(rows)==1
+    assert rows[0]["object"]["literal"]=="Crime No. 17/2024"
+    assert rows[0]["evidence"]["literal"]==FIR_EXHIBIT
