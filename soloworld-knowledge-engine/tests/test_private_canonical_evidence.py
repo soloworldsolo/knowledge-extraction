@@ -1047,7 +1047,55 @@ class CanonicalMachineJwtTests(TestCase):
         interop_command=json.loads(os.environ.get("KE_RESULT_INTEROP_COMMAND_JSON","[]"))
         assert isinstance(interop_command,list) and all(isinstance(x,str) for x in interop_command)
         interop_state={}
+        sql_bridge=os.environ.get("KE_RESULT_SQL_BRIDGE_DIR")
+        assert not sql_bridge or interop_command
         bff_forms=[]
+        def native_packet(value,presented,op):
+            # Only the one owned synthetic TLS PostgreSQL role from the exact
+            # native harness; no credential content or current service.
+            import subprocess, re
+            from stat import S_IMODE
+            native=interop_state["native"]
+            _root=interop_state["base"]
+            exe=Path(native["pgBin"])/"psql"
+            assert exe==Path("/opt/homebrew/Cellar/postgresql@18/18.6/bin/psql").resolve()
+            assert sha256(exe.read_bytes()).hexdigest()=="3bfbbf9630870013684bcdfff6b51f9ffa86a141c94e142a538557340f0017e0"
+            assert native["database"]=="fixture_ke_packet"
+            assert type(native["port"]) is int and 1024<native["port"]<65536 and native["port"]!=5432
+            certs=[Path(native[k]) for k in ("ca","packetCert","packetKey")]
+            assert all(x.is_absolute() and x.resolve()==x and x.is_file() and x.stat().st_uid==os.getuid() for x in certs)
+            assert len({x.parent for x in certs})==1 and S_IMODE(certs[-1].stat().st_mode)==0o600
+            assert presented and re.fullmatch("[a-f0-9]{64}",presented)
+            assert op in ("packet","observe") and set(value)=={"jobId","attemptId","nonce"}
+            assert _uuid(value["jobId"]) and _uuid(value["attemptId"])
+            assert re.fullmatch("[a-f0-9]{64}",value["nonce"])
+            from knowledge_engine.canonical_case_read import canonical_subject_sha256
+            args=(value["jobId"],value["attemptId"],op,sha256(presented.encode()).hexdigest(),
+                  work_profile.issuer,canonical_subject_sha256(work_profile.issuer,work_profile.subject),
+                  work_profile.client,work_profile.audience)
+            quote=lambda x:"'"+x.replace("'","''")+"'"
+            query="BEGIN ISOLATION LEVEL SERIALIZABLE; SELECT swi_case_index.ke_machine_job_observe_v1("+",".join(map(quote,args))+"); COMMIT;"
+            env={"PATH":"/usr/bin:/bin","HOME":str(_root),"LC_ALL":"C","TZ":"UTC",
+                 "PGPASSFILE":str(_root/"absent-passfile"),"PGSSLMODE":"verify-full",
+                 "PGSSLROOTCERT":str(certs[0]),"PGSSLCERT":str(certs[1]),"PGSSLKEY":str(certs[2]),
+                 "PGGSSENCMODE":"disable"}
+            call=subprocess.run([str(exe),"-X","-qAt","-w","-v","ON_ERROR_STOP=1",
+                                 "-h","127.0.0.1","-p",str(native["port"]),
+                                 "-U","swi_ke_packet_connector","-d",native["database"]],
+                                 input=query.encode(),stdout=subprocess.PIPE,stderr=subprocess.PIPE,env=env,timeout=10)
+            if call.returncode or len(call.stdout)+len(call.stderr)>2*1024*1024:
+                raise ValueError("Native fixture packet withheld")
+            actual=json.loads(call.stdout)
+            assert set(actual)==({"binding","attemptId","leaseExpiresAt","packet"} if op=="packet" else
+                                 {"binding","attemptId","leaseExpiresAt"})
+            assert actual["binding"]=={**interop_state["binding"],"jobId":value["jobId"]}
+            assert actual["attemptId"]==value["attemptId"]
+            actual["leaseExpiresAt"]=datetime.fromisoformat(actual["leaseExpiresAt"]).astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%S.%fZ")
+            if op=="packet":
+                assert actual["packet"]==interop_state["packet"]
+                scopes[value["jobId"]]=({"schema":DISPATCH_SCHEMA,"binding":actual["binding"],
+                    "attemptId":actual["attemptId"],"leaseExpiresAt":actual["leaseExpiresAt"]},actual["packet"])
+            return {"schema":"KE_PRIVATE_CANONICAL_JOB_PACKET_V2","operation":op,"nonce":value["nonce"],**actual}
 
         class Reply(BaseHTTPRequestHandler):
             def log_message(self,*_):pass
@@ -1094,6 +1142,13 @@ class CanonicalMachineJwtTests(TestCase):
                 op=self.path.rsplit("/",1)[-1];job=value.get("jobId")
                 packet_calls.append((job,op))
                 presented=self.headers.get("X-KE-Job-Capability")
+                if interop_state.get("native"):
+                    if self.headers.get("Authorization")!="Bearer "+credentials["machine"]:
+                        return self.reply(403,{})
+                    try:result=native_packet(value,presented,op)
+                    except (ValueError,AssertionError,TypeError,KeyError,OSError):
+                        return self.reply(403,{})
+                    return self.reply(200,result)
                 if (job not in scopes and interop_state and
                         self.headers.get("Authorization")=="Bearer "+credentials["machine"] and
                         isinstance(presented,str)):
@@ -1717,18 +1772,43 @@ class CanonicalMachineJwtTests(TestCase):
                             # The Java client reserves a fresh job and sends the raw
                             # capability only over the existing TLS connection.
                             import subprocess
-                            seeded=dispatch(legal=True)
-                            seeded_job=seeded["binding"]["jobId"]
-                            _,seeded_packet=scopes.pop(seeded_job)
-                            statuses.pop(seeded_job)
-                            interop_dir=base/"interop";interop_dir.mkdir(mode=0o700)
-                            ca_file=interop_dir/"ca.pem";ca_file.write_bytes(ca_pem);ca_file.chmod(0o600)
+                            if sql_bridge:
+                                from stat import S_IMODE
+                                from knowledge_engine.canonical_case_read import canonical_subject_sha256
+                                interop_dir=Path(sql_bridge)
+                                assert interop_dir.is_absolute() and interop_dir.resolve()==interop_dir
+                                assert S_IMODE(interop_dir.stat().st_mode)==0o700 and interop_dir.stat().st_uid==os.getuid()
+                                native=json.loads((interop_dir/"native.json").read_bytes())
+                                assert set(native)=={"pgBin","port","ca","issuerCert","issuerKey","packetCert","packetKey","database"}
+                                context={"issuer":issuer,"extractionConfigSha256":canonical_sha256(config),
+                                    "machineSubjectSha256":canonical_subject_sha256(work_profile.issuer,work_profile.subject),
+                                    "machineClient":work_profile.client,"machineAudience":work_profile.audience}
+                                tmp=interop_dir/"issuer.tmp";tmp.write_bytes(encode(context));tmp.chmod(0o600)
+                                tmp.rename(interop_dir/"issuer.json")
+                                end=time.monotonic()+40
+                                while not (interop_dir/"seed.json").exists() and time.monotonic()<end:time.sleep(.03)
+                                assert (interop_dir/"seed.json").exists(),"Native current seed withheld"
+                                seed=json.loads((interop_dir/"seed.json").read_bytes())
+                                assert set(seed)=={"binding","packet"} and seed["binding"]["issuer"]==issuer
+                                assert seed["binding"]["extractionConfigSha256"]==canonical_sha256(config)
+                                seeded={"binding":seed["binding"]}
+                                seeded_packet=seed["packet"]
+                                interop_state["native"]=native
+                            else:
+                                seeded=dispatch(legal=True)
+                                seeded_job=seeded["binding"]["jobId"]
+                                _,seeded_packet=scopes.pop(seeded_job)
+                                statuses.pop(seeded_job)
+                                interop_dir=base/"interop";interop_dir.mkdir(mode=0o700)
+                            ca_file=interop_dir/("https-ca.pem" if sql_bridge else "ca.pem");ca_file.write_bytes(ca_pem);ca_file.chmod(0o600)
                             manifest=interop_dir/"interop.json"
                             manifest.write_bytes(encode({"issuer":issuer,"origin":f"https://127.0.0.1:{port}",
                                 "caPem":str(ca_file),"caSha256":sha,"binding":seeded["binding"]}))
                             manifest.chmod(0o600)
                             interop_state.update(base=interop_dir,binding=seeded["binding"],packet=seeded_packet)
                             env={**os.environ,"SWI_KE_CROSS_LANGUAGE_FIXTURE":str(manifest)}
+                            if sql_bridge:env["SWI_KE_SQL_BRIDGE_DIR"]=str(interop_dir)
+                            else:env.pop("SWI_KE_SQL_BRIDGE_DIR",None)
                             java_log=interop_dir/"java.log"
                             before_grants=len(grants);before_calls=len(calls)
                             with java_log.open("wb") as output:
@@ -1756,6 +1836,10 @@ class CanonicalMachineJwtTests(TestCase):
                                     print(java_log.read_text()[-12000:],flush=True)
                                     self.assertEqual(bff_forms,["dispatch","result"])
                                     self.assertEqual(len(grants),before_grants+4)
+                                    if sql_bridge:
+                                        verified=json.loads((interop_dir/"result-verified.json").read_bytes())
+                                        assert set(verified)=={"nonce","materialSha256"} and _uuid(verified["nonce"])
+                                        assert verified["materialSha256"]==sha256(actual_material).hexdigest()
                                     self.assertEqual(pull(port,challenge(actual_dispatch))[0],503)
                                     self.assertEqual(len(grants),before_grants+4)
                                     print("CROSS_LANGUAGE_RESULT_PASS",sha256(actual_material).hexdigest(),
