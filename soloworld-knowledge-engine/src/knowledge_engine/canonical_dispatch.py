@@ -268,13 +268,15 @@ class CanonicalDispatchAdmission:
         _need(type(sender) is MachineJwtVerifier and type(grant) is MachineClientGrant
               and type(packet_transport) is ProtectedHttps)
         a,b = sender._profile,grant._profile
-        _need(a.issuer == b.issuer and a.client != b.client and a.subject != b.subject
+        _need(a.scope == "ke-dispatch" and b.scope == "ke-packet"
+              and a.issuer == b.issuer and a.client != b.client and a.subject != b.subject
               and a.audience != b.audience and a.client != b.audience and b.client != a.audience)
         _need((result_sender is None) == (result_grant is None))
         if result_sender is not None:
             _need(type(result_sender) is MachineJwtVerifier and type(result_grant) is MachineClientGrant)
             c,d = result_sender._profile,result_grant._profile
-            _need((c.issuer,c.subject,c.client) == (a.issuer,a.subject,a.client)
+            _need(c.scope == "ke-result-pull" and d.scope == "ke-result-response"
+                  and (c.issuer,c.subject,c.client) == (a.issuer,a.subject,a.client)
                   and (d.issuer,d.subject,d.client) == (b.issuer,b.subject,b.client)
                   and len({a.audience,b.audience,c.audience,d.audience,a.client,b.client}) == 6
                   and result_sender is not sender and result_grant is not grant)
@@ -459,7 +461,7 @@ class CanonicalDispatchAdmission:
                   and value["schema"] in (RESULT_PULL_SCHEMA, RESULT_READY_SCHEMA)
                   and all(_uuid(value[k]) for k in ("jobId","attemptId","nonce")))
             expiry = _expiry(value["leaseExpiresAt"])
-            sender = self._result_sender.verify(sender_bearer,deadline=deadline,result_scope="ke-result-pull")
+            sender = self._result_sender.verify(sender_bearer,deadline=deadline)
             with self._lock:
                 _need(not self._closed)
                 if value["schema"] == RESULT_READY_SCHEMA:
@@ -485,7 +487,7 @@ class CanonicalDispatchAdmission:
                     body = encode({"schema":RESULT_READY_RESPONSE_SCHEMA,"jobId":value["jobId"],
                         "attemptId":value["attemptId"],"leaseExpiresAt":value["leaseExpiresAt"],
                         "nonce":value["nonce"],"outcome":outcome})
-                    bearer,identity = self._result_grant.acquire(deadline=deadline,result_scope="ke-result-response")
+                    bearer,identity = self._result_grant.acquire(deadline=deadline)
                     now = datetime.now(timezone.utc)
                     _need(len(body) <= 512 and now < expiry
                           and now.timestamp() < min(sender.expires_at,identity.expires_at)
@@ -511,7 +513,7 @@ class CanonicalDispatchAdmission:
                 response = encode({"schema":RESULT_RESPONSE_SCHEMA,"jobId":value["jobId"],
                     "attemptId":value["attemptId"],"nonce":value["nonce"],"material":material})
                 _need(len(response) <= _RESULT_MAX)
-                bearer,identity = self._result_grant.acquire(deadline=deadline,result_scope="ke-result-response")
+                bearer,identity = self._result_grant.acquire(deadline=deadline)
                 now = datetime.now(timezone.utc)
                 _need(now < expiry and now.timestamp() < min(sender.expires_at,identity.expires_at)
                       and time.monotonic() < deadline)

@@ -117,12 +117,12 @@ def run_literal_launcher(env, create_server):
         secret_path = Path(manifest["workerSecretFile"])
         _require(len({cert,key,secret_path}) == 3)
         secret = _read_private_file(secret_path,512).decode("ascii")
-        def profiles(item):
+        def profiles(item, base_scope, result_scope):
             _require(type(item) is dict and set(item) == {"subject","client","audience","resultAudience"})
-            return tuple(MachineJwtProfile(manifest["issuer"],item["subject"],item["client"],item[aud])
-                         for aud in ("audience","resultAudience"))
-        sender,result_sender = profiles(manifest["sender"])
-        worker,result_worker = profiles(manifest["worker"])
+            return tuple(MachineJwtProfile(manifest["issuer"],item["subject"],item["client"],item[aud],scope)
+                         for aud,scope in (("audience",base_scope),("resultAudience",result_scope)))
+        sender,result_sender = profiles(manifest["sender"],"ke-dispatch","ke-result-pull")
+        worker,result_worker = profiles(manifest["worker"],"ke-packet","ke-result-response")
         auth = {"ca_pem":issuer_ca,"ca_sha256":manifest["issuerCa"]["sha256"]}
         tls = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
         tls.minimum_version = ssl.TLSVersion.TLSv1_3
