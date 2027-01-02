@@ -85,13 +85,16 @@ class ProtectedHttps:
             return self._run("GET", self._jwks_path, None, {}, _MAX_JWKS)
         return self._run("GET", self._jwks_path, None, {}, _MAX_JWKS, deadline=deadline)
 
-    def client_credentials(self, client, secret, *, deadline):
+    def client_credentials(self, client, secret, *, deadline, result_scope=None):
         _need(self._token_path is not None and type(client) is str
               and re.fullmatch(r"[A-Za-z0-9_-]{1,128}", client) is not None
               and type(secret) is str and 0 < len(secret) <= 512
               and all(32 < ord(c) < 127 for c in secret))
-        body = urlencode({"grant_type": "client_credentials", "client_id": client,
-                          "client_secret": secret}).encode("ascii")
+        form = {"grant_type": "client_credentials", "client_id": client, "client_secret": secret}
+        if result_scope is not None:
+            _need(result_scope in ("ke-result-pull","ke-result-response"))
+            form["scope"] = result_scope
+        body = urlencode(form).encode("ascii")
         return self._run("POST", self._token_path, body,
             {"Content-Type": "application/x-www-form-urlencoded"}, _MAX_METADATA, deadline=deadline)
 

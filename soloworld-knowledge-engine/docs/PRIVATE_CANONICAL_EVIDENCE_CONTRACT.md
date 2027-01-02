@@ -261,3 +261,37 @@ sender authority, recheck current job scope, independently verify custody,
 and invoke SQL51's closed issuer/consume/observe sequence. Packet/observe
 bearer/capability may not be retained, reused or widened for that purpose.
 No graph acceptance or live runtime activation occurs.
+
+
+### Explicit private RESULT pull configuration
+
+The existing isolated TLS 1.3 dispatch listener can optionally be composed
+with a separate verified RESULT pull sender and fresh RESULT response grant.
+They retain the exact existing BFF/KE issuer, subject and client identities,
+but require distinct singleton signed audiences from both packet and dispatch
+profiles and from each other. The ordinary launcher has no such enrollment.
+The existing issuer token endpoint is unchanged; only the standard OAuth
+scope parameter selects ke-result-pull or ke-result-response. The verifier
+requires the exact signed scope and singleton audience. Keycloak 26.8.2
+supports requested scopes in its client-credentials grant; actual optional
+client scope/audience enrollment must be independently verified before use.
+No new account or actual issuer change is performed.
+
+The protected private POST /internal/private-ke/v2/result request contains
+exactly schema (KE_PRIVATE_CANONICAL_RESULT_PULL_V1), jobId, attemptId,
+leaseExpiresAt and a fresh nonce UUID. No packet capability or packet bearer
+is accepted. The taken worker's bounded immutable material can occupy one
+in-memory slot, unreadable until its packet session closes. A matching
+unexpired pull consumes the slot before fresh RESULT response grant or
+network delivery; any failure/ambiguity is withheld without replay. Success
+is a bounded TLS response with schema (KE_PRIVATE_CANONICAL_RESULT_RESPONSE_V1),
+jobId, attemptId, nonce and material, plus one separate signed RESULT
+response bearer header. The lease is inside material. No packet token is
+retained or reused, no public API or new service, no automatic SQL invocation.
+
+The BFF must independently reobserve its existing committed issuer binding
+and current authority before and after the single pull and verify the separate
+signed RESULT response subject/audience and exact material against those
+observations. TLS and capture alone do not confer SQL51 RESULT authority.
+Actual distinct issuer audience enrollment, independently verified custody and
+the SQL51 closed issue/consume/observe and human review remain prerequisites.

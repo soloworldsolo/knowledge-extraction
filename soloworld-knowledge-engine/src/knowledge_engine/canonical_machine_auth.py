@@ -103,7 +103,7 @@ def _machine_dependencies():
     return jwt, RSAPublicKey
 
 
-def _verify_signed(token, jwks_bytes, profile):
+def _verify_signed(token, jwks_bytes, profile, *, result_scope=None):
     """Validate real RS256 using fixed library algorithm and one pinned key set.
 
     This private helper does not authenticate the origin of JWKS bytes. The
@@ -147,6 +147,9 @@ def _verify_signed(token, jwks_bytes, profile):
                               options={"require": sorted(_CLAIMS), "verify_iat": False})
         _need(verified == claims)
         _claims(verified, profile)  # Exact integer/time/identity after signature.
+        if result_scope is not None:
+            _need(result_scope in ("ke-result-pull","ke-result-response")
+                  and verified.get("scope") == result_scope)
         return MachineIdentity(profile.issuer, profile.subject, profile.client,
                                profile.audience, verified["exp"])
     except Exception:
@@ -176,10 +179,11 @@ class MachineJwtVerifier:
     def _fetch_jwks(self, deadline=None):
         return self._transport.jwks() if deadline is None else self._transport.jwks(deadline=deadline)
 
-    def verify(self, token, *, deadline=None):
+    def verify(self, token, *, deadline=None, result_scope=None):
         try:
             _need(type(token) is str and 0 < len(token) <= _MAX_JWT)
-            return _verify_signed(token, self._fetch_jwks() if deadline is None else self._fetch_jwks(deadline), self._profile)
+            return _verify_signed(token, self._fetch_jwks() if deadline is None else self._fetch_jwks(deadline),
+                                  self._profile,result_scope=result_scope)
         except Exception:
             pass
         raise EvidenceError("Canonical machine authentication withheld") from None
@@ -202,9 +206,10 @@ class MachineClientGrant:
     def __reduce_ex__(self, protocol):
         raise TypeError("Machine grant cannot be serialized")
 
-    def acquire(self, *, deadline):
+    def acquire(self, *, deadline, result_scope=None):
         try:
-            raw = self._transport.client_credentials(self._profile.client, self._secret, deadline=deadline)
+            raw = self._transport.client_credentials(self._profile.client, self._secret, deadline=deadline,
+                **({"result_scope":result_scope} if result_scope is not None else {}))
             value = _json(raw)
             _need(type(value) is dict and {"access_token", "token_type", "expires_in"} <= value.keys()
                   and value.keys() <= {"access_token", "token_type", "expires_in", "refresh_expires_in",
@@ -212,7 +217,8 @@ class MachineClientGrant:
                   and value["token_type"].lower() == "bearer" and type(value["expires_in"]) is int
                   and value["expires_in"] > 0 and type(value["access_token"]) is str)
             token = value["access_token"]
-            identity = self._verifier.verify(token, deadline=deadline)
+            identity = self._verifier.verify(token, deadline=deadline,
+                **({"result_scope":result_scope} if result_scope is not None else {}))
             return token, identity
         except Exception:
             pass

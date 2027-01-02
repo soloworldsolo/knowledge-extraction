@@ -19,7 +19,7 @@ class CanonicalNativeWorker:
 
     def run_once(self):
         """Take exactly one durably admitted handoff; no scheduling or retry."""
-        return self._run_once(pending=False)[0]
+        return self._run_once(pending=self._admission.result_enabled)[0]
 
     def _run_once_pending(self):
         """Opt-in internal capture of pending material, not RESULT authority.
@@ -58,7 +58,9 @@ class CanonicalNativeWorker:
                     raise DurableHold("Native provisional result withheld")
                 material = (workspace._native_final_custody(pending_material=True)
                             if pending else None)
-                return result,material
+            if self._admission.result_enabled:
+                self._admission._stage_result(job,material)
+            return result,material
         except Exception:
             # Preserve the exact checkpoint/private evidence and do not
             # expose an upstream credential/model response or try again.
