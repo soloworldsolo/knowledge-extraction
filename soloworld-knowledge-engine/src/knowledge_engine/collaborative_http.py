@@ -295,6 +295,10 @@ def create_server(address, workspace, verify_token, *, poll_interval=None, revie
                 self.send_header("X-Content-Type-Options","nosniff")
                 self.send_header("Authorization","Bearer "+token)
                 self.end_headers()
+                remaining = min(deadline-time.monotonic(),expires-time.time())
+                if remaining<=0:
+                    raise TimeoutError
+                self.connection.settimeout(remaining)
                 self.wfile.write(body)
             except (EvidenceError,ValueError,OSError):
                 if not response_started:

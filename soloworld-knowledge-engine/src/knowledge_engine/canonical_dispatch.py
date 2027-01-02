@@ -439,7 +439,7 @@ class CanonicalDispatchAdmission:
                   and value["schema"] == RESULT_PULL_SCHEMA
                   and all(_uuid(value[k]) for k in ("jobId","attemptId","nonce")))
             expiry = _expiry(value["leaseExpiresAt"])
-            sender = self._result_sender.verify(sender_bearer,deadline=deadline)
+            sender = self._result_sender.verify(sender_bearer,deadline=deadline,result_scope="ke-result-pull")
             with self._lock:
                 _need(not self._closed and self._job is None and self._pending_result is not None)
                 material = _result_material(self._pending_result)
@@ -459,7 +459,7 @@ class CanonicalDispatchAdmission:
                 response = encode({"schema":RESULT_RESPONSE_SCHEMA,"jobId":value["jobId"],
                     "attemptId":value["attemptId"],"nonce":value["nonce"],"material":material})
                 _need(len(response) <= _RESULT_MAX)
-                bearer,identity = self._result_grant.acquire(deadline=deadline)
+                bearer,identity = self._result_grant.acquire(deadline=deadline,result_scope="ke-result-response")
                 now = datetime.now(timezone.utc)
                 _need(now < expiry and now.timestamp() < min(sender.expires_at,identity.expires_at)
                       and time.monotonic() < deadline)

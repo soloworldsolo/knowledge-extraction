@@ -1061,15 +1061,19 @@ class CanonicalMachineJwtTests(TestCase):
             def do_POST(self):
                 form=parse_qs(self.rfile.read(int(self.headers["Content-Length"])).decode(),strict_parsing=True)
                 grants.append(self.path)
-                if self.path!="/realms/fixture/protocol/openid-connect/token" or form!={
-                    "grant_type":["client_credentials"],"client_id":["fixture-ke-client"],"client_secret":[secret]}:
+                expected={"grant_type":["client_credentials"],"client_id":["fixture-ke-client"],"client_secret":[secret]}
+                if self.path!="/realms/fixture/protocol/openid-connect/token":
                     return self.reply(403,{})
-                issued=credentials["machine"]
-                if credentials.get("result_mode")=="response":
-                    # Fictional issuer's separately enrolled result audience.
-                    # Real Keycloak enrollment remains a deployment prerequisite.
-                    issued=token(result_work_profile)
+                if form==expected:
+                    issued=credentials["machine"]
+                elif form=={**expected,"scope":["ke-result-response"]}:
+                    # The actual standard scope parameter selects the signed
+                    # RESULT-only audience, never out-of-band fixture state.
+                    issued=(credentials["machine"] if credentials.get("bad_result_response")
+                            else token(result_work_profile))
                     credentials["result_response"]=issued
+                else:
+                    return self.reply(403,{})
                 self.reply(200,{"access_token":issued,"token_type":"Bearer",
                                 "expires_in":120,"refresh_expires_in":0})
         class Packet(Reply):
@@ -1130,9 +1134,14 @@ class CanonicalMachineJwtTests(TestCase):
                                                       "fixture-ke-result-pull")
                 result_work_profile=MachineJwtProfile(issuer,work_profile.subject,work_profile.client,
                                                       "fixture-bff-result-response")
-                def token(profile):
-                    return self.signed({**self.claims,"iss":issuer,"sub":profile.subject,
-                                        "azp":profile.client,"aud":[profile.audience]})
+                def token(profile,*,scope_override=None):
+                    claims={**self.claims,"iss":issuer,"sub":profile.subject,
+                            "azp":profile.client,"aud":[profile.audience]}
+                    scope=("ke-result-pull" if profile is result_send_profile else
+                           "ke-result-response" if profile is result_work_profile else None)
+                    if scope_override is not None:scope=scope_override
+                    if scope:claims["scope"]=scope
+                    return self.signed(claims)
                 credentials.update(jwks=self.jwks,machine=token(work_profile))
                 sender_token=token(send_profile)
                 config=derive_native_config({"model":"synthetic-fixture","modelOrigin":"http://127.0.0.1:11434",
@@ -1429,10 +1438,9 @@ class CanonicalMachineJwtTests(TestCase):
                         self.assertEqual(pull(port,requested,bearer=credentials["machine"])[0],503)
                         self.assertEqual(pull(port,requested,cap=capability)[0],403)
                         self.assertEqual(len(grants),before_grants)
-                        credentials["result_mode"]="response"
-                        try:
-                            code,response,auth=pull(port,requested)
-                        finally:credentials.pop("result_mode",None)
+                        self.assertEqual(pull(port,requested,bearer=token(result_send_profile,scope_override=""))[0],503)
+                        self.assertEqual(pull(port,requested,bearer=token(result_send_profile,scope_override="ke-result-response"))[0],503)
+                        code,response,auth=pull(port,requested)
                         self.assertEqual(code,200)
                         self.assertEqual(response,{"schema":"KE_PRIVATE_CANONICAL_RESULT_RESPONSE_V1",
                             "jobId":requested["jobId"],"attemptId":requested["attemptId"],
@@ -1442,7 +1450,8 @@ class CanonicalMachineJwtTests(TestCase):
                         returned=auth[0].removeprefix("Bearer ")
                         self.assertEqual(returned,credentials["result_response"])
                         self.assertNotEqual(returned,credentials["machine"])
-                        identity=MachineJwtVerifier(result_work_profile,ca_pem=ca_pem,ca_sha256=sha).verify(returned)
+                        identity=MachineJwtVerifier(result_work_profile,ca_pem=ca_pem,ca_sha256=sha).verify(
+                            returned,result_scope="ke-result-response")
                         self.assertEqual((identity.issuer,identity.subject,identity.client,identity.audience),
                             (result_work_profile.issuer,result_work_profile.subject,result_work_profile.client,
                              result_work_profile.audience))
@@ -1620,10 +1629,10 @@ class CanonicalMachineJwtTests(TestCase):
                         self.assertEqual(len(calls),before+2)
                         lost=challenge(lost_dispatch)
                         before_grants=len(grants)
-                        self.assertEqual(pull(port,lost)[0],503)  # packet audience response
-                        credentials["result_mode"]="response"
-                        try:self.assertEqual(pull(port,lost)[0],503)
-                        finally:credentials.pop("result_mode",None)
+                        credentials["bad_result_response"]=True
+                        try:self.assertEqual(pull(port,lost)[0],503)  # misissued packet audience
+                        finally:credentials.pop("bad_result_response",None)
+                        self.assertEqual(pull(port,lost)[0],503)
                         self.assertEqual(len(grants),before_grants+1)
                         before=len(calls)
                         # Expiry after successful local capture but before
@@ -1644,6 +1653,29 @@ class CanonicalMachineJwtTests(TestCase):
                             self.assertEqual(pull(port,expired_request)[0],503)
                         self.assertEqual(pull(port,expired_request)[0],503)
                         self.assertEqual(len(grants),before_grants)
+                        before=len(calls)
+                        # Actual TLS headers can be sent just before expiry.
+                        # After their controlled delay no response body is
+                        # allowed, and the exclusively consumed slot is gone.
+                        delayed_dispatch=dispatch(legal=True)
+                        self.assertEqual(post(port,delayed_dispatch)[0],202)
+                        with patch.object(Workspace,"stage_admitted_native",original_stage):
+                            delayed_worker=CanonicalNativeWorker(receiver,lambda:dict(config))
+                            self.assertEqual(delayed_worker.run_once(),"incomplete")
+                        delayed=challenge(delayed_dispatch)
+                        original_headers=BaseHTTPRequestHandler.end_headers
+                        def delayed_headers(handler):
+                            original_headers(handler)
+                            if handler.path=="/internal/private-ke/v2/result":
+                                time.sleep(max(0,handler.connection._ke_dispatch_deadline-time.monotonic())+.02)
+                        from http.client import IncompleteRead
+                        with patch.object(CanonicalDispatchAdmission,"ACK_BUDGET_SECONDS",1.0), \
+                             patch.object(BaseHTTPRequestHandler,"end_headers",delayed_headers):
+                            with self.assertRaises(IncompleteRead) as partial:
+                                pull(port,delayed)
+                        self.assertEqual(partial.exception.partial,b"")
+                        self.assertEqual(pull(port,delayed)[0],503)
+                        self.assertEqual(len(calls),before+2)
                         before=len(calls)
                         withheld_dispatch=dispatch()
                         self.assertEqual(post(port,withheld_dispatch)[0],202)

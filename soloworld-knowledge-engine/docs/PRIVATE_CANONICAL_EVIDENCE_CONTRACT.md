@@ -270,8 +270,12 @@ with a separate verified RESULT pull sender and fresh RESULT response grant.
 They retain the exact existing BFF/KE issuer, subject and client identities,
 but require distinct singleton signed audiences from both packet and dispatch
 profiles and from each other. The ordinary launcher has no such enrollment.
-The existing issuer token endpoint is unchanged; real purpose-specific
-audience issuance must be independently enrolled and verified before use.
+The existing issuer token endpoint is unchanged; only the standard OAuth
+scope parameter selects ke-result-pull or ke-result-response. The verifier
+requires the exact signed scope and singleton audience. Keycloak 26.8.2
+supports requested scopes in its client-credentials grant; actual optional
+client scope/audience enrollment must be independently verified before use.
+No new account or actual issuer change is performed.
 
 The protected private POST /internal/private-ke/v2/result request contains
 exactly schema (KE_PRIVATE_CANONICAL_RESULT_PULL_V1), jobId, attemptId,
