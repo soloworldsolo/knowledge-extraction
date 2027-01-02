@@ -113,3 +113,81 @@ relationship, authenticated reviewer admission, or graph publication.
 Unsupported narrative references, ambiguous or multiple captions, partial pages and
 unsupported layout abstain. No model call, protected result schema or
 publication authority is introduced.
+
+### Printed FIR exhibit-to-crime reference
+
+The same opt-in artifact now also observes an explicit bounded printed
+`registered Ex.P… First Information Report in Crime No…` cue. The typed
+endpoints are EXHIBIT and CRIME_REFERENCE. All spans refer to the exact
+physical page and canonical Unicode/UTF-8 source bytes. It records only a printed judgment reference, not the narrator,
+registration itself, or that the report's assertions were independently
+established. The canonical
+scope is absent and explicitly marked missing; no entity resolution,
+accepted relationship, model admission, publication or graph write follows.
+Duplicate/conflicting exhibit or crime mappings within a page, nearby
+negation/uncertainty, malformed identifiers, incomplete/partial pages,
+and cross-page joins withhold. The evidence span is the matched direct
+phrase only; surrounding bounded context excludes obvious ambiguity,
+never expands a quotation merely to match the reference.
+
+Initial frozen same-corpus comparison (superseded candidate kept for audit), 22 pages, source code
+7345bc9621012843d24c106dcb2d21fd1f0eef5b after main
+f84236aa885f6cb7ce37f174eebd1a0618196e16:
+packet SHA-256 43331091b1e118782c9848ed7b3cedfc8725b59692dd3514ef71d99f77bc71b4,
+independent graph gold SHA-256 639f223196fd167a8fa390ad628342fe14ad8e75ba2fc7384dd9b1e3d6ffa6db,
+existing scorer SHA-256 58ca7996502c5de38644a706e3cb5a26d033a07d040921ba38d38fcaf9aeb70c.
+
+| Metric (10 frozen reference relationships) | Base | Candidate |
+| --- | ---: | ---: |
+| Valid literal graph-observation rows | 8 | 9 |
+| Exact endpoint type/label/page matches | 6 | 7 |
+| Full frozen evidence witness matches | 4 | 4 |
+| Strict attribution/scope/full evidence matches | 1 | 1 |
+| Scope-missing rows | 7 | 8 |
+
+All eight prior observations and default discovery bytes are unchanged.
+A useful new source locator is one exact 80-character printed FIR/exhibit
+link (the complete frozen narrative witness is 339 characters, so it
+earns no extra full/strict credit). This is same-case rule development,
+not held-out generalization or extraction precision. 111 focused offline
+tests passed, including fictional and malformed/ambiguity/offset controls.
+No model, protected transport, data store or runtime was invoked.
+
+Alternating 21 warmed, same-process discovery calls per version, excluding
+fixture load and scoring: median 77.231 → 77.977 ms; ranges 76.529–80.055
+and 77.224–79.997 ms respectively. This is a small model-free local timing
+sample rather than an end-to-end latency benchmark. Aggregate receipt
+SHA-256 9fba4e1bb75808bd4bfc43414326e8c4b943ef137ebac99bfd289ba50d6d1537;
+replay comparison script SHA-256 42d4d65f6204c5d178f8ccff4d60885a698c1f63cb451037b62b69412169cee8.
+The private frozen material and local receipts remain outside Git.
+
+Superseding correction and comparison: source
+43f08fd31ce39f418136270f27d6571da98ffe44 on merged main
+13c11b85c6342cfa273a18821a4b51576708836f. Horizontal whitespace runs
+are nonoverlapping and possessive; the ambiguity scan uses only surrounding
+text, excluding the matched Crime No. Narrator identity remains unspecified.
+The first narrow correction exposed two self-rejection regressions, which
+are corrected; final 113 focused tests pass, including long malformed
+whitespace and explicit counsel context. Exact frozen counts above are
+unchanged (scope remains missing; no strict gain). New warmed alternating
+21-call medians 79.068 → 78.812 ms; ranges 77.205–101.344 and
+77.163–82.391 ms. No meaningful latency improvement is claimed. Corrected
+aggregate receipt SHA-256
+b3a7c1439c39bdaee5796e68f38f8e48cd9b0b6d216a3346dc9b1611ee66701b;
+comparison replay script SHA-256
+c5958924660cced761386bc0227eff9ed688c682e18a6ff11703c922a7b71b6e.
+
+Codex boundary correction: source fa43dafc7d41b1d52bb4684eb5a640629a1c88bd
+withholds straight/typographic apostrophe contracted negatives and dotted
+numeric Crime identifier continuations (matching the preexisting atomic
+literal suffix guard); a normal sentence period is not part of the locator.
+119 focused tests pass, including both contracted-negation variants, dotted
+suffix rejection and a valid sentence-ending positive. The frozen comparison
+still reports 8→9 literal rows, 6→7 typed matches, 4→4 full and 1→1 strict,
+with all eight previous rows unchanged. Alternating warmed median 77.983 →
+78.219 ms, ranges 76.987–79.625 and 77.113–80.227 ms respectively, no speed
+claim. The latest aggregate receipt SHA-256 is
+7c00ed2f21e268662d53aab17d5f65ca925afe54ebc8a7fa56932879fdc18c8e;
+comparison replay script SHA-256
+e06ef6a110fe3132829e5bcf3d090f8893c388dec49e5c370ec8b67bf774afc0.
+Prior receipts and the earlier test failure remain preserved.

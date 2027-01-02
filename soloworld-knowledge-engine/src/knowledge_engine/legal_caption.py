@@ -180,12 +180,13 @@ def _span(text, start, end):
 
 
 def _row(binding, page, match, relation, object_group, object_type, quote_start, quote_end, *, scope_missing,
-         source_attribution="judgment_caption_explicit_role", cue_group="cue"):
+         source_attribution="judgment_caption_explicit_role", cue_group="cue",
+         subject_group="name", subject_type="PERSON"):
     text = page["text"]
     if (quote_end - quote_start > 2048
             or exact_match(text, text[quote_start:quote_end]) != (quote_start, quote_end)):
         return None
-    subject = {"type": "PERSON", **_span(text, *match.span("name"))}
+    subject = {"type": subject_type, **_span(text, *match.span(subject_group))}
     target = {"type": object_type, **_span(text, *match.span(object_group))}
     quote = _span(text, quote_start, quote_end)
     cue = _span(text, *match.span(cue_group))
@@ -266,6 +267,50 @@ def _witness_rows(binding, page):
                 yield row
 
 
+# Printed judgment reference only; the narrator is not inferred. The exact phrase is a
+# literal relation, not proof that registration actually happened.
+_FIR_EXHIBIT = re.compile(
+    r"(?i)\b(?P<cue>registered)[ \t]+(?P<exhibit>Ex\.P-?[0-9]{1,4})[ \t]+"
+    r"First[ \t]*+(?:\r?\n[ \t]*+){0,2}Information[ \t]+Report[ \t]+in[ \t]+"
+    r"(?P<crime>Crime[ \t]+No\.?[ \t]*[0-9]{1,8}/[0-9]{4})(?![\w/-]|\.\d)"
+)
+_FIR_AMBIGUOUS = re.compile(
+    r"(?i)\b(?:not|no|nor|never|cannot|without|if|whether|would|could|should|might|"
+    r"denied|disputed|disputes|alleged|claimed|instead|purported|hypothetical|\w+n['’]t)\b"
+)
+
+
+def _fir_exhibit_rows(binding, page):
+    text = page["text"]
+    matches = list(_FIR_EXHIBIT.finditer(text))
+    if len(matches) > 16:
+        return
+    exhibits, crimes = {}, {}
+    for m in matches:
+        exhibit = re.sub(r"[-\s]", "", m["exhibit"]).casefold()
+        crime = re.sub(r"[.\s]", "", m["crime"]).casefold()
+        exhibits.setdefault(exhibit, []).append(m)
+        crimes.setdefault(crime, []).append(m)
+    for m in matches:
+        exhibit = re.sub(r"[-\s]", "", m["exhibit"]).casefold()
+        crime = re.sub(r"[.\s]", "", m["crime"]).casefold()
+        # Withhold duplicate/conflicting pairings and nearby uncertainty;
+        # never borrow certainty or context from a second page. Context
+        # is a conservative rejection check, not an enlarged evidence span.
+        if len(exhibits[exhibit]) != 1 or len(crimes[crime]) != 1:
+            continue
+        before = text[max(0, m.start()-160):m.start()]
+        after = text[m.end():min(len(text), m.end()+80)]
+        if _FIR_AMBIGUOUS.search(before) or _FIR_AMBIGUOUS.search(after):
+            continue
+        row = _row(binding, page, m, "FIR_EXHIBIT_REFERENCES_CRIME", "crime",
+                   "CRIME_REFERENCE", *m.span(), scope_missing=True,
+                   subject_group="exhibit", subject_type="EXHIBIT",
+                   source_attribution="judgment_printed_fir_exhibit_reference")
+        if row is not None:
+            yield row
+
+
 def observations(binding, eligible):
     """Only the existing atomic-discovery validated page roster is supplied here."""
     rows = []
@@ -285,4 +330,5 @@ def observations(binding, eligible):
                     rows.append(row)
         rows.extend(_counsel_rows(binding, page))
         rows.extend(_witness_rows(binding, page))
+        rows.extend(_fir_exhibit_rows(binding, page))
     return {"schema": SCHEMA, "observations": rows}
