@@ -1044,6 +1044,10 @@ class CanonicalMachineJwtTests(TestCase):
         sha=sha256(ca_pem).hexdigest()
         secret,capability="synthetic-ke-client-secret","a"*64
         grants=[]; packet_calls=[]; statuses={}; scopes={}; credentials={}
+        interop_command=json.loads(os.environ.get("KE_RESULT_INTEROP_COMMAND_JSON","[]"))
+        assert isinstance(interop_command,list) and all(isinstance(x,str) for x in interop_command)
+        interop_state={}
+        bff_forms=[]
 
         class Reply(BaseHTTPRequestHandler):
             def log_message(self,*_):pass
@@ -1064,7 +1068,15 @@ class CanonicalMachineJwtTests(TestCase):
                 expected={"grant_type":["client_credentials"],"client_id":["fixture-ke-client"],"client_secret":[secret]}
                 if self.path!="/realms/fixture/protocol/openid-connect/token":
                     return self.reply(403,{})
-                if form==expected:
+                bff={"grant_type":["client_credentials"],"client_id":["fixture-bff-client"],
+                     "client_secret":["synthetic-bff-client-secret"]}
+                if interop_command and form==bff:
+                    bff_forms.append("dispatch")
+                    issued=token(send_profile)
+                elif interop_command and form=={**bff,"scope":["ke-result-pull"]}:
+                    bff_forms.append("result")
+                    issued=token(result_send_profile)
+                elif form==expected:
                     issued=credentials["machine"]
                 elif form=={**expected,"scope":["ke-result-response"]}:
                     # The actual standard scope parameter selects the signed
@@ -1081,8 +1093,23 @@ class CanonicalMachineJwtTests(TestCase):
                 value=json.loads(self.rfile.read(int(self.headers["Content-Length"])))
                 op=self.path.rsplit("/",1)[-1];job=value.get("jobId")
                 packet_calls.append((job,op))
+                presented=self.headers.get("X-KE-Job-Capability")
+                if (job not in scopes and interop_state and
+                        self.headers.get("Authorization")=="Bearer "+credentials["machine"] and
+                        isinstance(presented,str)):
+                    reserve=json.loads((interop_state["base"]/"reserve.json").read_bytes())
+                    metadata=reserve["dispatch"]
+                    if (set(reserve)=={"dispatch","capabilitySha256"} and
+                            set(metadata)=={"schema","binding","attemptId","leaseExpiresAt"} and
+                            metadata["schema"]==DISPATCH_SCHEMA and
+                            metadata["binding"]=={**interop_state["binding"],"jobId":job} and
+                            reserve["capabilitySha256"]==sha256(presented.encode()).hexdigest()):
+                        scopes[job]=(metadata,interop_state["packet"])
+                        statuses[job]=dict(consumed=False,stale=False,interrupt=False,slow=False,
+                                           capabilitySha256=reserve["capabilitySha256"])
+                cap_sha=statuses.get(job,{}).get("capabilitySha256",sha256(capability.encode()).hexdigest())
                 if (self.headers.get("Authorization")!="Bearer "+credentials["machine"]
-                        or self.headers.get("X-KE-Job-Capability")!=capability or
+                        or not isinstance(presented,str) or sha256(presented.encode()).hexdigest()!=cap_sha or
                         set(value)!={"jobId","attemptId","nonce"} or not _uuid(job)
                         or job not in scopes or op not in ("packet","observe")):
                     return self.reply(403,{})
@@ -1684,6 +1711,60 @@ class CanonicalMachineJwtTests(TestCase):
                         self.assertEqual(len(calls),before)
                         self.assertFalse((checkpoints/withheld_dispatch["binding"]["jobId"]/"workspace.json").exists())
                         self.assertEqual(post(port,withheld_dispatch)[0],503)
+                        if interop_command:
+                            # Cross-language bridge: retain the same actual synthetic
+                            # issuer, packet reader, TLS receiver and stock checkpoint.
+                            # The Java client reserves a fresh job and sends the raw
+                            # capability only over the existing TLS connection.
+                            import subprocess
+                            seeded=dispatch(legal=True)
+                            seeded_job=seeded["binding"]["jobId"]
+                            _,seeded_packet=scopes.pop(seeded_job)
+                            statuses.pop(seeded_job)
+                            interop_dir=base/"interop";interop_dir.mkdir(mode=0o700)
+                            ca_file=interop_dir/"ca.pem";ca_file.write_bytes(ca_pem);ca_file.chmod(0o600)
+                            manifest=interop_dir/"interop.json"
+                            manifest.write_bytes(encode({"issuer":issuer,"origin":f"https://127.0.0.1:{port}",
+                                "caPem":str(ca_file),"caSha256":sha,"binding":seeded["binding"]}))
+                            manifest.chmod(0o600)
+                            interop_state.update(base=interop_dir,binding=seeded["binding"],packet=seeded_packet)
+                            env={**os.environ,"SWI_KE_CROSS_LANGUAGE_FIXTURE":str(manifest)}
+                            java_log=interop_dir/"java.log"
+                            before_grants=len(grants);before_calls=len(calls)
+                            with java_log.open("wb") as output:
+                                proc=subprocess.Popen(interop_command,env=env,stdout=output,stderr=subprocess.STDOUT)
+                                try:
+                                    end=time.monotonic()+40
+                                    while not (interop_dir/"acked").exists() and proc.poll() is None and time.monotonic()<end:
+                                        time.sleep(.03)
+                                    self.assertTrue((interop_dir/"acked").exists(),java_log.read_text()[-12000:])
+                                    reserve=json.loads((interop_dir/"reserve.json").read_bytes())
+                                    actual_dispatch=reserve["dispatch"]
+                                    self.assertIn(actual_dispatch["binding"]["jobId"],scopes)
+                                    with patch.object(Workspace,"stage_admitted_native",original_stage):
+                                        actual_worker=CanonicalNativeWorker(receiver,lambda:dict(config))
+                                        result,actual_material=actual_worker._run_once_pending()
+                                    self.assertEqual(result,"incomplete")
+                                    self.assertEqual(len(json.loads(actual_material)["proposals"]),7)
+                                    self.assertEqual(len(calls),before_calls+2)
+                                    # Atomic publication of actual captured bytes; Java
+                                    # independently decodes exact result and current
+                                    # readback. Never write the raw packet token.
+                                    ready_tmp=interop_dir/"ready.tmp";ready_tmp.write_bytes(actual_material);ready_tmp.chmod(0o600)
+                                    ready_tmp.rename(interop_dir/"ready.json")
+                                    self.assertEqual(proc.wait(timeout=35),0,java_log.read_text()[-12000:])
+                                    print(java_log.read_text()[-12000:],flush=True)
+                                    self.assertEqual(bff_forms,["dispatch","result"])
+                                    self.assertEqual(len(grants),before_grants+4)
+                                    self.assertEqual(pull(port,challenge(actual_dispatch))[0],503)
+                                    self.assertEqual(len(grants),before_grants+4)
+                                    print("CROSS_LANGUAGE_RESULT_PASS",sha256(actual_material).hexdigest(),
+                                          "bytes",len(actual_material),"proposals",len(json.loads(actual_material)["proposals"]),flush=True)
+                                finally:
+                                    if proc.poll() is None:
+                                        proc.terminate()
+                                        try:proc.wait(timeout=3)
+                                        except subprocess.TimeoutExpired:proc.kill();proc.wait(timeout=3)
 
 
 class NativeWorkspaceLedgerTests(TestCase):
