@@ -142,6 +142,56 @@ def native_legal_literals(binding, pages, selected):
             "sourceBindingSha256":digest(encode(binding)),"observations":observations}
 
 
+def pending_native_literal_proposals(binding, pages, private):
+    """Project the existing complete native frame to SQL50's closed wire.
+
+    Inputs must be supplied by the future independent result verifier, after
+    authenticating the current binding and original sealed final checkpoint.
+    This pure compatibility check neither establishes such authority nor
+    writes results, permits recovery, or accepts a literal as a fact.
+    """
+    from datetime import datetime, timezone
+    from knowledge_engine.canonical_job_packet import _expiry
+    from knowledge_engine.native_extraction_configuration import CHECKPOINT_SCHEMA
+    require(type(binding) is dict and binding.get("schema") == CHECKPOINT_SCHEMA
+            and _expiry(binding["leaseExpiresAt"]) > datetime.now(timezone.utc)
+            and type(private) is dict and set(private) == {"bundle", "provisional_occurrence_ids",
+                "quarantined_occurrence_ids", "provisional_legal_literals"}
+            and len(encode(private)) <= MAX_FRAME)
+    bundle = private["bundle"]
+    require(type(bundle) is dict and set(bundle) == {"binding", "rows", "raw_provider_groups"}
+            and type(bundle["rows"]) is list and 1 <= len(bundle["rows"]) <= 10000)
+    # Reuse the validated stock association and exact native page roster;
+    # never trust an independently supplied list of literal observations.
+    recomputed, _ = project_native_fixture(bundle,[row["engine"] for row in bundle["rows"]],binding,pages)
+    require(encode(private) == encode(recomputed))
+    rows = recomputed["provisional_legal_literals"]["observations"]
+    require(len(rows) <= 1000)
+    allowed = {"person": {"ke013.printed_judge_slot", "ke013.printed_advocate_slot"},
+               "fir_crime": {"ke013.explicit_fir_number", "ke013.native_existing_fir_crime"},
+               "cnr": {"ke013.native_existing_cnr"}}
+    output, ids, spans = [], set(), set()
+    for row in rows:
+        a,b = row["codepoints"]
+        qa,qb = row["quoteCodepoints"]
+        ua,ub = row["utf8"]
+        uqa,uqb = row["quoteUtf8"]
+        identity = row["occurrenceId"]
+        span = (row["revisionId"],row["category"],a,b)
+        require(row["ruleId"] in allowed.get(row["category"], set())
+                and qb - qa <= 4000 and identity not in ids and span not in spans)
+        ids.add(identity)
+        spans.add(span)
+        output.append({**{k:row[k] for k in ("occurrenceId", "category", "ruleId", "revisionId",
+                "physicalPage", "pageTextSha256", "literal", "literalSha256", "quoteSha256")},
+            "start":a, "end":b, "utf8Start":ua, "utf8End":ub,
+            "quoteStart":qa, "quoteEnd":qb, "quoteUtf8Start":uqa, "quoteUtf8End":uqb})
+    # SQL50 also independently checks its own JSONB byte length and lease.
+    require(len(json.dumps(output,ensure_ascii=False,allow_nan=False).encode("utf-8")) <= 1048576
+            and _expiry(binding["leaseExpiresAt"]) > datetime.now(timezone.utc))
+    return output
+
+
 def _project(bundle, candidates, item, pages, *, native):
     require(type(bundle) is dict and set(bundle) >= {"binding", "rows", "raw_provider_groups"})
     require(len(encode(bundle)) <= MAX_FRAME)
