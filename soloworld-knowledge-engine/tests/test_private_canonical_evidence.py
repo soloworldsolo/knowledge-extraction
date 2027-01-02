@@ -1508,6 +1508,45 @@ class CanonicalMachineJwtTests(TestCase):
                         self.assertEqual(len(calls),before+2)
                         with self.assertRaises(EvidenceError):stale_worker._run_once_pending()
                         before=len(calls)
+                        # Runtime proof runs after a live authenticated
+                        # observe. Advance the session's controlled clock to
+                        # its *actual signed lease deadline* inside only the
+                        # final runtime proof, not at admission or provider
+                        # call. A completed proof cannot release late bytes.
+                        late_dispatch=dispatch(legal=True)
+                        self.assertEqual(post(port,late_dispatch)[0],202)
+                        from knowledge_engine.occurrence_compatibility import NativeAdmittedWorkspace
+                        from knowledge_engine.canonical_job_packet import _expiry
+                        original_current=NativeAdmittedWorkspace.current
+                        armed=[];releasing=[];crossed=[]
+                        def arm_after_final(workspace,capture):
+                            result=original_stage(workspace,capture)
+                            self.assertEqual(result,"incomplete")
+                            armed.append(workspace._native_fixture)
+                            return result
+                        def marked_current(scope,phase):
+                            if armed and scope is armed[0] and phase=="release":
+                                releasing.append(scope)
+                                try:return original_current(scope,phase)
+                                finally:releasing.pop()
+                            return original_current(scope,phase)
+                        def delayed_runtime_proof():
+                            if releasing:
+                                scope=releasing[0]
+                                expiry=_expiry(late_dispatch["leaseExpiresAt"])
+                                self.assertEqual(scope.binding["leaseExpiresAt"],late_dispatch["leaseExpiresAt"])
+                                self.assertLess(scope._session._now(),expiry)
+                                scope._session._clock=lambda:expiry
+                                crossed.append(expiry)
+                            return dict(config)
+                        with patch.object(Workspace,"stage_admitted_native",arm_after_final), \
+                             patch.object(NativeAdmittedWorkspace,"current",marked_current):
+                            late_worker=CanonicalNativeWorker(receiver,delayed_runtime_proof)
+                            self.assertEqual(late_worker._run_once_pending(),("withheld",None))
+                        self.assertEqual(len(crossed),1)
+                        self.assertEqual(len(calls),before+2)
+                        with self.assertRaises(EvidenceError):late_worker._run_once_pending()
+                        before=len(calls)
                         withheld_dispatch=dispatch()
                         self.assertEqual(post(port,withheld_dispatch)[0],202)
                         withheld_worker=CanonicalNativeWorker(receiver,lambda:{**config,"model":"other"})

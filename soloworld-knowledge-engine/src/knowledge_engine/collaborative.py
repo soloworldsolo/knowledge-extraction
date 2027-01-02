@@ -1783,6 +1783,10 @@ class Workspace:
                 # Recheck the current live packet/lease after every material
                 # read; the resulting digest does not confer a new purpose.
                 native.current("release")
+                # External runtime proof follows the authenticated observe
+                # and may outlast the lease or machine token. Recheck local
+                # expiry immediately after that proof, without another I/O.
+                native._session._now()
                 return result
         except (WorkspaceError,DurableHold,ValueError,EvidenceError,OSError,TypeError,KeyError,AttributeError):
             raise DurableHold("Native final custody withheld") from None
