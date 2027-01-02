@@ -260,7 +260,7 @@ class CanonicalDispatchAdmission:
         from pathlib import Path
         import os
         import stat
-        from threading import Lock
+        from threading import Event, Lock
         from knowledge_engine.canonical_machine_auth import MachineJwtVerifier, MachineClientGrant
         from knowledge_engine.protected_https import ProtectedHttps
         from knowledge_engine.native_extraction_configuration import require_dispatch_config
@@ -294,6 +294,8 @@ class CanonicalDispatchAdmission:
         self._sender, self._grant, self._packet = sender, grant, packet_transport
         self._config = config
         self._lock, self._job, self._taken, self._ready, self._closed = Lock(), None, False, False, False
+        self._available = Event()
+        self._stopping = False
 
     def _reserve(self, job):
         import os
@@ -327,7 +329,7 @@ class CanonicalDispatchAdmission:
                 retained = _result_material(self._pending_result)
                 if datetime.now(timezone.utc) >= _expiry(retained["leaseExpiresAt"]):
                     self._pending_result = None
-            _need(not self._closed and self._job is None and self._pending_result is None and _digest(capability)
+            _need(not self._closed and not self._stopping and self._job is None and self._pending_result is None and _digest(capability)
                   and type(deadline) is float and 0 < deadline-time.monotonic() <= self.ACK_BUDGET_SECONDS)
             sender = self._sender.verify(sender_bearer, deadline=deadline)
             value = _decode(raw, _MAX_METADATA)
@@ -376,9 +378,10 @@ class CanonicalDispatchAdmission:
         """After the handler verifies its remaining budget, publish once."""
         with self._lock:
             self._match_ack(ack)
-            _need(not self._closed and deadline == self._job.session._deadline)
+            _need(not self._closed and not self._stopping and deadline == self._job.session._deadline)
             self._job.session.admitted()  # Rechecks sender, lease and deadline.
             self._ready = True
+            self._available.set()
 
     def withdraw_pending_ack(self, ack):
         """No ACK started: preserve intent but withhold the handoff."""
@@ -387,9 +390,21 @@ class CanonicalDispatchAdmission:
             self._job.session.close()
             self._job, self._taken, self._ready = None, False, False
 
+    def wait_ready(self, stop):
+        if stop.is_set():
+            return False
+        self._available.wait()
+        return not stop.is_set()
+
+    def stop_worker(self):
+        with self._lock:
+            self._stopping = True
+            self._available.set()
+
     def take(self):
         with self._lock:
-            _need(not self._closed and self._job is not None and self._ready and not self._taken)
+            self._available.clear()
+            _need(not self._closed and not self._stopping and self._job is not None and self._ready and not self._taken)
             try:
                 self._job.session.reconcile_checkpoint("inspect")
             except Exception:
