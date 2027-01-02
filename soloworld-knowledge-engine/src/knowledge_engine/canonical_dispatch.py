@@ -20,6 +20,8 @@ from knowledge_engine.evidence_client import EvidenceError
 
 DISPATCH_SCHEMA = "KE_PRIVATE_CANONICAL_DISPATCH_V2"
 RESULT_PULL_SCHEMA = "KE_PRIVATE_CANONICAL_RESULT_PULL_V1"
+RESULT_READY_SCHEMA = "KE_PRIVATE_CANONICAL_RESULT_READY_V1"
+RESULT_READY_RESPONSE_SCHEMA = "KE_PRIVATE_CANONICAL_RESULT_READY_RESPONSE_V1"
 RESULT_RESPONSE_SCHEMA = "KE_PRIVATE_CANONICAL_RESULT_RESPONSE_V1"
 _RESULT_MAX = 2 * 1024 * 1024
 _FIELDS = {"schema", "binding", "attemptId", "leaseExpiresAt"}
@@ -425,7 +427,7 @@ class CanonicalDispatchAdmission:
             self._pending_result = material
 
     def pull_result(self, raw, *, sender_bearer, deadline):
-        """Separate RESULT-only signed audience, one exact current lease take.
+        """Separate RESULT-only signed audience. Metadata probe or one exact lease take.
 
         BFF must independently observe current committed issuer binding before
         and after this TLS exchange. No SQL RESULT authority is derived here.
@@ -436,12 +438,44 @@ class CanonicalDispatchAdmission:
                   and 0 < deadline-time.monotonic() <= self.ACK_BUDGET_SECONDS)
             value = _decode(raw,512)
             _need(type(value) is dict and set(value) == {"schema","jobId","attemptId","leaseExpiresAt","nonce"}
-                  and value["schema"] == RESULT_PULL_SCHEMA
+                  and value["schema"] in (RESULT_PULL_SCHEMA, RESULT_READY_SCHEMA)
                   and all(_uuid(value[k]) for k in ("jobId","attemptId","nonce")))
             expiry = _expiry(value["leaseExpiresAt"])
             sender = self._result_sender.verify(sender_bearer,deadline=deadline,result_scope="ke-result-pull")
             with self._lock:
-                _need(not self._closed and self._job is None and self._pending_result is not None)
+                _need(not self._closed)
+                if value["schema"] == RESULT_READY_SCHEMA:
+                    # Metadata only. Never clear, take, return or log the slot;
+                    # report pending only for the exact acknowledged live job.
+                    if self._job is not None:
+                        job = self._job
+                        _need(self._ready and value["jobId"] == _decode(job.session._binding_json,_MAX_BINDING)["jobId"]
+                              and value["attemptId"] == job.session._attempt_id
+                              and value["leaseExpiresAt"] == job.session._lease_expires_at)
+                        job.session._now()
+                        outcome = "PENDING"
+                    else:
+                        _need(self._pending_result is not None)
+                        material = _result_material(self._pending_result)
+                        _need(value["jobId"] == material["binding"]["jobId"]
+                              and value["attemptId"] == material["attemptId"]
+                              and value["leaseExpiresAt"] == material["leaseExpiresAt"])
+                        outcome = "READY"
+                    now = datetime.now(timezone.utc)
+                    _need(now < expiry and now.timestamp() < sender.expires_at and time.monotonic() < deadline)
+                    from knowledge_engine.occurrence_compatibility import encode
+                    body = encode({"schema":RESULT_READY_RESPONSE_SCHEMA,"jobId":value["jobId"],
+                        "attemptId":value["attemptId"],"leaseExpiresAt":value["leaseExpiresAt"],
+                        "nonce":value["nonce"],"outcome":outcome})
+                    bearer,identity = self._result_grant.acquire(deadline=deadline,result_scope="ke-result-response")
+                    now = datetime.now(timezone.utc)
+                    _need(len(body) <= 512 and now < expiry
+                          and now.timestamp() < min(sender.expires_at,identity.expires_at)
+                          and time.monotonic() < deadline)
+                    if self._job is not None:
+                        self._job.session._now()
+                    return body,bearer,min(expiry.timestamp(),sender.expires_at,identity.expires_at)
+                _need(self._job is None and self._pending_result is not None)
                 material = _result_material(self._pending_result)
                 now = datetime.now(timezone.utc)
                 if now >= _expiry(material["leaseExpiresAt"]):
