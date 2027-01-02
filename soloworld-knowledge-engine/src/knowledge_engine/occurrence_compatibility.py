@@ -84,9 +84,11 @@ def native_legal_literals(binding, pages, selected):
     co-observation, not semantic/category or claim corroboration.
     """
     from knowledge_engine.atomic_literal import explicit_legal_proposals
-    from knowledge_engine.native_extraction_configuration import CHECKPOINT_SCHEMA
+    from knowledge_engine.native_extraction_configuration import CHECKPOINT_SCHEMA, LITERAL_CHECKPOINT_SCHEMA
     from knowledge_engine.structured_probe import PATTERNS, normalized
-    require(binding.get("schema") == CHECKPOINT_SCHEMA)
+    require(binding.get("schema") in (CHECKPOINT_SCHEMA,LITERAL_CHECKPOINT_SCHEMA))
+    if binding.get("schema") == LITERAL_CHECKPOINT_SCHEMA:
+        require(type(selected) is list and not selected)
     publication = native_fixture_publication(binding,pages)
     stock = {}
     for row in selected:
@@ -165,7 +167,21 @@ def pending_native_literal_proposals(binding, pages, private):
     # never trust an independently supplied list of literal observations.
     recomputed, _ = project_native_fixture(bundle,[row["engine"] for row in bundle["rows"]],binding,pages)
     require(encode(private) == encode(recomputed))
-    rows = recomputed["provisional_legal_literals"]["observations"]
+    return _pending_literal_wire(binding,recomputed["provisional_legal_literals"]["observations"])
+
+
+def pending_provider_free_literals(binding, pages, frame):
+    from knowledge_engine.native_extraction_configuration import LITERAL_CHECKPOINT_SCHEMA
+    require(type(binding) is dict and binding.get("schema") == LITERAL_CHECKPOINT_SCHEMA
+            and type(frame) is dict and len(encode(frame)) <= MAX_FRAME)
+    recomputed = native_legal_literals(binding,pages,[])
+    require(encode(recomputed) == encode(frame))
+    return _pending_literal_wire(binding,recomputed["observations"])
+
+
+def _pending_literal_wire(binding, rows):
+    from datetime import datetime, timezone
+    from knowledge_engine.canonical_job_packet import _expiry
     require(len(rows) <= 1000)
     allowed = {"person": {"ke013.printed_judge_slot", "ke013.printed_advocate_slot"},
                "fir_crime": {"ke013.explicit_fir_number", "ke013.native_existing_fir_crime"},
@@ -332,15 +348,19 @@ def native_fixture_publication(binding, pages):
     """Verify the exact native page UUID roster against expected V2 publication."""
     from knowledge_engine.canonical_job_packet import _binding, _expiry
     from knowledge_engine.private_canonical_evidence import _uuid, verify_projection
-    require(type(binding) is dict and _uuid(binding.get("attemptId"))
-            and type(binding.get("model")) is str and 0 < len(binding["model"]) <= 256)
-    if binding.get("schema") == "KE_CANONICAL_DISPATCH_FIXTURE_CHECKPOINT_V2":
+    from knowledge_engine.native_extraction_configuration import LITERAL_CHECKPOINT_SCHEMA, checkpoint_literal_config
+    require(type(binding) is dict and _uuid(binding.get("attemptId")))
+    if binding.get("schema") == LITERAL_CHECKPOINT_SCHEMA:
+        require(checkpoint_literal_config(binding) is not None)
+    elif binding.get("schema") == "KE_CANONICAL_DISPATCH_FIXTURE_CHECKPOINT_V2":
+        require(type(binding.get("model")) is str and 0 < len(binding["model"]) <= 256)
         require(set(binding) == _NATIVE_BINDING and
                 all(type(binding[k]) is str and _HEX.fullmatch(binding[k])
                     for k in ("model_manifest_sha256", "parser_sha256")))
     else:
         from knowledge_engine.native_extraction_configuration import CHECKPOINT_SCHEMA, require_native_config
-        require(binding.get("schema") == CHECKPOINT_SCHEMA and
+        require(type(binding.get("model")) is str and 0 < len(binding["model"]) <= 256
+                and binding.get("schema") == CHECKPOINT_SCHEMA and
                 set(binding) == {"schema","job_binding","attemptId","leaseExpiresAt","model","nativeExtractionConfig"})
         config = require_native_config(binding["nativeExtractionConfig"],
             expected_sha256=binding["job_binding"]["extractionConfigSha256"])

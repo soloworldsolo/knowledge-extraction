@@ -20,8 +20,9 @@ class DurableHold(RuntimeError):
 class DurableExtraction:
     """Requires private directory custody and authoritative reconcile on each operation."""
     def __init__(self, directory: Path, binding: dict, reconcile, *, provider_current=None):
-        from knowledge_engine.native_extraction_configuration import checkpoint_native_config
+        from knowledge_engine.native_extraction_configuration import checkpoint_native_config, checkpoint_literal_config
         self._native_config = checkpoint_native_config(binding)
+        self._literal_config = checkpoint_literal_config(binding)
         if provider_current is not None and (self._native_config is None or not callable(provider_current)):
             raise DurableHold("Native provider owner proof required")
         self._provider_current = provider_current
@@ -129,7 +130,7 @@ class DurableExtraction:
     def _predecessor(name):
         if name.startswith("B_INPUT_PLAN/"):
             return "B_INPUT_PLAN"
-        return {"EVIDENCE_BOUND":"BINDING", "DISPATCH_ADMITTED":"EVIDENCE_BOUND", "INPUT_BOUND":"BINDING", "PARSED_GROUPED":"INPUT_BOUND",
+        return {"EVIDENCE_BOUND":"BINDING", "DISPATCH_ADMITTED":"EVIDENCE_BOUND", "LITERAL_FINAL_PREPARED":"DISPATCH_ADMITTED", "INPUT_BOUND":"BINDING", "PARSED_GROUPED":"INPUT_BOUND",
                 "ORDERED_A_COMMITTED":"PARSED_GROUPED", "B_INPUT_PLAN":"ORDERED_A_COMMITTED",
                 "B_OUTPUTS":"B_INPUT_PLAN", "NATIVE_FINAL_PREPARED":"B_OUTPUTS"}.get(name)
 
@@ -146,6 +147,10 @@ class DurableExtraction:
         return data["sha256"]
 
     def stage(self, name, payload):
+        literal_stages = {"BINDING","EVIDENCE_BOUND","DISPATCH_ADMITTED","LITERAL_FINAL_PREPARED"}
+        if (self._literal_config is not None and name not in literal_stages
+                or self._literal_config is None and name == "LITERAL_FINAL_PREPARED"):
+            raise DurableHold("Literal checkpoint mode mismatch")
         predecessor = self._predecessor(name)
         previous = self.require_stage(predecessor) if predecessor is not None else None
         filename = "stage-" + _digest(name.encode())
@@ -195,10 +200,33 @@ class DurableExtraction:
         self._assert_custody()
         return records,payloads
 
+    def literal_final_records(self):
+        if self.fd is None or self._literal_config is None or self._groups:
+            raise DurableHold("Literal checkpoint scope withheld")
+        self._assert_custody()
+        records, payloads, hashes = [], {}, {}
+        for name in ("BINDING","EVIDENCE_BOUND","DISPATCH_ADMITTED","LITERAL_FINAL_PREPARED"):
+            digest = self.require_stage(name)
+            raw = self._read("stage-" + _digest(name.encode()))
+            value = json.loads(raw)
+            if (set(value) != {"binding","name","sha256","predecessor","payload"}
+                    or value["binding"] != self.binding or value["name"] != name
+                    or value["predecessor"] != hashes.get(self._predecessor(name))
+                    or value["sha256"] != digest or digest != _digest(_encode(value["payload"]))
+                    or _encode(value) != raw):
+                raise DurableHold("Literal checkpoint record mismatch")
+            records.append([name,_digest(raw)])
+            payloads[name] = value["payload"]
+            hashes[name] = digest
+        self._assert_custody()
+        return records,payloads
+
     def raw_groups(self):
         return [dict(group) for group in self._groups]
 
     def extract(self, lx, scope, **kwargs):
+        if self._literal_config is not None:
+            raise DurableHold("Provider forbidden for literal-only checkpoint")
         # Instantiate per invocation: never swap global provider transport.
         if version("langextract") != "1.7.2":
             raise DurableHold("unsupported provider contract")

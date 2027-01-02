@@ -30,9 +30,69 @@ class CanonicalNativeWorker:
         """
         return self._run_once(pending=True)
 
+    def _run_literal(self, job, *, pending):
+        from knowledge_engine.native_extraction_configuration import checkpoint_literal_config
+        from knowledge_engine.occurrence_compatibility import (native_legal_literals,
+            pending_provider_free_literals, encode)
+        from knowledge_engine.durable_extraction import DurableExtraction
+        from knowledge_engine.evidence_wire import canonical_sha256
+        from knowledge_engine.canonical_case_read import canonical_subject_sha256
+        binding = job.session.checkpoint_binding()
+        config = checkpoint_literal_config(binding)
+        if config is None or encode(job.checkpoint.binding_data) != encode(binding):
+            raise DurableHold("Literal admitted binding withheld")
+        pages = job.pages
+        def current(phase):
+            job.session.reconcile_checkpoint(phase)
+            observed = self._prove_runtime()
+            if type(observed) is not dict or encode(observed) != encode(config):
+                raise DurableHold("Literal runtime proof withheld")
+        cp = DurableExtraction(job.checkpoint.directory,binding,current)
+        with cp:
+            cp.require_stage("DISPATCH_ADMITTED")
+            cp.require_stage("EVIDENCE_BOUND")
+            current("inspect")
+            frame = native_legal_literals(binding,pages,[])
+            proposals = pending_provider_free_literals(binding,pages,frame)
+            current("commit")
+            cp.stage("LITERAL_FINAL_PREPARED",{"schema":"KE_LITERAL_FINAL_V1","frame":frame,
+                                                  "proposalsSha256":canonical_sha256(proposals)})
+            records, payloads = cp.literal_final_records()
+            expected = {"BINDING":{"binding":cp.binding,"schema":1},
+                "EVIDENCE_BOUND":{"pages":[{k:p[k] for k in ("page_number","revision_id","text_sha256")} for p in pages]},
+                "DISPATCH_ADMITTED":{"jobId":binding["job_binding"]["jobId"],"attemptId":binding["attemptId"],
+                                     "leaseExpiresAt":binding["leaseExpiresAt"],"pageCount":len(pages)},
+                "LITERAL_FINAL_PREPARED":{"schema":"KE_LITERAL_FINAL_V1",
+                    "frame":native_legal_literals(binding,pages,[]),"proposalsSha256":canonical_sha256(proposals)}}
+            if encode(payloads) != encode(expected):
+                raise DurableHold("Literal final custody withheld")
+            proposals = pending_provider_free_literals(binding,pages,payloads["LITERAL_FINAL_PREPARED"]["frame"])
+            current("release")
+            if not pending:
+                return "incomplete",None
+            machine = job.session._machine
+            pins = dict(records)
+            material = encode({"schema":"KE_NATIVE_PENDING_RESULT_MATERIAL_V1",
+                "binding":binding["job_binding"],"attemptId":binding["attemptId"],
+                "leaseExpiresAt":binding["leaseExpiresAt"],"workload":{"issuer":machine.issuer,
+                    "subjectSha256":canonical_subject_sha256(machine.issuer,machine.subject),
+                    "client":machine.client,"audience":machine.audience},
+                "custodySha256":canonical_sha256(["KE_LITERAL_FINAL_CUSTODY_V1",binding,records,payloads]),
+                "admissionSha256":pins["DISPATCH_ADMITTED"],"checkpointSha256":pins["LITERAL_FINAL_PREPARED"],
+                "proposals":proposals})
+            if len(material)>1048576+16384:
+                raise DurableHold("Literal final custody withheld")
+            current("release")
+        if self._admission.result_enabled:
+            self._admission._stage_result(job,material)
+        return "incomplete",material
+
     def _run_once(self, *, pending):
         job = self._admission.take()
         try:
+            from knowledge_engine.native_extraction_configuration import LITERAL_CHECKPOINT_SCHEMA
+            if job.session.checkpoint_binding()["schema"] == LITERAL_CHECKPOINT_SCHEMA:
+                return self._run_literal(job,pending=pending)
             from knowledge_engine.collaborative import Workspace
             from knowledge_engine import pipeline
             scope = NativeAdmittedWorkspace(job,self._prove_runtime)
