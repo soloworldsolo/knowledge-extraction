@@ -176,3 +176,18 @@ aggregate receipt SHA-256
 b3a7c1439c39bdaee5796e68f38f8e48cd9b0b6d216a3346dc9b1611ee66701b;
 comparison replay script SHA-256
 c5958924660cced761386bc0227eff9ed688c682e18a6ff11703c922a7b71b6e.
+
+Codex boundary correction: source fa43dafc7d41b1d52bb4684eb5a640629a1c88bd
+withholds straight/typographic apostrophe contracted negatives and dotted
+numeric Crime identifier continuations (matching the preexisting atomic
+literal suffix guard); a normal sentence period is not part of the locator.
+119 focused tests pass, including both contracted-negation variants, dotted
+suffix rejection and a valid sentence-ending positive. The frozen comparison
+still reports 8→9 literal rows, 6→7 typed matches, 4→4 full and 1→1 strict,
+with all eight previous rows unchanged. Alternating warmed median 77.983 →
+78.219 ms, ranges 76.987–79.625 and 77.113–80.227 ms respectively, no speed
+claim. The latest aggregate receipt SHA-256 is
+7c00ed2f21e268662d53aab17d5f65ca925afe54ebc8a7fa56932879fdc18c8e;
+comparison replay script SHA-256
+e06ef6a110fe3132829e5bcf3d090f8893c388dec49e5c370ec8b67bf774afc0.
+Prior receipts and the earlier test failure remain preserved.
