@@ -201,3 +201,24 @@ also occurred. Focused log SHA-256
 add20ec7599b0cde7396d68e42fdcea1447a871e1e1f3f4384e50cacb5ff9784;
 full relevant log SHA-256
 139349b5bc226484818478812317df1ec010bddeafa9f2ee69e95d2ff675ace9.
+
+
+### Closed pending-literal wire compatibility
+
+The pure `pending_native_literal_proposals` adapter recomputes the existing
+complete admitted-native final private frame against the supplied exact
+current binding, validated selected page roster and stock A/B occurrence
+association. It derives only the seventeen fields of Investigations SQL50
+(`50_ke_closed_pending_result.review.sql`, SHA-256
+`dff87e830a16477c48d857b5142b92762cceb3ca1ead9ce39698568d7b70e366`),
+with its reviewed literal categories, counts, duplicate and quote bounds.
+The original native output remains unchanged. No relation or accepted fact
+is represented by this projection.
+
+The adapter is not an enrollment or result verifier. An independently
+enrolled result-purpose verifier must first prove the original sealed
+checkpoint/admission custody and independently current exact job binding;
+SQL50 remains NOLOGIN-owner-only, with independent SQL readback and
+authority checks required. There is no machine invocation, new route,
+grant, automatic review or graph publication. The ordinary launcher
+remains disabled.

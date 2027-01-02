@@ -1348,6 +1348,48 @@ class CanonicalMachineJwtTests(TestCase):
                         with self.assertRaises(ValueError):
                             native_legal_literals({**revision["native_binding"],
                                 "schema":"KE_CANONICAL_DISPATCH_FIXTURE_CHECKPOINT_V2"},[native_page],[raw])
+                        # Derive SQL50's closed pending-only wire from the
+                        # actual sealed fixture frame; no DB call or result grant.
+                        from knowledge_engine.occurrence_compatibility import pending_native_literal_proposals
+                        native_binding=revision["native_binding"]
+                        unchanged=deepcopy(private)
+                        pending=pending_native_literal_proposals(native_binding,[native_page],private)
+                        self.assertEqual(len(pending),7)
+                        self.assertEqual(private,unchanged)
+                        self.assertEqual(pending_native_literal_proposals(native_binding,[native_page],private),pending)
+                        for row,native_row in zip(pending,literals["observations"],strict=True):
+                            self.assertEqual(set(row),set("occurrenceId category ruleId revisionId physicalPage pageTextSha256 start end utf8Start utf8End literal literalSha256 quoteStart quoteEnd quoteUtf8Start quoteUtf8End quoteSha256".split()))
+                            self.assertEqual(row["occurrenceId"],native_row["occurrenceId"])
+                            self.assertEqual(row["revisionId"],native_page["revision_id"])
+                            self.assertEqual(row["physicalPage"],1)
+                            self.assertEqual(row["pageTextSha256"],native_page["text_sha256"])
+                            self.assertEqual(text[row["start"]:row["end"]],row["literal"])
+                            self.assertEqual(text.encode()[row["utf8Start"]:row["utf8End"]],row["literal"].encode())
+                            self.assertEqual(sha256(text[row["quoteStart"]:row["quoteEnd"]].encode()).hexdigest(),row["quoteSha256"])
+                            self.assertEqual(sha256(text.encode()[row["quoteUtf8Start"]:row["quoteUtf8End"]]).hexdigest(),row["quoteSha256"])
+                        for key,value in (("utf8",[0,1]),("literalSha256","0"*64),("quoteSha256","0"*64),
+                                          ("revisionId",str(uuid4())),("approved",True),
+                                          ("identityScope","unknown"),("contextBinding","unknown"),
+                                          ("ruleId","ke013.printed_witness_name")):
+                            modified=deepcopy(private)
+                            modified["provisional_legal_literals"]["observations"][0][key]=value
+                            with self.subTest(alter=key),self.assertRaises(ValueError):
+                                pending_native_literal_proposals(native_binding,[native_page],modified)
+                        modified=deepcopy(private)
+                        modified["provisional_legal_literals"]["observations"].append(literals["observations"][0])
+                        with self.assertRaises(ValueError):
+                            pending_native_literal_proposals(native_binding,[native_page],modified)
+                        for altered in ({**native_page,"revision_id":str(uuid4())},
+                                        {**native_page,"text_sha256":"0"*64}):
+                            with self.assertRaises((ValueError,EvidenceError)):
+                                pending_native_literal_proposals(native_binding,[altered],private)
+                        altered=deepcopy(native_binding)
+                        altered["job_binding"]["publication"]["selectionSha256"]="0"*64
+                        with self.assertRaises(ValueError):
+                            pending_native_literal_proposals(altered,[native_page],private)
+                        expired={**native_binding,"leaseExpiresAt":"2020-01-01T00:00:00Z"}
+                        with self.assertRaises(ValueError):
+                            pending_native_literal_proposals(expired,[native_page],private)
                         # One persisted frame, hashed by existing final commit
                         # and ACK, not another persistence service.
                         before=len(calls)
