@@ -1692,6 +1692,75 @@ class Workspace:
         except (WorkspaceError,DurableHold,ValueError,EvidenceError,OSError,TypeError,KeyError):
             return "withheld"
 
+    def _native_final_custody(self):
+        """Internal digest of an acknowledged native final, not result authority.
+
+        Only the existing live admitted scope can read it before worker
+        finish. No file-only reopening, provider replay or publication.
+        """
+        from knowledge_engine.durable_extraction import DurableHold
+        from knowledge_engine.occurrence_compatibility import NativeAdmittedWorkspace, encode
+        from knowledge_engine.extraction_anchors import exact_match
+        native = self._native_fixture
+        if type(native) is not NativeAdmittedWorkspace:
+            raise DurableHold("Native final custody withheld")
+        try:
+            native.current("inspect")
+            cp = native.checkpoint
+            binding,pages = native.binding,native.pages
+            with self._transaction() as state:
+                item = state["revisions"].get(self._native_key)
+                if item is None or state["audit"] or item.get("status") != "incomplete":
+                    raise DurableHold("Native final custody withheld")
+                final = item.get("occurrence_final")
+                if (type(final) is not dict or set(final) != {"stage","ack_pending","sha256","private","candidate_sha256"}
+                        or final["stage"] != "WORKSPACE_COMMITTED" or final["ack_pending"] is not False):
+                    raise DurableHold("Native final custody withheld")
+                records, payload = cp._native_final_records()
+                bundle = final["private"]["bundle"]
+                rows = [r["engine"] for r in bundle["rows"]]
+                private,selected = self._validated_occurrence(bundle,rows,item)
+                expected = {"private":private,"candidates":item["candidates"],"status":item["status"],
+                            "durations":item["engine_durations_ms"]}
+                projected = dict(self._occurrence_candidate_record(r,self._guarded_run_identity(self._native_key,item))
+                                 for r in selected)
+                a = [r for r in rows if r["pass"] == "A"]
+                groups = [dict(g,raw=g["raw"].decode("utf-8")) for g in cp.raw_groups()]
+                # Both branches of the durable chain must describe this one
+                # admitted packet and the exact original stock/final frame.
+                pins = {"BINDING":{"binding":cp.binding,"schema":1},
+                        "EVIDENCE_BOUND":{"pages":[{k:p[k] for k in ("page_number","revision_id","text_sha256")} for p in pages]},
+                        "DISPATCH_ADMITTED":{"jobId":binding["job_binding"]["jobId"],"attemptId":binding["attemptId"],
+                                             "leaseExpiresAt":binding["leaseExpiresAt"],"pageCount":len(pages)},
+                        "INPUT_BOUND":pages,"PARSED_GROUPED":[{k:g[k] for k in ("group","page","sha256")} for g in groups if g["stage"]=="A"],
+                        "ORDERED_A_COMMITTED":a,"B_OUTPUTS":[r for r in rows if r["pass"] == "B"],
+                        "NATIVE_FINAL_PREPARED":expected}
+                plan=[]
+                for page in pages:
+                    n=page["page_number"]
+                    chosen=[r for r in a if r["page_number"]==n and r.get("validation_status")=="verified"
+                            and r.get("anchor_status")=="exact_unique_text" and r["revision_id"]==page["revision_id"]
+                            and r["text_sha256"]==page["text_sha256"] and r["document_id"]==page["document_id"]
+                            and page["extraction_status"]=="extracted_unverified" and page["text"].strip()
+                            and exact_match(page["text"],r["extracted_statement"])==(r["char_start"],r["char_end"])][:40]
+                    context="\n".join(f"- {r['extracted_statement']}" for r in chosen)
+                    plan.append({"page":n,"page_sha256":page["text_sha256"],"chosen":chosen,"context":context})
+                    if chosen:
+                        pins[f"B_INPUT_PLAN/{n}"]={"chosen":chosen,"text":context}
+                pins["B_INPUT_PLAN"]=plan
+                if (encode(pins)!=encode(payload) or encode(groups)!=encode(bundle["raw_provider_groups"])
+                        or encode(private)!=encode(final["private"])
+                        or len(projected)!=len(selected) or encode(projected)!=encode(item["candidates"])
+                        or canonical_sha256(projected)!=final["candidate_sha256"]
+                        or canonical_sha256(expected)!=final["sha256"]):
+                    raise DurableHold("Native final custody withheld")
+                # Recheck the current live packet/lease after every material
+                # read; the resulting digest does not confer a new purpose.
+                native.current("release")
+                return canonical_sha256(["KE_NATIVE_FINAL_CUSTODY_V1",binding,records,item])
+        except (WorkspaceError,DurableHold,ValueError,EvidenceError,OSError,TypeError,KeyError,AttributeError):
+            raise DurableHold("Native final custody withheld") from None
+
     def resume_native_fixture(self):
         """Resume only an exact sealed Workspace final, never replay a parser."""
         from knowledge_engine.durable_extraction import DurableHold
