@@ -299,8 +299,9 @@ def _fir_exhibit_rows(binding, page):
         # is a conservative rejection check, not an enlarged evidence span.
         if len(exhibits[exhibit]) != 1 or len(crimes[crime]) != 1:
             continue
-        context = text[max(0, m.start()-160):min(len(text), m.end()+80)]
-        if _FIR_AMBIGUOUS.search(context):
+        before = text[max(0, m.start()-160):m.start()]
+        after = text[m.end():min(len(text), m.end()+80)]
+        if _FIR_AMBIGUOUS.search(before) or _FIR_AMBIGUOUS.search(after):
             continue
         row = _row(binding, page, m, "FIR_EXHIBIT_REFERENCES_CRIME", "crime",
                    "CRIME_REFERENCE", *m.span(), scope_missing=True,
