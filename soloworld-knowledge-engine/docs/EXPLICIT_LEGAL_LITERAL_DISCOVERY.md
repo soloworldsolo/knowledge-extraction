@@ -225,3 +225,15 @@ two workload clients can therefore have only the corresponding two ordinary
 optional scopes each, avoiding additive default-audience mapping. No
 default/combined scope or alternate token is accepted. This changes no
 literal or stock extraction logic and does not enroll a live issuer.
+
+The fixed pinned loopback issuer JWKS/token transport supports TLS 1.2 and
+1.3 negotiation, with TLS 1.2 limited to forward-secret ECDHE AEAD suites.
+Existing pinned CA, hostname verification, fixed issuer paths, response
+bounds, one-connection/no-retry and exact signed claims are unchanged.
+Packet and observe clients and the KE receiver (dispatch/result) still
+require TLS 1.3. The deployed local issuer relay was observed to allow
+only certificate-verified TLS 1.2 ECDHE AES-GCM; the revised candidate
+successfully reads its public JWKS without any actual token request or
+live configuration change. A synthetic signed cross-language fixture
+uses TLS 1.2 issuer and TLS 1.3 machine traffic; weak TLS 1.2 cipher,
+wrong CA and packet TLS 1.2 are denied. No new service or feature flag.

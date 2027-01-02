@@ -943,11 +943,13 @@ class CanonicalMachineJwtTests(TestCase):
                     final_count=len(calls)
                 finally:
                     server.shutdown();thread.join(2);self.assertFalse(thread.is_alive())
-            # Same exact synthetic certificate, but the server permits only
-            # TLS1.2. This must fail before any HTTP JWKS request reaches it.
+            # The fixed issuer supports the actual TLS1.2 relay using ECDHE
+            # AEAD; a KE packet client still refuses that same TLS1.2 peer.
             legacy=ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
             legacy.minimum_version=legacy.maximum_version=ssl.TLSVersion.TLSv1_2
             legacy.load_cert_chain(cert,key)
+            legacy.set_ciphers("ECDHE-RSA-AES256-GCM-SHA384")
+            mode[0]="ok"
             with HTTPServer(("127.0.0.1",0),Handler) as server:
                 server.socket=legacy.wrap_socket(server.socket,server_side=True)
                 thread=threading.Thread(target=server.serve_forever,kwargs={"poll_interval":.01})
@@ -957,8 +959,40 @@ class CanonicalMachineJwtTests(TestCase):
                         self.profile.subject,self.profile.client,self.profile.audience,self.profile.scope)
                     verifier=MachineJwtVerifier(profile,ca_pem=root_pem,ca_sha256=sha256(root_pem).hexdigest())
                     token=self.signed({**self.claims,"iss":profile.issuer})
-                    with self.assertRaises(EvidenceError):verifier.verify(token)
-                    self.assertEqual(len(calls),final_count)
+                    self.assertEqual(verifier.verify(token).subject,profile.subject)
+                    self.assertEqual(len(calls),final_count+1)
+                    issuer_transport=ProtectedHttps(f"https://127.0.0.1:{server.server_port}",
+                        ca_pem=root_pem,ca_sha256=sha256(root_pem).hexdigest(),
+                        token_path="/realms/fixture/protocol/openid-connect/token")
+                    self.assertEqual(issuer_transport.client_credentials("fixture-client","synthetic-secret",
+                        deadline=time.monotonic()+3.,scope="ke-packet"),b"{}")
+                    self.assertEqual(len(calls),final_count+2)
+                    self.assertIn(b"scope=ke-packet",calls[-1][3])
+                    packet_transport=ProtectedHttps(f"https://127.0.0.1:{server.server_port}",
+                        ca_pem=root_pem,ca_sha256=sha256(root_pem).hexdigest())
+                    with self.assertRaises(EvidenceError):
+                        packet_transport.job("packet",payload,bearer="a.b.c",capability="1"*64)
+                    with self.assertRaises(EvidenceError):
+                        MachineJwtVerifier(profile,ca_pem=wrong_pem,ca_sha256=sha256(wrong_pem).hexdigest()).verify(token)
+                    self.assertEqual(len(calls),final_count+2)
+                finally:
+                    server.shutdown();thread.join(2);self.assertFalse(thread.is_alive())
+            # No RSA/CBC-only TLS1.2 issuer (even with matching pinned CA).
+            weak=ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+            weak.minimum_version=weak.maximum_version=ssl.TLSVersion.TLSv1_2
+            weak.set_ciphers("AES256-SHA:@SECLEVEL=0");weak.load_cert_chain(cert,key)
+            with HTTPServer(("127.0.0.1",0),Handler) as server:
+                server.socket=weak.wrap_socket(server.socket,server_side=True)
+                thread=threading.Thread(target=server.serve_forever,kwargs={"poll_interval":.01})
+                thread.start()
+                try:
+                    profile=MachineJwtProfile(f"https://127.0.0.1:{server.server_port}/realms/fixture",
+                        self.profile.subject,self.profile.client,self.profile.audience,self.profile.scope)
+                    before=len(calls)
+                    with self.assertRaises(EvidenceError):
+                        MachineJwtVerifier(profile,ca_pem=root_pem,ca_sha256=sha256(root_pem).hexdigest()).verify(
+                            self.signed({**self.claims,"iss":profile.issuer}))
+                    self.assertEqual(len(calls),before)
                 finally:
                     server.shutdown();thread.join(2);self.assertFalse(thread.is_alive())
             # TLS handshake peer accepts TCP and receives ClientHello but never
@@ -1207,16 +1241,20 @@ class CanonicalMachineJwtTests(TestCase):
                                                 serialization.NoEncryption()))
             ctx=ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER);ctx.minimum_version=ssl.TLSVersion.TLSv1_3
             ctx.load_cert_chain(cert,key)
+            issuer_ctx=ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+            issuer_ctx.minimum_version=issuer_ctx.maximum_version=ssl.TLSVersion.TLSv1_2
+            issuer_ctx.set_ciphers("ECDHE-RSA-AES256-GCM-SHA384")
+            issuer_ctx.load_cert_chain(cert,key)
             @contextmanager
-            def serving(server, *, wrap=False):
+            def serving(server, *, wrap=False, issuer_tls=False):
                 with server:
-                    if wrap:server.socket=ctx.wrap_socket(server.socket,server_side=True)
+                    if wrap:server.socket=(issuer_ctx if issuer_tls else ctx).wrap_socket(server.socket,server_side=True)
                     thread=threading.Thread(target=server.serve_forever,kwargs={"poll_interval":.01})
                     thread.start()
                     try:yield server.server_port
                     finally:
                         server.shutdown();thread.join(2);self.assertFalse(thread.is_alive())
-            with serving(HTTPServer(("127.0.0.1",0),Issuer),wrap=True) as ip,                  serving(HTTPServer(("127.0.0.1",0),Packet),wrap=True) as bp:
+            with serving(HTTPServer(("127.0.0.1",0),Issuer),wrap=True,issuer_tls=True) as ip,                  serving(HTTPServer(("127.0.0.1",0),Packet),wrap=True) as bp:
                 issuer=f"https://127.0.0.1:{ip}/realms/fixture";origin=f"https://127.0.0.1:{bp}"
                 send_profile=MachineJwtProfile(issuer,"fixture-bff-subject","fixture-bff-client","fixture-ke-audience","ke-dispatch")
                 work_profile=MachineJwtProfile(issuer,"fixture-ke-subject","fixture-ke-client","fixture-bff-audience","ke-packet")
