@@ -259,11 +259,58 @@ def create_server(address, workspace, verify_token, *, poll_interval=None, revie
                 except OSError:
                     pass
 
+        def _native_result(self):
+            from knowledge_engine.evidence_client import EvidenceError
+            self.close_connection = True
+            deadline = self.connection._ke_dispatch_deadline
+            def single(name):
+                values = self.headers.get_all(name, [])
+                return values[0] if len(values) == 1 else None
+            bearer,length,media = (single(k) for k in ("Authorization","Content-Length","Content-Type"))
+            if (not isinstance(self.connection,ssl.SSLSocket)
+                    or self.connection.version() != "TLSv1.3"
+                    or bearer is None or re.fullmatch(r"Bearer [A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+",bearer) is None
+                    or len(bearer)>16391
+                    or any(self.headers.get_all(k) for k in ("Cookie","Origin","X-API-Key","X-KE-Job-Capability",
+                                                            "Transfer-Encoding","Content-Encoding"))
+                    or media is None or re.fullmatch(r"(?i)application/json(?:;\s*charset=utf-8)?",media) is None
+                    or length is None or re.fullmatch(r"[1-9][0-9]{0,2}",length) is None or int(length)>512):
+                self._send(403,{"error":"Canonical result withheld"})
+                return
+            response_started = False
+            try:
+                raw = self.rfile.read(int(length))
+                if len(raw)!=int(length):
+                    raise ValueError
+                body,token,expires = protected_dispatch.pull_result(raw,sender_bearer=bearer[7:],deadline=deadline)
+                remaining = min(deadline-time.monotonic(),expires-time.time())
+                if remaining<=0:
+                    raise TimeoutError
+                self.connection.settimeout(remaining)
+                response_started = True
+                self.send_response(200)
+                self.send_header("Content-Type","application/json; charset=utf-8")
+                self.send_header("Content-Length",str(len(body)))
+                self.send_header("Cache-Control","no-store")
+                self.send_header("X-Content-Type-Options","nosniff")
+                self.send_header("Authorization","Bearer "+token)
+                self.end_headers()
+                self.wfile.write(body)
+            except (EvidenceError,ValueError,OSError):
+                if not response_started:
+                    try:
+                        self.connection.settimeout(0.1)
+                        self._send(503,{"error":"Canonical result withheld"})
+                    except OSError:
+                        pass
+
         def _dispatch(self, method):
             if protected_dispatch is not None:
                 self.close_connection = True
                 if method == "POST" and self.path == "/internal/private-ke/v2/dispatch":
                     self._native_dispatch()
+                elif method == "POST" and self.path == "/internal/private-ke/v2/result" and protected_dispatch.result_enabled:
+                    self._native_result()
                 elif method == "GET" and self.path == "/health" and not self.headers.get_all("X-KE-Job-Capability"):
                     self._send(200, {"status":"ok","mode":"dispatch-admission"})
                 else:
