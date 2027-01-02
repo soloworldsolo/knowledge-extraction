@@ -387,7 +387,7 @@ def test_printed_fir_exhibit_relationship_is_provisional_exact_and_scope_missing
         "FIR_EXHIBIT_REFERENCES_CRIME","EXHIBIT","CRIME_REFERENCE")
     assert row["evidence"]["literal"]==FIR_EXHIBIT
     assert row["cue"]["literal"]=="registered"
-    assert row["source_attribution"]=="judgment_recites_investigation_record_not_independent_finding"
+    assert row["source_attribution"]=="judgment_printed_fir_exhibit_reference"
     assert row["scope_missing"] and row["scope"] is None and row["identity_scope"] is None
     assert row["status"]=="provisional" and row["fact_validation_status"]=="not_verified"
     assert not row["approved"] and not row["eligible_for_consolidation"]
@@ -418,3 +418,18 @@ def test_fir_exhibit_never_joins_pages_or_emits_partial():
     m,p=inputs((a,"extracted_unverified"),("Information"+b,"extracted_unverified"),
                (FIR_EXHIBIT,"partial"))
     assert observed(discover(m,p,legal_caption_relationships=True))==[]
+
+def test_fir_exhibit_does_not_infer_speaker_from_printed_reference():
+    text = "According to counsel the officer " + FIR_EXHIBIT + "."
+    m,p=inputs((text,"extracted_unverified"))
+    rows=observed(discover(m,p,legal_caption_relationships=True))
+    assert len(rows)==1
+    assert rows[0]["source_attribution"]=="judgment_printed_fir_exhibit_reference"
+    assert rows[0]["scope_missing"] and rows[0]["scope"] is None
+
+
+def test_fir_exhibit_long_malformed_whitespace_has_no_match():
+    from knowledge_engine.legal_caption import _FIR_EXHIBIT
+    # The formerly overlapping whitespace runs backtracked quadratically.
+    text = "registered Ex.P-7 First" + " " * 250_000 + "\n" + " " * 250_000 + "Invalid"
+    assert _FIR_EXHIBIT.search(text) is None

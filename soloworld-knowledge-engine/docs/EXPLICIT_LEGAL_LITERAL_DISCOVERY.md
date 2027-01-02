@@ -119,9 +119,9 @@ publication authority is introduced.
 The same opt-in artifact now also observes an explicit bounded printed
 `registered Ex.P… First Information Report in Crime No…` cue. The typed
 endpoints are EXHIBIT and CRIME_REFERENCE. All spans refer to the exact
-physical page and canonical Unicode/UTF-8 source bytes. It records that
-the judgment recites the investigation record, not that registration or
-the report's assertions were independently established. The canonical
+physical page and canonical Unicode/UTF-8 source bytes. It records only a printed judgment reference, not the narrator,
+registration itself, or that the report's assertions were independently
+established. The canonical
 scope is absent and explicitly marked missing; no entity resolution,
 accepted relationship, model admission, publication or graph write follows.
 Duplicate/conflicting exhibit or crime mappings within a page, nearby
@@ -130,7 +130,7 @@ and cross-page joins withhold. The evidence span is the matched direct
 phrase only; surrounding bounded context excludes obvious ambiguity,
 never expands a quotation merely to match the reference.
 
-Frozen same-corpus comparison, 22 pages, source code
+Initial frozen same-corpus comparison (superseded candidate kept for audit), 22 pages, source code
 7345bc9621012843d24c106dcb2d21fd1f0eef5b after main
 f84236aa885f6cb7ce37f174eebd1a0618196e16:
 packet SHA-256 43331091b1e118782c9848ed7b3cedfc8725b59692dd3514ef71d99f77bc71b4,

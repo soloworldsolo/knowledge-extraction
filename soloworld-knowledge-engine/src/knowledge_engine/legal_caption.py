@@ -267,16 +267,16 @@ def _witness_rows(binding, page):
                 yield row
 
 
-# Printed investigation-record reference only. The exact phrase is a
+# Printed judgment reference only; the narrator is not inferred. The exact phrase is a
 # literal relation, not proof that registration actually happened.
 _FIR_EXHIBIT = re.compile(
     r"(?i)\b(?P<cue>registered)[ \t]+(?P<exhibit>Ex\.P-?[0-9]{1,4})[ \t]+"
-    r"First[ \t]*(?:\r?\n[ \t]*){0,2}[ \t]*Information[ \t]+Report[ \t]+in[ \t]+"
+    r"First[ \t]*+(?:\r?\n[ \t]*+){0,2}Information[ \t]+Report[ \t]+in[ \t]+"
     r"(?P<crime>Crime[ \t]+No\.?[ \t]*[0-9]{1,8}/[0-9]{4})(?![\w/-])"
 )
 _FIR_AMBIGUOUS = re.compile(
-    r"(?i)\b(?:not|never|without|if|whether|would|could|should|might|"
-    r"denied|disputed|alleged|claimed|instead|purported|hypothetical)\b"
+    r"(?i)\b(?:not|no|nor|never|cannot|without|if|whether|would|could|should|might|"
+    r"denied|disputed|disputes|alleged|claimed|instead|purported|hypothetical)\b"
 )
 
 
@@ -305,7 +305,7 @@ def _fir_exhibit_rows(binding, page):
         row = _row(binding, page, m, "FIR_EXHIBIT_REFERENCES_CRIME", "crime",
                    "CRIME_REFERENCE", *m.span(), scope_missing=True,
                    subject_group="exhibit", subject_type="EXHIBIT",
-                   source_attribution="judgment_recites_investigation_record_not_independent_finding")
+                   source_attribution="judgment_printed_fir_exhibit_reference")
         if row is not None:
             yield row
 
